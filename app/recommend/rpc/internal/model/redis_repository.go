@@ -26,106 +26,57 @@ type redisClient interface {
 	ZrevrangeWithScoresByFloatCtx(ctx context.Context, key string, start, stop int64) ([]redis.FloatPair, error)
 }
 
-// RedisPostRecallSource 从 Redis 有序集合召回帖子；keyBuilder 返回空键表示该请求不适用此来源。
-type RedisPostRecallSource struct {
-	name       string
-	reason     string
+// redisRecallSource 在读取有序集合时直接构造候选，保留 Redis 排序与原始分数。
+type redisRecallSource[T any] struct {
+	name, kind string
 	redis      redisClient
 	keyBuilder func(RecallRequest) string
+	candidate  func(id int64, score float64) T
 }
 
-// NewRedisPostRecallSource 创建从 Redis 有序集合召回帖子的来源；keyBuilder 决定读哪个集合。
-func NewRedisPostRecallSource(name, reason string, redisClient redisClient, keyBuilder func(RecallRequest) string) *RedisPostRecallSource {
-	return &RedisPostRecallSource{name: name, reason: reason, redis: redisClient, keyBuilder: keyBuilder}
+// NewRedisPostRecallSource 创建帖子召回源。
+func NewRedisPostRecallSource(name, reason string, client redisClient, key func(RecallRequest) string) PostRecallSource {
+	return &redisRecallSource[PostCandidate]{
+		name: name, kind: "post", redis: client, keyBuilder: key,
+		candidate: func(id int64, score float64) PostCandidate {
+			return PostCandidate{PostID: id, RecallScore: score, RecallSource: name, Reason: reason}
+		},
+	}
+}
+
+// NewRedisUserRecallSource 创建用户召回源。
+func NewRedisUserRecallSource(name, reason string, client redisClient, key func(RecallRequest) string) UserRecallSource {
+	return &redisRecallSource[UserCandidate]{
+		name: name, kind: "user", redis: client, keyBuilder: key,
+		candidate: func(id int64, score float64) UserCandidate {
+			return UserCandidate{UserID: id, RecallScore: score, RecallSource: name, Reason: reason}
+		},
+	}
 }
 
 // Name 返回召回来源标识。
-func (s *RedisPostRecallSource) Name() string {
-	return s.name
-}
+func (s *redisRecallSource[T]) Name() string { return s.name }
 
-// Recall 按分数从高到低取前 Limit 个帖子，并标注召回来源与推荐理由。
-func (s *RedisPostRecallSource) Recall(ctx context.Context, req RecallRequest) ([]PostCandidate, error) {
-	ranked, err := recallRanked(ctx, s.redis, s.keyBuilder(req), req.Limit, s.name, "post")
-	if err != nil {
-		return nil, err
+// Recall 空键表示缺少身份或种子，不适用此来源；非法成员使整个来源失败。
+func (s *redisRecallSource[T]) Recall(ctx context.Context, req RecallRequest) ([]T, error) {
+	key := s.keyBuilder(req)
+	if req.Limit <= 0 {
+		return nil, fmt.Errorf("%s %s recall limit must be positive", s.name, s.kind)
 	}
-	result := make([]PostCandidate, 0, len(ranked))
-	for _, item := range ranked {
-		result = append(result, PostCandidate{
-			PostID:       item.id,
-			RecallScore:  item.score,
-			RecallSource: s.name,
-			Reason:       s.reason,
-		})
-	}
-	return result, nil
-}
-
-// RedisUserRecallSource 是用户推荐版本的有序集合召回源。
-type RedisUserRecallSource struct {
-	name       string
-	reason     string
-	redis      redisClient
-	keyBuilder func(RecallRequest) string
-}
-
-// NewRedisUserRecallSource 创建从 Redis 有序集合召回用户的来源。
-func NewRedisUserRecallSource(name, reason string, redisClient redisClient, keyBuilder func(RecallRequest) string) *RedisUserRecallSource {
-	return &RedisUserRecallSource{name: name, reason: reason, redis: redisClient, keyBuilder: keyBuilder}
-}
-
-// Name 返回召回来源标识。
-func (s *RedisUserRecallSource) Name() string {
-	return s.name
-}
-
-// Recall 按分数从高到低取前 Limit 个用户，并标注召回来源与推荐理由。
-func (s *RedisUserRecallSource) Recall(ctx context.Context, req RecallRequest) ([]UserCandidate, error) {
-	ranked, err := recallRanked(ctx, s.redis, s.keyBuilder(req), req.Limit, s.name, "user")
-	if err != nil {
-		return nil, err
-	}
-	result := make([]UserCandidate, 0, len(ranked))
-	for _, item := range ranked {
-		result = append(result, UserCandidate{
-			UserID:       item.id,
-			RecallScore:  item.score,
-			RecallSource: s.name,
-			Reason:       s.reason,
-		})
-	}
-	return result, nil
-}
-
-// rankedID 是召回有序集合中的一个成员及其分数。
-type rankedID struct {
-	id    int64
-	score float64
-}
-
-// recallRanked 是帖子与用户召回源共用的读取步骤：校验 limit、读取有序集合前 limit 名并解析正整数 ID。
-// kind 只用于错误信息，区分 post / user 召回。
-func recallRanked(ctx context.Context, client redisClient, key string, limit int, source, kind string) ([]rankedID, error) {
-	if limit <= 0 {
-		return nil, fmt.Errorf("%s %s recall limit must be positive", source, kind)
-	}
-	// 空键说明请求缺少该来源所需的身份或种子，交由上层跳过此来源。
 	if key == "" {
 		return nil, ErrNotApplicable
 	}
-	pairs, err := client.ZrevrangeWithScoresByFloatCtx(ctx, key, 0, int64(limit-1))
+	pairs, err := s.redis.ZrevrangeWithScoresByFloatCtx(ctx, key, 0, int64(req.Limit-1))
 	if err != nil {
-		return nil, fmt.Errorf("load %s %s recall: %w", source, kind, err)
+		return nil, fmt.Errorf("load %s %s recall: %w", s.name, s.kind, err)
 	}
-	result := make([]rankedID, 0, len(pairs))
+	result := make([]T, 0, len(pairs))
 	for _, pair := range pairs {
-		// 成员必须是正整数 ID；脏数据直接报错，不悄悄丢弃。
 		id, err := strconv.ParseInt(pair.Key, 10, 64)
 		if err != nil || id <= 0 {
-			return nil, fmt.Errorf("parse %s %s candidate %q", source, kind, pair.Key)
+			return nil, fmt.Errorf("parse %s %s candidate %q", s.name, s.kind, pair.Key)
 		}
-		result = append(result, rankedID{id: id, score: pair.Score})
+		result = append(result, s.candidate(id, pair.Score))
 	}
 	return result, nil
 }

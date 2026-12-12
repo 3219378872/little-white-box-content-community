@@ -37,6 +37,9 @@ type PostCandidate struct {
 	ModelVersion string
 }
 
+// ContentID 标识召回候选要复核的帖子。
+func (p PostCandidate) ContentID() int64 { return p.PostID }
+
 // UserCandidate 是用户候选，在召回、过滤、排序各阶段逐步补全。
 type UserCandidate struct {
 	UserID       int64
@@ -91,6 +94,9 @@ type RankedPost struct {
 	ExperimentID string  `json:"experiment_id"`
 	Position     int32   `json:"position"`
 }
+
+// ContentID 标识翻页时要重新复核的帖子。
+func (p RankedPost) ContentID() int64 { return p.PostID }
 
 // PostSnapshot 是一次推荐的完整排序结果及其请求绑定，翻页时校验绑定后按偏移量续读。
 type PostSnapshot struct {

@@ -167,7 +167,7 @@ func (l *Logic) personalizationOptedOut(userID int64) bool {
 
 // firstPage 返回首屏，并在还有更多结果时把完整排序结果存为快照、生成指向快照的游标。
 func (l *Logic) firstPage(posts []model.RankedPost, pageSize int, binding cursor.Binding, ruleOnly bool) (*pb.GetRecommendPostsResp, error) {
-	posts, err := filterPublishedRankedPosts(l.ctx, l.svcCtx.ContentService, posts)
+	posts, err := filterPublished(l.ctx, l.svcCtx.ContentService, posts)
 	if err != nil {
 		return nil, recommendationRPCError(err)
 	}
@@ -239,7 +239,7 @@ func (l *Logic) pageFromCursor(token string, pageSize int, binding cursor.Bindin
 	if payload.Offset >= len(snapshot.Posts) {
 		return nil, errx.New(errx.ParamError, recommendCursorExpiredMessage)
 	}
-	visible, err := filterPublishedRankedPosts(l.ctx, l.svcCtx.ContentService, snapshot.Posts[payload.Offset:])
+	visible, err := filterPublished(l.ctx, l.svcCtx.ContentService, snapshot.Posts[payload.Offset:])
 	if err != nil {
 		return nil, recommendationRPCError(err)
 	}
@@ -358,7 +358,7 @@ func (l *Logic) rankVisiblePosts(candidates []model.PostCandidate, binding curso
 		binding.RequestID+":"+identity,
 	)
 	candidates = enforceAuthorQuota(candidates, l.svcCtx.Config.MaxPerAuthor)
-	candidates, err = filterPublishedPostCandidates(l.ctx, l.svcCtx.ContentService, candidates)
+	candidates, err = filterPublished(l.ctx, l.svcCtx.ContentService, candidates)
 	if err != nil {
 		recommendPipelineTotal.Inc("posts", "visibility", "unavailable")
 		l.Errorw("post visibility check unavailable", logging.Field("err", err.Error()))

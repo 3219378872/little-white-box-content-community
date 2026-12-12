@@ -53,6 +53,27 @@ func (f *fakeRedisClient) ZrevrangeWithScoresByFloatCtx(_ context.Context, key s
 	return f.zsets[key], nil
 }
 
+func TestRedisRecallRespectsOrderAndRejectsPartialResults(t *testing.T) {
+	ctx := context.Background()
+	client := &fakeRedisClient{zsets: map[string][]redis.FloatPair{
+		"hot": {{Key: "37", Score: 4.5}, {Key: "5", Score: 4.4}},
+		"bad": {{Key: "22", Score: 7}, {Key: "0", Score: 2}},
+	}}
+	key := func(req RecallRequest) string { return req.Scene }
+	posts := NewRedisPostRecallSource("hot", "popular", client, key)
+	out, err := posts.Recall(ctx, RecallRequest{Scene: "hot", Limit: 2})
+	if err != nil || len(out) != 2 || out[0].PostID != 37 || out[1].PostID != 5 || out[1].RecallScore != 4.4 || out[1].Reason != "popular" {
+		t.Fatalf("post recall=%+v, err=%v", out, err)
+	}
+	users := NewRedisUserRecallSource("new", "suggested", client, key)
+	if got, err := users.Recall(ctx, RecallRequest{Scene: "bad", Limit: 2}); err == nil || got != nil {
+		t.Fatalf("accepted invalid member: %+v, err=%v", got, err)
+	}
+	if _, err := users.Recall(ctx, RecallRequest{Limit: 1}); err != ErrNotApplicable {
+		t.Fatalf("missing identity must skip the source: %v", err)
+	}
+}
+
 func TestRedisFeatureRepositoryUsesVersionedFeatureKeys(t *testing.T) {
 	client := &fakeRedisClient{
 		hashes: map[string]map[string]string{

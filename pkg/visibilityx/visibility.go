@@ -48,15 +48,8 @@ func PublishedByIDs[T Post](ctx context.Context, fetch Fetcher[T], ids []int64) 
 	if fetch == nil {
 		return nil, errx.NewWithCode(errx.ServiceUnavailable)
 	}
-	unique := uniquePositiveIDs(ids)
+	unique, requested := uniquePositiveIDs(ids)
 	published := make(map[int64]T, len(unique))
-	if len(unique) == 0 {
-		return published, nil
-	}
-	requested := make(map[int64]struct{}, len(unique))
-	for _, id := range unique {
-		requested[id] = struct{}{}
-	}
 	for start := 0; start < len(unique); start += validator.MaxBatchQueryIds {
 		end := min(start+validator.MaxBatchQueryIds, len(unique))
 		batch, err := fetch(ctx, unique[start:end])
@@ -94,7 +87,7 @@ func AdjustPageTotal(total int64, fetched, visible int) int64 {
 }
 
 // uniquePositiveIDs drops invalid and duplicate IDs while keeping order.
-func uniquePositiveIDs(ids []int64) []int64 {
+func uniquePositiveIDs(ids []int64) ([]int64, map[int64]struct{}) {
 	unique := make([]int64, 0, len(ids))
 	seen := make(map[int64]struct{}, len(ids))
 	for _, id := range ids {
@@ -107,5 +100,5 @@ func uniquePositiveIDs(ids []int64) []int64 {
 		seen[id] = struct{}{}
 		unique = append(unique, id)
 	}
-	return unique
+	return unique, seen
 }

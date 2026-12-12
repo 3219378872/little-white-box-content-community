@@ -57,7 +57,7 @@ func (l *Logic) GetSimilarPosts(in *pb.GetSimilarPostsReq) (*pb.GetSimilarPostsR
 		return nil, recommendationRPCError(err)
 	}
 	candidates = rerankPosts(candidates, l.svcCtx.Config.ExploreRatio, l.svcCtx.Config.MaxPerAuthor, requestID)
-	candidates, err = filterPublishedPostCandidates(l.ctx, l.svcCtx.ContentService, candidates)
+	candidates, err = filterPublished(l.ctx, l.svcCtx.ContentService, candidates)
 	if err != nil {
 		recommendPipelineTotal.Inc("similar_posts", "visibility", "unavailable")
 		l.Errorw("similar post visibility check unavailable", logging.Field("err", err.Error()))
