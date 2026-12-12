@@ -56,7 +56,7 @@ func TestRecordEventsAcceptsAuthenticatedBatch(t *testing.T) {
 	p := &fakePublisher{}
 	type requestContextKey struct{}
 	ctx := context.WithValue(context.Background(), requestContextKey{}, "request-context")
-	logic := NewRecordEventsLogic(ctx, behaviorTestContext(p))
+	logic := New(ctx, behaviorTestContext(p))
 
 	resp, err := logic.RecordEvents(&pb.RecordEventsReq{
 		UserId: 42, SessionId: "session-1", ClientIp: "10.0.0.1",
@@ -78,7 +78,7 @@ func TestRecordEventsAcceptsAuthenticatedBatch(t *testing.T) {
 
 func TestRecordEventsAllowsAnonymousIdentity(t *testing.T) {
 	p := &fakePublisher{}
-	logic := NewRecordEventsLogic(context.Background(), behaviorTestContext(p))
+	logic := New(context.Background(), behaviorTestContext(p))
 
 	resp, err := logic.RecordEvents(&pb.RecordEventsReq{
 		AnonymousId: "device-1", Events: []*pb.ClientBehaviorEvent{exposure("client-1")},
@@ -91,7 +91,7 @@ func TestRecordEventsAllowsAnonymousIdentity(t *testing.T) {
 
 func TestRecordEventsReturnsPartialResults(t *testing.T) {
 	p := &fakePublisher{failID: "publish-fails"}
-	logic := NewRecordEventsLogic(context.Background(), behaviorTestContext(p))
+	logic := New(context.Background(), behaviorTestContext(p))
 	invalid := exposure("invalid")
 	invalid.RequestId = ""
 
@@ -113,7 +113,7 @@ func TestRecordEventsReturnsPartialResults(t *testing.T) {
 
 func TestRecordEventsUsesStableEventIDOnRetry(t *testing.T) {
 	p := &fakePublisher{}
-	logic := NewRecordEventsLogic(context.Background(), behaviorTestContext(p))
+	logic := New(context.Background(), behaviorTestContext(p))
 	request := &pb.RecordEventsReq{UserId: 42, Events: []*pb.ClientBehaviorEvent{exposure("stable-client-id")}}
 
 	first, err := logic.RecordEvents(request)
@@ -125,7 +125,7 @@ func TestRecordEventsUsesStableEventIDOnRetry(t *testing.T) {
 }
 
 func TestRecordEventsRejectsInvalidRequestShape(t *testing.T) {
-	logic := NewRecordEventsLogic(context.Background(), behaviorTestContext(&fakePublisher{}))
+	logic := New(context.Background(), behaviorTestContext(&fakePublisher{}))
 
 	_, err := logic.RecordEvents(&pb.RecordEventsReq{Events: []*pb.ClientBehaviorEvent{exposure("client-1")}})
 	assert.True(t, errx.Is(err, errx.ParamError))
@@ -137,7 +137,7 @@ func TestRecordEventsRejectsInvalidRequestShape(t *testing.T) {
 
 func TestRecordEventsRejectsClockSkewWithoutPublishing(t *testing.T) {
 	p := &fakePublisher{}
-	logic := NewRecordEventsLogic(context.Background(), behaviorTestContext(p))
+	logic := New(context.Background(), behaviorTestContext(p))
 
 	t.Run("超过30天回补窗口拒绝", func(t *testing.T) {
 		stale := exposure("stale")
@@ -164,7 +164,7 @@ func TestRecordEventsRejectsClockSkewWithoutPublishing(t *testing.T) {
 
 func TestRecordEventsRejectsAuthoritativeActionsFromClients(t *testing.T) {
 	p := &fakePublisher{}
-	logic := NewRecordEventsLogic(context.Background(), behaviorTestContext(p))
+	logic := New(context.Background(), behaviorTestContext(p))
 
 	for _, action := range []string{
 		event.BehaviorActionLike, event.BehaviorActionFollow, event.BehaviorActionComment,

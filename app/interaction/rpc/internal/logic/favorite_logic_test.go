@@ -92,7 +92,7 @@ func TestFavoriteLogic_Favorite_FirstTime(t *testing.T) {
 	commands := fakeInteractionCommandsFor(svcCtx)
 	svcCtx.InteractionCommands = commands
 
-	logic := NewFavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -115,7 +115,7 @@ func TestFavoriteLogic_Favorite_AlreadyFavorited(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewFavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -137,7 +137,7 @@ func TestFavoriteLogic_Favorite_ReviveCanceledRecord(t *testing.T) {
 	commands := fakeInteractionCommandsFor(svcCtx)
 	svcCtx.InteractionCommands = commands
 
-	logic := NewFavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -162,7 +162,7 @@ func TestFavoriteLogic_Favorite_IncrCountError(t *testing.T) {
 	svcCtx.InteractionCommands = commands
 	commands.countErr = assert.AnError
 
-	logic := NewFavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
 	require.Error(t, err)
 	require.Nil(t, resp)
@@ -172,7 +172,7 @@ func TestFavoriteLogic_Favorite_IncrCountError(t *testing.T) {
 }
 
 func TestFavoriteLogic_Favorite_UnpublishedPost(t *testing.T) {
-	logic := NewFavoriteLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		ContentService: &fakeContentService{assertFn: func(_ context.Context, in *contentservice.AssertInteractableReq) (*contentservice.AssertInteractableResp, error) {
 			if in.TargetType != 1 || in.TargetId != 100 {
 				t.Fatalf("unexpected target %+v", in)
@@ -186,7 +186,7 @@ func TestFavoriteLogic_Favorite_UnpublishedPost(t *testing.T) {
 }
 
 func TestFavoriteLogic_Favorite_InvalidParam(t *testing.T) {
-	logic := NewFavoriteLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 
 	cases := []*pb.FavoriteReq{
 		{UserId: 0, PostId: 100},

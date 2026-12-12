@@ -20,7 +20,7 @@ func GetMessagesHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := message.NewGetMessagesLogic(ctx, svcCtx)
+		l := message.New(ctx, svcCtx)
 		resp, err := l.GetMessages(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

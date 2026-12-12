@@ -16,39 +16,31 @@ import (
 	"esx/pkg/logging"
 )
 
-// base 是审核接口 Logic 的公共部分：带请求上下文的日志器与服务依赖。
-type base struct {
+// Logic 为本次请求绑定上下文、服务依赖与日志。
+type Logic struct {
 	logging.Logger
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 }
 
-// newBase 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func newBase(ctx context.Context, svcCtx *svc.ServiceContext) base {
-	return base{Logger: logging.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
+// New 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
+func New(ctx context.Context, svcCtx *svc.ServiceContext) *Logic {
+	return &Logic{Logger: logging.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
 }
 
 // userID 读取已认证审核员；审核接口都需要登录。
-func (b base) userID() (int64, error) {
+func (b *Logic) userID() (int64, error) {
 	return jwtx.GetUserIdFromContext(b.ctx)
 }
 
 // rpcError 记录审核 RPC 失败并映射为客户端可见的错误码。
-func (b base) rpcError(err error, action string) error {
+func (b *Logic) rpcError(err error, action string) error {
 	b.Errorw(action+" RPC failed", logging.Field("err", err.Error()))
 	return errx.FromRPCError(err)
 }
 
-// GetReviewerProfileLogic 承载 GetReviewerProfile 接口的业务逻辑；每个请求新建一个实例。
-type GetReviewerProfileLogic struct{ base }
-
-// NewGetReviewerProfileLogic 绑定请求上下文与服务依赖。
-func NewGetReviewerProfileLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetReviewerProfileLogic {
-	return &GetReviewerProfileLogic{newBase(ctx, svcCtx)}
-}
-
 // GetReviewerProfile 供客户端决定是否显示工作台入口（FX-112）；客户端守卫不替代服务端鉴权。
-func (l *GetReviewerProfileLogic) GetReviewerProfile(*types.GetReviewerProfileReq) (*types.ReviewerProfileResp, error) {
+func (l *Logic) GetReviewerProfile(*types.GetReviewerProfileReq) (*types.ReviewerProfileResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -63,16 +55,8 @@ func (l *GetReviewerProfileLogic) GetReviewerProfile(*types.GetReviewerProfileRe
 	}, nil
 }
 
-// GetReviewQueueLogic 承载 GetReviewQueue 接口的业务逻辑；每个请求新建一个实例。
-type GetReviewQueueLogic struct{ base }
-
-// NewGetReviewQueueLogic 绑定请求上下文与服务依赖。
-func NewGetReviewQueueLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetReviewQueueLogic {
-	return &GetReviewQueueLogic{newBase(ctx, svcCtx)}
-}
-
 // GetReviewQueue 返回审核员有权处理的各用途队列积压与最老任务等待时长。
-func (l *GetReviewQueueLogic) GetReviewQueue(*types.GetReviewQueueReq) (*types.ReviewQueueResp, error) {
+func (l *Logic) GetReviewQueue(*types.GetReviewQueueReq) (*types.ReviewQueueResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -88,16 +72,8 @@ func (l *GetReviewQueueLogic) GetReviewQueue(*types.GetReviewQueueReq) (*types.R
 	return out, nil
 }
 
-// ClaimReviewTaskLogic 承载 ClaimReviewTask 接口的业务逻辑；每个请求新建一个实例。
-type ClaimReviewTaskLogic struct{ base }
-
-// NewClaimReviewTaskLogic 绑定请求上下文与服务依赖。
-func NewClaimReviewTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ClaimReviewTaskLogic {
-	return &ClaimReviewTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // ClaimReviewTask 领取授权队列中的下一单（RVW-020、RVW-022）；队列为空返回 found=false。
-func (l *ClaimReviewTaskLogic) ClaimReviewTask(req *types.ClaimReviewTaskReq) (*types.ReviewTaskResp, error) {
+func (l *Logic) ClaimReviewTask(req *types.ClaimReviewTaskReq) (*types.ReviewTaskResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -109,16 +85,8 @@ func (l *ClaimReviewTaskLogic) ClaimReviewTask(req *types.ClaimReviewTaskReq) (*
 	return taskResp(resp), nil
 }
 
-// GetReviewTaskLogic 承载 GetReviewTask 接口的业务逻辑；每个请求新建一个实例。
-type GetReviewTaskLogic struct{ base }
-
-// NewGetReviewTaskLogic 绑定请求上下文与服务依赖。
-func NewGetReviewTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetReviewTaskLogic {
-	return &GetReviewTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // GetReviewTask 读取审核员自己领取的任务详情，用于工作台刷新后恢复。
-func (l *GetReviewTaskLogic) GetReviewTask(req *types.GetReviewTaskReq) (*types.ReviewTaskResp, error) {
+func (l *Logic) GetReviewTask(req *types.GetReviewTaskReq) (*types.ReviewTaskResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -130,16 +98,8 @@ func (l *GetReviewTaskLogic) GetReviewTask(req *types.GetReviewTaskReq) (*types.
 	return taskResp(resp), nil
 }
 
-// RenewReviewTaskLogic 承载 RenewReviewTask 接口的业务逻辑；每个请求新建一个实例。
-type RenewReviewTaskLogic struct{ base }
-
-// NewRenewReviewTaskLogic 绑定请求上下文与服务依赖。
-func NewRenewReviewTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RenewReviewTaskLogic {
-	return &RenewReviewTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // RenewReviewTask 续期持有；持有失效或任务作废返回可区分错误（RVW-021）。
-func (l *RenewReviewTaskLogic) RenewReviewTask(req *types.ReviewLeaseReq) (*types.ReviewTaskResp, error) {
+func (l *Logic) RenewReviewTask(req *types.ReviewLeaseReq) (*types.ReviewTaskResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -153,16 +113,8 @@ func (l *RenewReviewTaskLogic) RenewReviewTask(req *types.ReviewLeaseReq) (*type
 	return taskResp(resp), nil
 }
 
-// ReleaseReviewTaskLogic 承载 ReleaseReviewTask 接口的业务逻辑；每个请求新建一个实例。
-type ReleaseReviewTaskLogic struct{ base }
-
-// NewReleaseReviewTaskLogic 绑定请求上下文与服务依赖。
-func NewReleaseReviewTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ReleaseReviewTaskLogic {
-	return &ReleaseReviewTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // ReleaseReviewTask 主动归还租约，任务回到队列；LeaseGeneration 防止归还已被他人接手的租约。
-func (l *ReleaseReviewTaskLogic) ReleaseReviewTask(req *types.ReviewLeaseReq) (*types.ReviewActionResp, error) {
+func (l *Logic) ReleaseReviewTask(req *types.ReviewLeaseReq) (*types.ReviewActionResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -175,16 +127,8 @@ func (l *ReleaseReviewTaskLogic) ReleaseReviewTask(req *types.ReviewLeaseReq) (*
 	return &types.ReviewActionResp{Ok: true}, nil
 }
 
-// SubmitReviewDecisionLogic 承载 SubmitReviewDecision 接口的业务逻辑；每个请求新建一个实例。
-type SubmitReviewDecisionLogic struct{ base }
-
-// NewSubmitReviewDecisionLogic 绑定请求上下文与服务依赖。
-func NewSubmitReviewDecisionLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SubmitReviewDecisionLogic {
-	return &SubmitReviewDecisionLogic{newBase(ctx, svcCtx)}
-}
-
 // SubmitReviewDecision 提交结论；只有网络重试复用同一幂等键（FX-111、RVW-021）。
-func (l *SubmitReviewDecisionLogic) SubmitReviewDecision(req *types.SubmitReviewDecisionReq) (*types.ReviewDecisionResp, error) {
+func (l *Logic) SubmitReviewDecision(req *types.SubmitReviewDecisionReq) (*types.ReviewDecisionResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -202,16 +146,8 @@ func (l *SubmitReviewDecisionLogic) SubmitReviewDecision(req *types.SubmitReview
 	}, nil
 }
 
-// GetReviewEvidenceMediaLogic 承载 GetReviewEvidenceMedia 接口的业务逻辑；每个请求新建一个实例。
-type GetReviewEvidenceMediaLogic struct{ base }
-
-// NewGetReviewEvidenceMediaLogic 绑定请求上下文与服务依赖。
-func NewGetReviewEvidenceMediaLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetReviewEvidenceMediaLogic {
-	return &GetReviewEvidenceMediaLogic{newBase(ctx, svcCtx)}
-}
-
 // GetReviewEvidenceMedia 经审核平台授权后读取私有素材或证件（RVW-023、ADS-040）；未授权统一返回不存在。
-func (l *GetReviewEvidenceMediaLogic) GetReviewEvidenceMedia(req *types.GetReviewEvidenceMediaReq) (*types.AdAssetContentResp, error) {
+func (l *Logic) GetReviewEvidenceMedia(req *types.GetReviewEvidenceMediaReq) (*types.AdAssetContentResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -234,16 +170,8 @@ func (l *GetReviewEvidenceMediaLogic) GetReviewEvidenceMedia(req *types.GetRevie
 	return adslogic.AssetContent(resp), nil
 }
 
-// ListReviewSeedsLogic 承载 ListReviewSeeds 接口的业务逻辑；每个请求新建一个实例。
-type ListReviewSeedsLogic struct{ base }
-
-// NewListReviewSeedsLogic 绑定请求上下文与服务依赖。
-func NewListReviewSeedsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListReviewSeedsLogic {
-	return &ListReviewSeedsLogic{newBase(ctx, svcCtx)}
-}
-
 // ListReviewSeeds 按状态列出审核路由种子。
-func (l *ListReviewSeedsLogic) ListReviewSeeds(req *types.ListReviewSeedsReq) (*types.ListReviewSeedsResp, error) {
+func (l *Logic) ListReviewSeeds(req *types.ListReviewSeedsReq) (*types.ListReviewSeedsResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -259,16 +187,8 @@ func (l *ListReviewSeedsLogic) ListReviewSeeds(req *types.ListReviewSeedsReq) (*
 	return out, nil
 }
 
-// ConfirmReviewSeedLogic 承载 ConfirmReviewSeed 接口的业务逻辑；每个请求新建一个实例。
-type ConfirmReviewSeedLogic struct{ base }
-
-// NewConfirmReviewSeedLogic 绑定请求上下文与服务依赖。
-func NewConfirmReviewSeedLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ConfirmReviewSeedLogic {
-	return &ConfirmReviewSeedLogic{newBase(ctx, svcCtx)}
-}
-
 // ConfirmReviewSeed 需要政策管理权限且不同于提名人（RVW-030）。
-func (l *ConfirmReviewSeedLogic) ConfirmReviewSeed(req *types.ReviewSeedActionReq) (*types.ReviewSeedResp, error) {
+func (l *Logic) ConfirmReviewSeed(req *types.ReviewSeedActionReq) (*types.ReviewSeedResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -280,16 +200,8 @@ func (l *ConfirmReviewSeedLogic) ConfirmReviewSeed(req *types.ReviewSeedActionRe
 	return &types.ReviewSeedResp{Seed: seedItem(resp.GetSeed())}, nil
 }
 
-// RetireReviewSeedLogic 承载 RetireReviewSeed 接口的业务逻辑；每个请求新建一个实例。
-type RetireReviewSeedLogic struct{ base }
-
-// NewRetireReviewSeedLogic 绑定请求上下文与服务依赖。
-func NewRetireReviewSeedLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RetireReviewSeedLogic {
-	return &RetireReviewSeedLogic{newBase(ctx, svcCtx)}
-}
-
 // RetireReviewSeed 停用一条种子，使其不再参与路由检索；需要政策管理权限。
-func (l *RetireReviewSeedLogic) RetireReviewSeed(req *types.ReviewSeedActionReq) (*types.ReviewSeedResp, error) {
+func (l *Logic) RetireReviewSeed(req *types.ReviewSeedActionReq) (*types.ReviewSeedResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err

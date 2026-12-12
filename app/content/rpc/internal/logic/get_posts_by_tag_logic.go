@@ -1,8 +1,6 @@
 package logic
 
 import (
-	"context"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/visibilityx"
@@ -10,24 +8,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetPostsByTagLogic 承载 GetPostsByTag 接口的业务逻辑；每个请求新建一个实例。
-type GetPostsByTagLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetPostsByTagLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetPostsByTagLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetPostsByTagLogic {
-	return &GetPostsByTagLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetPostsByTag 获取标签下的帖子
-func (l *GetPostsByTagLogic) GetPostsByTag(in *pb.GetPostsByTagReq) (*pb.GetPostsByTagResp, error) {
+func (l *Logic) GetPostsByTag(in *pb.GetPostsByTagReq) (*pb.GetPostsByTagResp, error) {
 	if in.TagName == "" {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

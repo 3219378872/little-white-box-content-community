@@ -1,9 +1,6 @@
 package message
 
 import (
-	"context"
-
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/app/message/rpc/messageservice"
 	"esx/pkg/errx"
@@ -12,24 +9,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetMessagesLogic 承载 GetMessages 接口的业务逻辑；每个请求新建一个实例。
-type GetMessagesLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 获取会话消息
-func NewGetMessagesLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetMessagesLogic {
-	return &GetMessagesLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // GetMessages 以 LastId 为游标向前翻页读取会话消息；会话归属由消息服务校验。
-func (l *GetMessagesLogic) GetMessages(req *types.GetMessagesReq) (resp *types.GetMessagesResp, err error) {
+func (l *Logic) GetMessages(req *types.GetMessagesReq) (resp *types.GetMessagesResp, err error) {
 	if req == nil || req.ConversationId <= 0 || req.LastId < 0 || req.PageSize <= 0 || req.PageSize > maxMessagePageSize {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

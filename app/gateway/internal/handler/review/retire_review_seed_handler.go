@@ -20,7 +20,7 @@ func RetireReviewSeedHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := review.NewRetireReviewSeedLogic(ctx, svcCtx)
+		l := review.New(ctx, svcCtx)
 		resp, err := l.RetireReviewSeed(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

@@ -20,7 +20,7 @@ func ConfirmAssistantRunHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewConfirmAssistantRunLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.ConfirmAssistantRun(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

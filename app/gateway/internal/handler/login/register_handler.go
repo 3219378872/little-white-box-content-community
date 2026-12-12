@@ -20,7 +20,7 @@ func RegisterHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := login.NewRegisterLogic(ctx, svcCtx)
+		l := login.New(ctx, svcCtx)
 		resp, err := l.Register(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

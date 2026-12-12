@@ -65,7 +65,7 @@ func TestGetUserLogic(t *testing.T) {
 				tt.setupMock(pm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil)
-			logic := NewGetUserLogic(context.Background(), svcCtx)
+			logic := New(context.Background(), svcCtx)
 
 			resp, err := logic.GetUser(tt.req)
 
@@ -109,7 +109,7 @@ func TestGetUserViewerFollowState(t *testing.T) {
 				}
 				follows.On("FindOneByUserIdTargetUserId", mock.Anything, tt.viewer, int64(2)).Return(relation, tt.relationErr).Once()
 			}
-			response, err := NewGetUserLogic(context.Background(), newUnitSvcCtx(profiles, follows)).GetUser(&pb.GetUserReq{UserId: 2, ViewerId: tt.viewer})
+			response, err := New(context.Background(), newUnitSvcCtx(profiles, follows)).GetUser(&pb.GetUserReq{UserId: 2, ViewerId: tt.viewer})
 			if tt.wantErr {
 				require.True(t, errx.Is(err, errx.SystemError))
 				require.Nil(t, response)
@@ -126,7 +126,7 @@ func TestGetUserViewerFollowState(t *testing.T) {
 func TestGetUserRequiresRelationStoreForAuthenticatedViewer(t *testing.T) {
 	profiles := new(MockUserProfileModel)
 	profiles.On("FindOne", mock.Anything, int64(2)).Return(sampleUser(2, "target"), nil).Once()
-	response, err := NewGetUserLogic(context.Background(), newUnitSvcCtx(profiles, nil)).GetUser(&pb.GetUserReq{UserId: 2, ViewerId: 1})
+	response, err := New(context.Background(), newUnitSvcCtx(profiles, nil)).GetUser(&pb.GetUserReq{UserId: 2, ViewerId: 1})
 	require.True(t, errx.Is(err, errx.ServiceUnavailable))
 	require.Nil(t, response)
 	profiles.AssertExpectations(t)

@@ -20,7 +20,7 @@ func TestCreateComment(t *testing.T) {
 	t.Run("成功创建顶级评论", func(t *testing.T) {
 		postId := createTestPost(t, 6001, "评论测试帖子", "内容", nil)
 
-		l := NewCreateCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.CreateComment(&pb.CreateCommentReq{
 			PostId:  postId,
 			UserId:  6001,
@@ -30,7 +30,7 @@ func TestCreateComment(t *testing.T) {
 		assert.Greater(t, resp.CommentId, int64(0))
 
 		// 验证帖子评论数递增
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		postResp, err := gl.GetPost(&pb.GetPostReq{PostId: postId})
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), postResp.Post.CommentCount)
@@ -40,7 +40,7 @@ func TestCreateComment(t *testing.T) {
 		postId := createTestPost(t, 6002, "回复测试帖子", "内容", nil)
 		parentCommentId := createTestComment(t, postId, 6002, "顶级评论")
 
-		l := NewCreateCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.CreateComment(&pb.CreateCommentReq{
 			PostId:      postId,
 			UserId:      6003,
@@ -55,7 +55,7 @@ func TestCreateComment(t *testing.T) {
 	t.Run("空内容报错", func(t *testing.T) {
 		postId := createTestPost(t, 6004, "帖子", "内容", nil)
 
-		l := NewCreateCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.CreateComment(&pb.CreateCommentReq{
 			PostId:  postId,
 			UserId:  6004,
@@ -65,7 +65,7 @@ func TestCreateComment(t *testing.T) {
 	})
 
 	t.Run("帖子不存在报错", func(t *testing.T) {
-		l := NewCreateCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.CreateComment(&pb.CreateCommentReq{
 			PostId:  999999999,
 			UserId:  6005,
@@ -85,7 +85,7 @@ func TestCreateComment(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, int64(2), parent.ReplyCount)
 
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		postResp, err := gl.GetPost(&pb.GetPostReq{PostId: postId})
 		require.NoError(t, err)
 		assert.Equal(t, int64(3), postResp.Post.CommentCount)
@@ -95,7 +95,7 @@ func TestCreateComment(t *testing.T) {
 		postId := createTestPost(t, 6104, "帖子", "内容", nil)
 		parentId := createTestComment(t, postId, 6104, "顶级评论")
 
-		l := NewCreateCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.CreateComment(&pb.CreateCommentReq{
 			PostId:   postId,
 			UserId:   6105,
@@ -110,7 +110,7 @@ func TestCreateComment(t *testing.T) {
 		parentId := createTestComment(t, postId, 6106, "顶级评论")
 		replyId := createTestReply(t, postId, 6107, parentId, 6106, "一级回复")
 
-		l := NewCreateCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.CreateComment(&pb.CreateCommentReq{
 			PostId:      postId,
 			UserId:      6108,
@@ -125,11 +125,11 @@ func TestCreateComment(t *testing.T) {
 		postId := createTestPost(t, 6109, "帖子", "内容", nil)
 		parentId := createTestComment(t, postId, 6109, "顶级评论")
 
-		dl := NewDeleteCommentLogic(ctx, testSvcCtx)
+		dl := New(ctx, testSvcCtx)
 		_, err := dl.DeleteComment(&pb.DeleteCommentReq{CommentId: parentId, UserId: 6109})
 		require.NoError(t, err)
 
-		cl := NewCreateCommentLogic(ctx, testSvcCtx)
+		cl := New(ctx, testSvcCtx)
 		_, err = cl.CreateComment(&pb.CreateCommentReq{
 			PostId:      postId,
 			UserId:      6110,
@@ -148,7 +148,7 @@ func TestDeleteComment(t *testing.T) {
 		postId := createTestPost(t, 7001, "帖子", "内容", nil)
 		commentId := createTestComment(t, postId, 7001, "待删除评论")
 
-		l := NewDeleteCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeleteComment(&pb.DeleteCommentReq{
 			CommentId: commentId,
 			UserId:    7001,
@@ -156,7 +156,7 @@ func TestDeleteComment(t *testing.T) {
 		require.NoError(t, err)
 
 		// 验证帖子评论数递减
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		postResp, err := gl.GetPost(&pb.GetPostReq{PostId: postId})
 		require.NoError(t, err)
 		assert.Equal(t, int64(0), postResp.Post.CommentCount)
@@ -166,7 +166,7 @@ func TestDeleteComment(t *testing.T) {
 		postId := createTestPost(t, 7002, "帖子", "内容", nil)
 		commentId := createTestComment(t, postId, 7002, "评论")
 
-		l := NewDeleteCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeleteComment(&pb.DeleteCommentReq{CommentId: commentId, UserId: 7002})
 		require.NoError(t, err)
 
@@ -176,7 +176,7 @@ func TestDeleteComment(t *testing.T) {
 	})
 
 	t.Run("评论不存在报错", func(t *testing.T) {
-		l := NewDeleteCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeleteComment(&pb.DeleteCommentReq{
 			CommentId: 999999999,
 			UserId:    7001,
@@ -188,7 +188,7 @@ func TestDeleteComment(t *testing.T) {
 		postId := createTestPost(t, 7003, "帖子", "内容", nil)
 		commentId := createTestComment(t, postId, 7003, "评论")
 
-		l := NewDeleteCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeleteComment(&pb.DeleteCommentReq{
 			CommentId: commentId,
 			UserId:    7004, // 不同用户
@@ -201,7 +201,7 @@ func TestDeleteComment(t *testing.T) {
 		parentId := createTestComment(t, postId, 7101, "顶级评论")
 		replyId := createTestReply(t, postId, 7102, parentId, 7101, "回复1")
 
-		l := NewDeleteCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeleteComment(&pb.DeleteCommentReq{CommentId: replyId, UserId: 7102})
 		require.NoError(t, err)
 
@@ -209,7 +209,7 @@ func TestDeleteComment(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, int64(0), parent.ReplyCount)
 
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		postResp, err := gl.GetPost(&pb.GetPostReq{PostId: postId})
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), postResp.Post.CommentCount)
@@ -222,7 +222,7 @@ func TestDeleteComment(t *testing.T) {
 		createTestReply(t, postId, 7203, parentId, 7201, "回复2")
 		createTestReply(t, postId, 7204, parentId, 7201, "回复3")
 
-		l := NewDeleteCommentLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeleteComment(&pb.DeleteCommentReq{CommentId: parentId, UserId: 7201})
 		require.NoError(t, err)
 
@@ -235,7 +235,7 @@ func TestDeleteComment(t *testing.T) {
 		assert.Equal(t, int64(0), total)
 		assert.Equal(t, 0, len(replies))
 
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		postResp, err := gl.GetPost(&pb.GetPostReq{PostId: postId})
 		require.NoError(t, err)
 		assert.Equal(t, int64(0), postResp.Post.CommentCount)
@@ -251,7 +251,7 @@ func TestGetCommentList(t *testing.T) {
 		createTestComment(t, postId, 8001, "评论2")
 		createTestComment(t, postId, 8001, "评论3")
 
-		l := NewGetCommentListLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetCommentList(&pb.GetCommentListReq{
 			PostId:   postId,
 			Page:     1,
@@ -269,7 +269,7 @@ func TestGetCommentList(t *testing.T) {
 		// 创建一条回复评论
 		createTestReply(t, postId, 8003, parentId, 8002, "回复评论")
 
-		l := NewGetCommentListLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetCommentList(&pb.GetCommentListReq{
 			PostId:   postId,
 			Page:     1,
@@ -284,7 +284,7 @@ func TestGetCommentList(t *testing.T) {
 	t.Run("无评论帖子返回空列表", func(t *testing.T) {
 		postId := createTestPost(t, 8004, "帖子", "内容", nil)
 
-		l := NewGetCommentListLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetCommentList(&pb.GetCommentListReq{
 			PostId:   postId,
 			Page:     1,
@@ -303,7 +303,7 @@ func TestGetCommentList(t *testing.T) {
 		}
 		parentB := createTestComment(t, postId, 8101, "父评论B")
 
-		l := NewGetCommentListLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetCommentList(&pb.GetCommentListReq{
 			PostId:   postId,
 			Page:     1,
@@ -348,7 +348,7 @@ func TestGetCommentReplies(t *testing.T) {
 		postId, parentId := setup(t, 9501)
 		_ = postId
 
-		l := NewGetCommentRepliesLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetCommentReplies(&pb.GetCommentRepliesReq{
 			CommentId: parentId,
 			Page:      1,
@@ -371,7 +371,7 @@ func TestGetCommentReplies(t *testing.T) {
 	})
 
 	t.Run("父评论不存在报错", func(t *testing.T) {
-		l := NewGetCommentRepliesLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.GetCommentReplies(&pb.GetCommentRepliesReq{CommentId: 999999999})
 		assertBizError(t, err, errx.ContentNotFound)
 	})
@@ -379,11 +379,11 @@ func TestGetCommentReplies(t *testing.T) {
 	t.Run("已删除父评论的回复统一不存在", func(t *testing.T) {
 		postId, parentId := setup(t, 9601)
 
-		dl := NewDeleteCommentLogic(ctx, testSvcCtx)
+		dl := New(ctx, testSvcCtx)
 		_, err := dl.DeleteComment(&pb.DeleteCommentReq{CommentId: parentId, UserId: 9601})
 		require.NoError(t, err)
 
-		l := NewGetCommentRepliesLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err = l.GetCommentReplies(&pb.GetCommentRepliesReq{CommentId: parentId})
 		assertBizError(t, err, errx.ContentNotFound)
 		_ = postId
@@ -392,7 +392,7 @@ func TestGetCommentReplies(t *testing.T) {
 	t.Run("草稿帖的回复统一不存在", func(t *testing.T) {
 		postId, parentId := setup(t, 9701)
 
-		pl := NewUpdatePostLogic(ctx, testSvcCtx)
+		pl := New(ctx, testSvcCtx)
 		_, err := pl.UpdatePost(&pb.UpdatePostReq{
 			PostId:           postId,
 			AuthorId:         9701,
@@ -403,7 +403,7 @@ func TestGetCommentReplies(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		l := NewGetCommentRepliesLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err = l.GetCommentReplies(&pb.GetCommentRepliesReq{CommentId: parentId})
 		assertBizError(t, err, errx.ContentNotFound)
 	})

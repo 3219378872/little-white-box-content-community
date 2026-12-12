@@ -20,9 +20,9 @@ func TestPersonalizationDisabledRemainsAuthoritativeAfterCacheWriteFailure(t *te
 	ctx := context.Background()
 	store := &memoryPersonalizationStore{items: map[int64]*model.PersonalizationPreference{}}
 	svcCtx := &svc.ServiceContext{Personalization: store, RedisClient: &failingOptOutCache{&memoryRedis{values: map[string]string{}}}}
-	_, err := NewSetPersonalizationPreferenceLogic(ctx, svcCtx).SetPersonalizationPreference(&pb.SetPersonalizationPreferenceReq{UserId: 42, Enabled: false})
+	_, err := New(ctx, svcCtx).SetPersonalizationPreference(&pb.SetPersonalizationPreferenceReq{UserId: 42, Enabled: false})
 	require.NoError(t, err)
-	preference, err := NewGetPersonalizationPreferenceLogic(ctx, svcCtx).GetPersonalizationPreference(&pb.GetPersonalizationPreferenceReq{UserId: 42})
+	preference, err := New(ctx, svcCtx).GetPersonalizationPreference(&pb.GetPersonalizationPreferenceReq{UserId: 42})
 	require.NoError(t, err)
 	require.False(t, preference.Enabled)
 	require.Positive(t, preference.OptedOutAt)

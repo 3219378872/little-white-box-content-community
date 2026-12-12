@@ -18,7 +18,7 @@ import (
 func TestRecommendationCursorAdvancesPastInvisibleRows(t *testing.T) {
 	s := newTestServiceContext(t, time.Unix(1800000000, 0))
 	s.FeatureRepository = &fakeFeatureRepository{}
-	l := NewGetRecommendPostsLogic(context.Background(), s)
+	l := New(context.Background(), s)
 	binding := cursor.Binding{IdentityHash: cursor.IdentityHash("u:1"), RequestID: "request", Scene: "home", PageSize: 2}
 	posts := []model.RankedPost{{PostID: 1}, {PostID: 2}, {PostID: 3}, {PostID: 4}, {PostID: 5}, {PostID: 6}}
 	first, err := l.firstPage(posts, 2, binding, false)
@@ -40,7 +40,7 @@ func TestRecommendationCursorRechecksExplicitHides(t *testing.T) {
 	s := newTestServiceContext(t, time.Unix(1800000000, 0))
 	repo := &fakeFeatureRepository{}
 	s.FeatureRepository = repo
-	l := NewGetRecommendPostsLogic(context.Background(), s)
+	l := New(context.Background(), s)
 	binding := cursor.Binding{IdentityHash: cursor.IdentityHash("u:1"), RequestID: "request", Scene: "home", PageSize: 2}
 	first, err := l.firstPage([]model.RankedPost{{PostID: 1}, {PostID: 2}, {PostID: 3}, {PostID: 4}, {PostID: 5}, {PostID: 6}}, 2, binding, false)
 	require.NoError(t, err)
@@ -67,7 +67,7 @@ func TestRecommendationCursorRechecksExplicitHides(t *testing.T) {
 
 func TestRecommendationCursorHiddenFeedbackUnavailable(t *testing.T) {
 	s := newTestServiceContext(t, time.Unix(1800000000, 0))
-	l := NewGetRecommendPostsLogic(context.Background(), s)
+	l := New(context.Background(), s)
 	binding := cursor.Binding{IdentityHash: cursor.IdentityHash("u:1"), RequestID: "request", Scene: "home", PageSize: 1}
 	first, err := l.firstPage([]model.RankedPost{{PostID: 1}, {PostID: 2}}, 1, binding, false)
 	require.NoError(t, err)
@@ -95,7 +95,7 @@ func TestRecommendationCursorInvalidatesPersonalizationAfterOptOut(t *testing.T)
 			s.PostRecallSources = []model.PostRecallSource{fakePostSource{name: "hot", recall: func(context.Context, model.RecallRequest) ([]model.PostCandidate, error) {
 				return []model.PostCandidate{knownPost(1, 11, "a", 0.9), knownPost(2, 12, "b", 0.8), knownPost(3, 13, "c", 0.7)}, nil
 			}}}
-			l := NewGetRecommendPostsLogic(context.Background(), s)
+			l := New(context.Background(), s)
 			req := &pb.GetRecommendPostsReq{UserId: 1, RequestId: "request", Scene: "home", PageSize: 2}
 			first, err := l.GetRecommendPosts(req)
 			require.NoError(t, err)

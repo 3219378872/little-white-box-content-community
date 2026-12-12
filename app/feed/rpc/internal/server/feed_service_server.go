@@ -15,14 +15,14 @@ func NewFeedServiceServer(ctx *svc.ServiceContext) *FeedServiceServer {
 	return &FeedServiceServer{svcCtx: ctx}
 }
 func (s *FeedServiceServer) GetFollowFeed(ctx context.Context, req *pb.GetFollowFeedReq) (*pb.GetFollowFeedResp, error) {
-	return logic.NewGetFollowFeedLogic(ctx, s.svcCtx).GetFollowFeed(req)
+	return logic.New(ctx, s.svcCtx).GetFollowFeed(req)
 }
 func (s *FeedServiceServer) GetRecommendFeed(ctx context.Context, req *pb.GetRecommendFeedReq) (*pb.GetRecommendFeedResp, error) {
-	return logic.NewGetRecommendFeedLogic(ctx, s.svcCtx).GetRecommendFeed(req)
+	return logic.New(ctx, s.svcCtx).GetRecommendFeed(req)
 }
 func (s *FeedServiceServer) PushToInbox(ctx context.Context, req *pb.PushToInboxReq) (*pb.PushToInboxResp, error) {
-	return logic.NewPushToInboxLogic(ctx, s.svcCtx).PushToInbox(req)
+	return logic.New(ctx, s.svcCtx).PushToInbox(req)
 }
 func (s *FeedServiceServer) FanoutPost(ctx context.Context, req *pb.FanoutPostReq) (*pb.FanoutPostResp, error) {
-	return logic.NewFanoutPostLogic(ctx, s.svcCtx).FanoutPost(req)
+	return logic.New(ctx, s.svcCtx).FanoutPost(req)
 }

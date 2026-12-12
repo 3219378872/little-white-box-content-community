@@ -13,7 +13,7 @@ import (
 // 获取未读汇总
 func GetUnreadSummaryHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		l := message.NewGetUnreadSummaryLogic(ctx, svcCtx)
+		l := message.New(ctx, svcCtx)
 		resp, err := l.GetUnreadSummary()
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

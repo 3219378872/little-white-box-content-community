@@ -1,37 +1,20 @@
 package logic
 
 import (
-	"context"
 	"encoding/json"
-	"esx/app/content/rpc/internal/svc"
+	"strings"
+
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/event"
 	"esx/pkg/idempotencyx"
 	"esx/pkg/mqx"
-	"strings"
 
 	"esx/pkg/logging"
 )
 
-// DeletePostLogic 承载 DeletePost 接口的业务逻辑；每个请求新建一个实例。
-type DeletePostLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewDeletePostLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewDeletePostLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeletePostLogic {
-	return &DeletePostLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // DeletePost 删除帖子（软删除，status=2）：幂等重放 → 读取并鉴权 → 事务内 CAS 删除并写 outbox → 清缓存。
-func (l *DeletePostLogic) DeletePost(in *pb.DeletePostReq) (*pb.DeletePostResp, error) {
+func (l *Logic) DeletePost(in *pb.DeletePostReq) (*pb.DeletePostResp, error) {
 	if in.PostId <= 0 || in.AuthorId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

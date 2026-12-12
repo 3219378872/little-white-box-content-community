@@ -20,7 +20,7 @@ func CreateAdHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := ads.NewCreateAdLogic(ctx, svcCtx)
+		l := ads.New(ctx, svcCtx)
 		resp, err := l.CreateAd(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

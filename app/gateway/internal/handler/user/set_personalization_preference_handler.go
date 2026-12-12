@@ -21,7 +21,7 @@ func SetPersonalizationPreferenceHandler(svcCtx *svc.ServiceContext) app.Handler
 			return
 		}
 
-		l := user.NewSetPersonalizationPreferenceLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.SetPersonalizationPreference(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

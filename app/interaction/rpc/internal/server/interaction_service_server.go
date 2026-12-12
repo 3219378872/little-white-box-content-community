@@ -15,32 +15,32 @@ func NewInteractionServiceServer(ctx *svc.ServiceContext) *InteractionServiceSer
 	return &InteractionServiceServer{svcCtx: ctx}
 }
 func (s *InteractionServiceServer) Like(ctx context.Context, req *pb.LikeReq) (*pb.LikeResp, error) {
-	return logic.NewLikeLogic(ctx, s.svcCtx).Like(req)
+	return logic.New(ctx, s.svcCtx).Like(req)
 }
 func (s *InteractionServiceServer) Unlike(ctx context.Context, req *pb.UnlikeReq) (*pb.UnlikeResp, error) {
-	return logic.NewUnlikeLogic(ctx, s.svcCtx).Unlike(req)
+	return logic.New(ctx, s.svcCtx).Unlike(req)
 }
 func (s *InteractionServiceServer) CheckLiked(ctx context.Context, req *pb.CheckLikedReq) (*pb.CheckLikedResp, error) {
-	return logic.NewCheckLikedLogic(ctx, s.svcCtx).CheckLiked(req)
+	return logic.New(ctx, s.svcCtx).CheckLiked(req)
 }
 func (s *InteractionServiceServer) BatchCheckLiked(ctx context.Context, req *pb.BatchCheckLikedReq) (*pb.BatchCheckLikedResp, error) {
-	return logic.NewBatchCheckLikedLogic(ctx, s.svcCtx).BatchCheckLiked(req)
+	return logic.New(ctx, s.svcCtx).BatchCheckLiked(req)
 }
 func (s *InteractionServiceServer) Favorite(ctx context.Context, req *pb.FavoriteReq) (*pb.FavoriteResp, error) {
-	return logic.NewFavoriteLogic(ctx, s.svcCtx).Favorite(req)
+	return logic.New(ctx, s.svcCtx).Favorite(req)
 }
 func (s *InteractionServiceServer) Unfavorite(ctx context.Context, req *pb.UnfavoriteReq) (*pb.UnfavoriteResp, error) {
-	return logic.NewUnfavoriteLogic(ctx, s.svcCtx).Unfavorite(req)
+	return logic.New(ctx, s.svcCtx).Unfavorite(req)
 }
 func (s *InteractionServiceServer) CheckFavorited(ctx context.Context, req *pb.CheckFavoritedReq) (*pb.CheckFavoritedResp, error) {
-	return logic.NewCheckFavoritedLogic(ctx, s.svcCtx).CheckFavorited(req)
+	return logic.New(ctx, s.svcCtx).CheckFavorited(req)
 }
 func (s *InteractionServiceServer) BatchCheckFavorited(ctx context.Context, req *pb.BatchCheckFavoritedReq) (*pb.BatchCheckFavoritedResp, error) {
-	return logic.NewBatchCheckFavoritedLogic(ctx, s.svcCtx).BatchCheckFavorited(req)
+	return logic.New(ctx, s.svcCtx).BatchCheckFavorited(req)
 }
 func (s *InteractionServiceServer) GetFavoriteList(ctx context.Context, req *pb.GetFavoriteListReq) (*pb.GetFavoriteListResp, error) {
-	return logic.NewGetFavoriteListLogic(ctx, s.svcCtx).GetFavoriteList(req)
+	return logic.New(ctx, s.svcCtx).GetFavoriteList(req)
 }
 func (s *InteractionServiceServer) GetLikeList(ctx context.Context, req *pb.GetLikeListReq) (*pb.GetLikeListResp, error) {
-	return logic.NewGetLikeListLogic(ctx, s.svcCtx).GetLikeList(req)
+	return logic.New(ctx, s.svcCtx).GetLikeList(req)
 }

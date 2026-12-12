@@ -57,7 +57,7 @@ func (m *replayPostCommand) DeletePostIdempotent(context.Context, int64, outboxx
 
 func TestUpdatePostIdempotencyReplayPrecedesRevisionRead(t *testing.T) {
 	command := &replayPostCommand{replayResult: encodePostCommandResult(1, 8)}
-	logic := NewUpdatePostLogic(context.Background(), &svc.ServiceContext{PostCommandModel: command})
+	logic := New(context.Background(), &svc.ServiceContext{PostCommandModel: command})
 	resp, err := logic.UpdatePost(&pb.UpdatePostReq{
 		PostId: 9, AuthorId: 3, Title: "after", ExpectedRevision: 7, IdempotencyKey: "agent:update:r:c",
 	})
@@ -71,7 +71,7 @@ func TestUpdatePostIdempotencyReplayPrecedesRevisionRead(t *testing.T) {
 
 func TestDeletePostIdempotencyReplayPrecedesDeletedRevisionRead(t *testing.T) {
 	command := &replayPostCommand{replayResult: 8}
-	logic := NewDeletePostLogic(context.Background(), &svc.ServiceContext{PostCommandModel: command})
+	logic := New(context.Background(), &svc.ServiceContext{PostCommandModel: command})
 	resp, err := logic.DeletePost(&pb.DeletePostReq{
 		PostId: 9, AuthorId: 3, ExpectedRevision: 7, IdempotencyKey: "agent:delete:r:c",
 	})
@@ -100,7 +100,7 @@ func TestUpdatePostIdempotencyPreservesExistingCommandHashes(t *testing.T) {
 			require.Equal(t, legacyHash, record.CommandHash)
 
 			command := &replayPostCommand{replayHash: legacyHash, replayResult: encodePostCommandResult(1, 8)}
-			response, err := NewUpdatePostLogic(context.Background(), &svc.ServiceContext{PostCommandModel: command}).UpdatePost(request)
+			response, err := New(context.Background(), &svc.ServiceContext{PostCommandModel: command}).UpdatePost(request)
 			require.NoError(t, err)
 			require.Equal(t, int64(8), response.Revision)
 			require.Equal(t, 1, command.replayCalls)
@@ -124,7 +124,7 @@ func TestUpdatePostExplicitEmptyMediaConflictsWithOmittedReplay(t *testing.T) {
 			request = new(pb.UpdatePostReq)
 			require.NoError(t, proto.Unmarshal(wire, request))
 			command := &replayPostCommand{replayHash: legacyUpdatePostHash(t, base), replayResult: encodePostCommandResult(1, 8)}
-			response, err := NewUpdatePostLogic(context.Background(), &svc.ServiceContext{PostCommandModel: command}).UpdatePost(request)
+			response, err := New(context.Background(), &svc.ServiceContext{PostCommandModel: command}).UpdatePost(request)
 			require.Nil(t, response)
 			require.True(t, errx.Is(err, errx.IdempotencyConflict))
 			require.Equal(t, 1, command.replayCalls)

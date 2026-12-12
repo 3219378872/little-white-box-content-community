@@ -20,7 +20,7 @@ func GetCommentRepliesHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := comment.NewGetCommentRepliesLogic(ctx, svcCtx)
+		l := comment.New(ctx, svcCtx)
 		resp, err := l.GetCommentReplies(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

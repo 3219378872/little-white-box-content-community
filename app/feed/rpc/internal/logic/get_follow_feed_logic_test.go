@@ -91,7 +91,7 @@ func TestGetFollowFeedLogic_MergesInboxAndOutbox(t *testing.T) {
 		},
 	}}, nil).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc})
+	logic := New(context.Background(), &svc.ServiceContext{InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{UserId: 1, CursorCreatedAt: 2000, CursorPostId: 9999, PageSize: 2})
 
 	require.NoError(t, err)
@@ -129,7 +129,7 @@ func TestGetFollowFeedLogic_InvalidInput(t *testing.T) {
 		{UserId: 1, PageSize: maxFeedPageSize + 1},
 	}
 	for _, request := range tests {
-		logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{})
+		logic := New(context.Background(), &svc.ServiceContext{})
 		resp, err := logic.GetFollowFeed(request)
 
 		require.Nil(t, resp)
@@ -147,7 +147,7 @@ func TestGetFollowFeedLogic_EmptyFollowingReturnsEmpty(t *testing.T) {
 	userSvc.On("GetFollowing", mock.Anything, &userservice.GetFollowingReq{UserId: 7, Page: 1, PageSize: followingLookupPageSize}).
 		Return(&userservice.GetFollowingResp{Users: []*userservice.UserInfo{}, Total: 0}, nil).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc,
 	})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{UserId: 7, PageSize: 20})
@@ -175,7 +175,7 @@ func TestGetFollowFeedLogic_ExcludesUnfollowedInboxAuthors(t *testing.T) {
 	outbox.On("FindByAuthorsBefore", mock.Anything, []int64{8}, int64(4000), int64(9999), int64(3)).
 		Return([]*model.FeedOutbox{}, nil).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc,
 	})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{
@@ -219,7 +219,7 @@ func TestGetFollowFeedLogic_PaginatesFollowingAndBatchesOutbox(t *testing.T) {
 			{Id: 11, AuthorId: 1, Title: "older", Status: 1, CreatedAt: 1100},
 		}}, nil).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc,
 	})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{UserId: 1, CursorCreatedAt: 2000, CursorPostId: 9999, PageSize: 2})
@@ -253,7 +253,7 @@ func TestGetFollowFeedLogic_FiltersUnavailablePostsAndAdvancesScannedCursor(t *t
 		{Id: 999, AuthorId: 9, Title: "not requested", Status: 1, CreatedAt: 999},
 	}}, nil).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc,
 	})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{
@@ -286,7 +286,7 @@ func TestGetFollowFeedLogic_ContentFailure(t *testing.T) {
 		Return([]*model.FeedOutbox{}, nil).Once()
 	contentSvc.On("GetPostsByIds", mock.Anything, &contentservice.GetPostsByIdsReq{PostIds: []int64{1001}}).Return(nil, errors.New("content unavailable")).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc,
 	})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{
@@ -304,7 +304,7 @@ func TestGetFollowFeedLogic_FollowingError(t *testing.T) {
 	userSvc.On("GetFollowing", mock.Anything, &userservice.GetFollowingReq{UserId: 1, Page: 1, PageSize: followingLookupPageSize}).
 		Return(nil, errors.New("user down")).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{UserService: userSvc})
+	logic := New(context.Background(), &svc.ServiceContext{UserService: userSvc})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{UserId: 1, CursorCreatedAt: 2000, CursorPostId: 9999, PageSize: 2})
 
 	require.Nil(t, resp)
@@ -320,7 +320,7 @@ func TestGetFollowFeedLogic_DependencyError(t *testing.T) {
 		Return(&userservice.GetFollowingResp{Users: followingUsers(9), Total: 1}, nil).Once()
 	inbox.On("FindByUserBefore", mock.Anything, int64(1), int64(2000), int64(9999), int64(3)).Return(nil, errors.New("db down")).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{InboxModel: inbox, UserService: userSvc})
+	logic := New(context.Background(), &svc.ServiceContext{InboxModel: inbox, UserService: userSvc})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{UserId: 1, CursorCreatedAt: 2000, CursorPostId: 9999, PageSize: 2})
 
 	require.Nil(t, resp)
@@ -347,7 +347,7 @@ func TestGetFollowFeedLogic_FullUnfollowedInboxPageStillAdvancesCursor(t *testin
 	outbox.On("FindByAuthorsBefore", mock.Anything, []int64{8}, int64(math.MaxInt64), int64(math.MaxInt64), int64(3)).
 		Return([]*model.FeedOutbox{}, nil).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc,
 	})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{UserId: 1, PageSize: 2})
@@ -387,7 +387,7 @@ func TestGetFollowFeedLogic_UnpublishedCandidatesStillAdvanceCursor(t *testing.T
 			{Id: 100, AuthorId: 9, Status: 2},
 		}}, nil).Once()
 
-	logic := NewGetFollowFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, ContentService: contentSvc,
 	})
 	resp, err := logic.GetFollowFeed(&pb.GetFollowFeedReq{UserId: 1, PageSize: 2})

@@ -20,7 +20,7 @@ func UpdateProfileHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := user.NewUpdateProfileLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.UpdateProfile(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

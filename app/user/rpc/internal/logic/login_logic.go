@@ -1,37 +1,20 @@
 package logic
 
 import (
-	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+
 	"esx/app/user/rpc/internal/model"
 	"esx/app/user/rpc/internal/password"
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
-	"fmt"
 
 	"esx/pkg/logging"
 )
 
-// LoginLogic 承载 Login 接口的业务逻辑；每个请求新建一个实例。
-type LoginLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewLoginLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewLoginLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LoginLogic {
-	return &LoginLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 登录
-func (l *LoginLogic) Login(in *pb.LoginReq) (*pb.LoginResp, error) {
+func (l *Logic) Login(in *pb.LoginReq) (*pb.LoginResp, error) {
 	var user *model.UserProfile
 	var err error
 	// 1.密码登录 2.验证码登录
@@ -124,7 +107,7 @@ return attempts
 
 // loginLocked reads and repairs the failure window atomically. The caller keeps
 // the existing fail-open policy for Redis outages.
-func (l *LoginLogic) loginLocked(userID int64) (bool, error) {
+func (l *Logic) loginLocked(userID int64) (bool, error) {
 	if l.svcCtx == nil || l.svcCtx.RedisClient == nil || userID <= 0 {
 		return false, nil
 	}
@@ -138,7 +121,7 @@ func (l *LoginLogic) loginLocked(userID int64) (bool, error) {
 }
 
 // recordLoginFailure 在锁定窗口内累加失败次数；首次失败时设置窗口过期时间。
-func (l *LoginLogic) recordLoginFailure(userID int64) error {
+func (l *Logic) recordLoginFailure(userID int64) error {
 	if l.svcCtx == nil || l.svcCtx.RedisClient == nil || userID <= 0 {
 		return nil
 	}

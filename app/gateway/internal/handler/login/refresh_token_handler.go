@@ -20,7 +20,7 @@ func RefreshTokenHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := login.NewRefreshTokenLogic(ctx, svcCtx)
+		l := login.New(ctx, svcCtx)
 		resp, err := l.RefreshToken(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

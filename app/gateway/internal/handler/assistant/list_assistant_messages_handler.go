@@ -20,7 +20,7 @@ func ListAssistantMessagesHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewListAssistantMessagesLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.ListAssistantMessages(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

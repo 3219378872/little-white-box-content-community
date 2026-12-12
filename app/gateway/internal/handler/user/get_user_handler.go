@@ -20,7 +20,7 @@ func GetUserHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := user.NewGetUserLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.GetUser(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

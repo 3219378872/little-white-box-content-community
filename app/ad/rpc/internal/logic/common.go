@@ -15,16 +15,16 @@ import (
 	"esx/pkg/logging"
 )
 
-// base 是各广告 Logic 共用的请求上下文、依赖与日志。
-type base struct {
+// Logic 为本次请求绑定上下文、服务依赖与日志。
+type Logic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logging.Logger
 }
 
-// newBase 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func newBase(ctx context.Context, svcCtx *svc.ServiceContext) base {
-	return base{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
+// New 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
+func New(ctx context.Context, svcCtx *svc.ServiceContext) *Logic {
+	return &Logic{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
 }
 
 // requireUser 要求调用方已登录。
@@ -36,7 +36,7 @@ func requireUser(userID int64) error {
 }
 
 // mapError 把存储与素材错误映射为业务错误码，未识别的错误记日志后返回系统错误。
-func (b base) mapError(err error, action string) error {
+func (b *Logic) mapError(err error, action string) error {
 	switch {
 	case err == nil:
 		return nil
@@ -89,7 +89,7 @@ func advertiserView(full *store.AdvertiserWithQualifications) *pb.AdvertiserView
 }
 
 // adView 组装广告主视图。只有已发布到公开路径的过审素材才带公开地址（ADS-015）。
-func (b base) adView(full *store.AdWithSnapshots, quals []store.Qualification) *pb.AdView {
+func (b *Logic) adView(full *store.AdWithSnapshots, quals []store.Qualification) *pb.AdView {
 	ad := full.Ad
 	now := b.svcCtx.Now().UnixMilli()
 	view := &pb.AdView{
@@ -107,7 +107,7 @@ func (b base) adView(full *store.AdWithSnapshots, quals []store.Qualification) *
 }
 
 // content 组装快照内容；只有已发布到公开桶的版本才附带素材公开地址。
-func (b base) content(snap *store.Snapshot, published bool) *pb.AdContent {
+func (b *Logic) content(snap *store.Snapshot, published bool) *pb.AdContent {
 	if snap == nil {
 		return nil
 	}

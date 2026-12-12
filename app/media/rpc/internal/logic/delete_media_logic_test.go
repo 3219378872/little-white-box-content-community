@@ -18,8 +18,8 @@ import (
 	"esx/pkg/errx"
 )
 
-func newDeleteLogicWithFake(f *fakeMediaModel, cmd *fakeMediaCommandModel) *DeleteMediaLogic {
-	return NewDeleteMediaLogic(context.Background(), &svc.ServiceContext{
+func newDeleteLogicWithFake(f *fakeMediaModel, cmd *fakeMediaCommandModel) *Logic {
+	return New(context.Background(), &svc.ServiceContext{
 		MediaModel:        f,
 		MediaCommandModel: cmd,
 		Config: config.Config{

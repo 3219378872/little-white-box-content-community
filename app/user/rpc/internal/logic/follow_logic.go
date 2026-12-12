@@ -1,11 +1,9 @@
 package logic
 
 import (
-	"context"
 	"errors"
 
 	"esx/app/user/rpc/internal/model"
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
 	"esx/pkg/event"
@@ -13,24 +11,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// FollowLogic 承载 Follow 接口的业务逻辑；每个请求新建一个实例。
-type FollowLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewFollowLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewFollowLogic(ctx context.Context, svcCtx *svc.ServiceContext) *FollowLogic {
-	return &FollowLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 关注用户
-func (l *FollowLogic) Follow(in *pb.FollowReq) (*pb.FollowResp, error) {
+func (l *Logic) Follow(in *pb.FollowReq) (*pb.FollowResp, error) {
 	if in.UserId <= 0 || in.TargetUserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

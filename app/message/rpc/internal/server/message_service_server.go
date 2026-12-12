@@ -15,23 +15,23 @@ func NewMessageServiceServer(ctx *svc.ServiceContext) *MessageServiceServer {
 	return &MessageServiceServer{svcCtx: ctx}
 }
 func (s *MessageServiceServer) SendMessage(ctx context.Context, req *pb.SendMessageReq) (*pb.SendMessageResp, error) {
-	return logic.NewSendMessageLogic(ctx, s.svcCtx).SendMessage(req)
+	return logic.New(ctx, s.svcCtx).SendMessage(req)
 }
 func (s *MessageServiceServer) GetConversations(ctx context.Context, req *pb.GetConversationsReq) (*pb.GetConversationsResp, error) {
-	return logic.NewGetConversationsLogic(ctx, s.svcCtx).GetConversations(req)
+	return logic.New(ctx, s.svcCtx).GetConversations(req)
 }
 func (s *MessageServiceServer) GetMessages(ctx context.Context, req *pb.GetMessagesReq) (*pb.GetMessagesResp, error) {
-	return logic.NewGetMessagesLogic(ctx, s.svcCtx).GetMessages(req)
+	return logic.New(ctx, s.svcCtx).GetMessages(req)
 }
 func (s *MessageServiceServer) MarkRead(ctx context.Context, req *pb.MarkReadReq) (*pb.MarkReadResp, error) {
-	return logic.NewMarkReadLogic(ctx, s.svcCtx).MarkRead(req)
+	return logic.New(ctx, s.svcCtx).MarkRead(req)
 }
 func (s *MessageServiceServer) GetUnreadCount(ctx context.Context, req *pb.GetUnreadCountReq) (*pb.GetUnreadCountResp, error) {
-	return logic.NewGetUnreadCountLogic(ctx, s.svcCtx).GetUnreadCount(req)
+	return logic.New(ctx, s.svcCtx).GetUnreadCount(req)
 }
 func (s *MessageServiceServer) SendNotification(ctx context.Context, req *pb.SendNotificationReq) (*pb.SendNotificationResp, error) {
-	return logic.NewSendNotificationLogic(ctx, s.svcCtx).SendNotification(req)
+	return logic.New(ctx, s.svcCtx).SendNotification(req)
 }
 func (s *MessageServiceServer) GetNotifications(ctx context.Context, req *pb.GetNotificationsReq) (*pb.GetNotificationsResp, error) {
-	return logic.NewGetNotificationsLogic(ctx, s.svcCtx).GetNotifications(req)
+	return logic.New(ctx, s.svcCtx).GetNotifications(req)
 }

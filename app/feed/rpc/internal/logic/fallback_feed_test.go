@@ -79,7 +79,7 @@ func TestRecommendFeedPreservesEmptyAndInvalidCursorResults(t *testing.T) {
 			rec := new(mockRecommendService)
 			rec.On("GetRecommendPosts", mock.Anything, mock.Anything).Return(test.response, test.err).Once()
 			content := new(mockContentService)
-			l := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{RecommendService: rec, ContentService: content})
+			l := New(context.Background(), &svc.ServiceContext{RecommendService: rec, ContentService: content})
 			response, err := l.GetRecommendFeed(&pb.GetRecommendFeedReq{UserId: 7, PageSize: 2, RequestId: "req", Cursor: test.cursor})
 			if test.err == nil {
 				require.NoError(t, err)
@@ -102,7 +102,7 @@ func TestFallbackRetainsPendingRowsAndNeverRestartsExhaustedSource(t *testing.T)
 	content.On("GetPostsByIds", mock.Anything, mock.Anything).Return(&contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 1, Status: 1}, {Id: 2, Status: 1}, {Id: 3, Status: 1}, {Id: 4, Status: 1}, {Id: 5, Status: 1}, {Id: 6, Status: 1}}}, nil).Times(3)
 	states := newMemoryFallbackStates()
 	now := time.Unix(1800000000, 0)
-	l := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "secret"}, ContentService: content, FallbackStates: states, Now: func() time.Time { return now }})
+	l := New(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "secret"}, ContentService: content, FallbackStates: states, Now: func() time.Time { return now }})
 	request := &pb.GetRecommendFeedReq{AnonymousId: "anon", RequestId: "req", PageSize: 2}
 	var returned []int64
 	for page := 0; page < 3; page++ {
@@ -132,7 +132,7 @@ func TestFallbackFiltersHiddenAndClosesOnFilterFailure(t *testing.T) {
 				content.On("GetPostList", mock.Anything, mock.Anything).Return(&contentservice.GetPostListResp{Posts: []*contentservice.PostInfo{{Id: 44, Status: 1}, {Id: 45, Status: 1}}}, nil).Twice()
 				content.On("GetPostsByIds", mock.Anything, mock.Anything).Return(&contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 44, Status: 1}, {Id: 45, Status: 1}}}, nil).Once()
 			}
-			l := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{ContentService: content, NegativeFeedback: feedback})
+			l := New(context.Background(), &svc.ServiceContext{ContentService: content, NegativeFeedback: feedback})
 			response, err := l.GetRecommendFeed(&pb.GetRecommendFeedReq{UserId: 7, PageSize: 2, RequestId: "req"})
 			if fail {
 				assert.Nil(t, response)
@@ -153,7 +153,7 @@ func TestFallbackStateSaveFailureDoesNotReturnSuccess(t *testing.T) {
 	content.On("GetPostsByIds", mock.Anything, mock.Anything).Return(&contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 1, Status: 1}}}, nil).Once()
 	states := newMemoryFallbackStates()
 	states.saveErr = errors.New("redis unavailable")
-	l := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "secret"}, ContentService: content, FallbackStates: states})
+	l := New(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "secret"}, ContentService: content, FallbackStates: states})
 	response, err := l.GetRecommendFeed(&pb.GetRecommendFeedReq{AnonymousId: "anon", PageSize: 2, RequestId: "req"})
 	assert.Nil(t, response)
 	assert.True(t, errx.Is(err, errx.ServiceUnavailable))
@@ -162,7 +162,7 @@ func TestFallbackStateSaveFailureDoesNotReturnSuccess(t *testing.T) {
 func TestFallbackLastRemainingSourceFailureIsNotEndOfFeed(t *testing.T) {
 	content := new(mockContentService)
 	content.On("GetPostList", mock.Anything, &contentservice.GetPostListReq{PageSize: 2, SortBy: 3, Cursor: "more"}).Return(nil, errors.New("content unavailable")).Once()
-	l := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{ContentService: content})
+	l := New(context.Background(), &svc.ServiceContext{ContentService: content})
 	state := model.FallbackState{Sources: []model.FallbackSource{{Name: "popular", Cursor: "more"}, {Name: "latest", Exhausted: true}}}
 	response, err := l.fallbackPage(&pb.GetRecommendFeedReq{AnonymousId: "anon", PageSize: 2}, state)
 	assert.Nil(t, response)
@@ -178,7 +178,7 @@ func TestFallbackFailedSourceRemainsAvailableOnContinuation(t *testing.T) {
 	content.On("GetPostList", mock.Anything, popularRequest).Return(&contentservice.GetPostListResp{Posts: []*contentservice.PostInfo{{Id: 3, Status: 1}, {Id: 4, Status: 1}}}, nil).Once()
 	content.On("GetPostList", mock.Anything, &contentservice.GetPostListReq{PageSize: 2, SortBy: 1}).Return(&contentservice.GetPostListResp{Posts: []*contentservice.PostInfo{{Id: 1, Status: 1}, {Id: 2, Status: 1}}}, nil).Once()
 	content.On("GetPostsByIds", mock.Anything, mock.Anything).Return(&contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 1, Status: 1}, {Id: 2, Status: 1}, {Id: 3, Status: 1}, {Id: 4, Status: 1}}}, nil).Twice()
-	l := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "secret"}, ContentService: content, FallbackStates: newMemoryFallbackStates()})
+	l := New(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "secret"}, ContentService: content, FallbackStates: newMemoryFallbackStates()})
 	request := &pb.GetRecommendFeedReq{AnonymousId: "anon", PageSize: 2, RequestId: "req"}
 	first, err := l.GetRecommendFeed(request)
 	require.NoError(t, err)
@@ -205,7 +205,7 @@ func TestFallbackFollowSourceRejectsCursorWithoutProgress(t *testing.T) {
 	inbox.On("FindByUserBefore", mock.Anything, int64(7), int64(1000), int64(10), int64(2)).Return([]*model.FeedInbox{{AuthorId: 8, PostId: 10, CreatedAt: 1000}, {AuthorId: 8, PostId: 9, CreatedAt: 999}}, nil).Once()
 	outbox.On("FindByAuthorsBefore", mock.Anything, []int64{8}, int64(1000), int64(10), int64(2)).Return(nil, nil).Once()
 	content.On("GetPostsByIds", mock.Anything, mock.Anything).Return(&contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 10, AuthorId: 8, Status: 1, CreatedAt: 1000}, {Id: 9, AuthorId: 8, Status: 1, CreatedAt: 999}}}, nil).Once()
-	l := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{InboxModel: inbox, OutboxModel: outbox, UserService: users, ContentService: content})
+	l := New(context.Background(), &svc.ServiceContext{InboxModel: inbox, OutboxModel: outbox, UserService: users, ContentService: content})
 	source := model.FallbackSource{Name: "follow", CursorCreatedAt: 1000, CursorPostID: 10}
 	err := l.refillFallbackSource(&pb.GetRecommendFeedReq{UserId: 7, PageSize: 1}, &source)
 	require.ErrorContains(t, err, "cursor did not advance")

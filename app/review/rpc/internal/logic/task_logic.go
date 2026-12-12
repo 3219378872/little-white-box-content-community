@@ -1,14 +1,12 @@
 package logic
 
 import (
-	"context"
 	"slices"
 	"strings"
 
 	"esx/app/review/internal/cascade"
 	"esx/app/review/internal/metrics"
 	"esx/app/review/internal/store"
-	"esx/app/review/rpc/internal/svc"
 	pb "esx/kitex_gen/review"
 	"esx/pkg/adpolicy"
 	"esx/pkg/errx"
@@ -19,16 +17,8 @@ import (
 
 var claimRoles = []string{store.RoleReviewer, store.RoleQA, store.RoleQualificationReviewer}
 
-// ClaimTaskLogic 承载 ClaimTask 接口的业务逻辑；每个请求新建一个实例。
-type ClaimTaskLogic struct{ base }
-
-// NewClaimTaskLogic 绑定请求上下文与服务依赖。
-func NewClaimTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ClaimTaskLogic {
-	return &ClaimTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // ClaimTask 领取授权范围内的下一单（RVW-020、RVW-022）。队列为空返回 found=false。
-func (l *ClaimTaskLogic) ClaimTask(in *pb.ClaimTaskReq) (*pb.TaskResp, error) {
+func (l *Logic) ClaimTask(in *pb.ClaimTaskReq) (*pb.TaskResp, error) {
 	r, err := l.reviewer(in.GetUserId(), claimRoles...)
 	if err != nil {
 		return nil, err
@@ -56,16 +46,8 @@ func (l *ClaimTaskLogic) ClaimTask(in *pb.ClaimTaskReq) (*pb.TaskResp, error) {
 	return &pb.TaskResp{Found: true, Task: view}, nil
 }
 
-// RenewTaskLogic 承载 RenewTask 接口的业务逻辑；每个请求新建一个实例。
-type RenewTaskLogic struct{ base }
-
-// NewRenewTaskLogic 绑定请求上下文与服务依赖。
-func NewRenewTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RenewTaskLogic {
-	return &RenewTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // RenewTask 续期当前租约；租约代际不符或已过期时返回租约丢失。
-func (l *RenewTaskLogic) RenewTask(in *pb.LeaseReq) (*pb.TaskResp, error) {
+func (l *Logic) RenewTask(in *pb.LeaseReq) (*pb.TaskResp, error) {
 	if _, err := l.reviewer(in.GetUserId(), claimRoles...); err != nil {
 		return nil, err
 	}
@@ -80,16 +62,8 @@ func (l *RenewTaskLogic) RenewTask(in *pb.LeaseReq) (*pb.TaskResp, error) {
 	return &pb.TaskResp{Found: true, Task: view}, nil
 }
 
-// ReleaseTaskLogic 承载 ReleaseTask 接口的业务逻辑；每个请求新建一个实例。
-type ReleaseTaskLogic struct{ base }
-
-// NewReleaseTaskLogic 绑定请求上下文与服务依赖。
-func NewReleaseTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ReleaseTaskLogic {
-	return &ReleaseTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // ReleaseTask 主动释放租约，任务回到待领取队列。
-func (l *ReleaseTaskLogic) ReleaseTask(in *pb.LeaseReq) (*pb.ReleaseTaskResp, error) {
+func (l *Logic) ReleaseTask(in *pb.LeaseReq) (*pb.ReleaseTaskResp, error) {
 	if _, err := l.reviewer(in.GetUserId(), claimRoles...); err != nil {
 		return nil, err
 	}
@@ -99,16 +73,8 @@ func (l *ReleaseTaskLogic) ReleaseTask(in *pb.LeaseReq) (*pb.ReleaseTaskResp, er
 	return &pb.ReleaseTaskResp{}, nil
 }
 
-// GetTaskLogic 承载 GetTask 接口的业务逻辑；每个请求新建一个实例。
-type GetTaskLogic struct{ base }
-
-// NewGetTaskLogic 绑定请求上下文与服务依赖。
-func NewGetTaskLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetTaskLogic {
-	return &GetTaskLogic{newBase(ctx, svcCtx)}
-}
-
 // GetTask 展示快照、机审证据与原结论（RVW-023）；越权统一返回不存在。
-func (l *GetTaskLogic) GetTask(in *pb.GetTaskReq) (*pb.TaskResp, error) {
+func (l *Logic) GetTask(in *pb.GetTaskReq) (*pb.TaskResp, error) {
 	r, err := l.reviewer(in.GetUserId(), claimRoles...)
 	if err != nil {
 		return nil, err
@@ -127,16 +93,8 @@ func (l *GetTaskLogic) GetTask(in *pb.GetTaskReq) (*pb.TaskResp, error) {
 	return &pb.TaskResp{Found: true, Task: view}, nil
 }
 
-// SubmitDecisionLogic 承载 SubmitDecision 接口的业务逻辑；每个请求新建一个实例。
-type SubmitDecisionLogic struct{ base }
-
-// NewSubmitDecisionLogic 绑定请求上下文与服务依赖。
-func NewSubmitDecisionLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SubmitDecisionLogic {
-	return &SubmitDecisionLogic{newBase(ctx, svcCtx)}
-}
-
 // SubmitDecision 提交人工结论（RVW-004、RVW-021）。拒绝至少带一个业务规范定义的政策码。
-func (l *SubmitDecisionLogic) SubmitDecision(in *pb.SubmitDecisionReq) (*pb.SubmitDecisionResp, error) {
+func (l *Logic) SubmitDecision(in *pb.SubmitDecisionReq) (*pb.SubmitDecisionResp, error) {
 	r, err := l.reviewer(in.GetUserId(), claimRoles...)
 	if err != nil {
 		return nil, err
@@ -189,7 +147,7 @@ func (l *SubmitDecisionLogic) SubmitDecision(in *pb.SubmitDecisionReq) (*pb.Subm
 }
 
 // observeReview 记录质检不一致与申诉改判（RVW-060）。
-func (l *SubmitDecisionLogic) observeReview(task *store.Task, decision *store.Decision) {
+func (l *Logic) observeReview(task *store.Task, decision *store.Decision) {
 	if task.SourceTaskID == 0 {
 		return
 	}

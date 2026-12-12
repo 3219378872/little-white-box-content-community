@@ -1,15 +1,12 @@
 package user
 
 import (
-	"context"
-
 	"esx/app/content/rpc/contentservice"
 	"esx/app/content/visibility"
 	"esx/app/gateway/internal/logic/authorx"
 	"esx/app/gateway/internal/logic/postmap"
 	"esx/app/gateway/internal/logic/rpcx"
 	"esx/app/gateway/internal/logic/viewerstate"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/app/interaction/rpc/interactionservice"
 	pb "esx/kitex_gen/user"
@@ -21,24 +18,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetUserFavoritesLogic 承载 GetUserFavorites 接口的业务逻辑；每个请求新建一个实例。
-type GetUserFavoritesLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 获取用户的收藏帖子列表
-func NewGetUserFavoritesLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserFavoritesLogic {
-	return &GetUserFavoritesLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // GetUserFavorites 返回用户收藏的帖子；收藏夹私密时只有本人可见。
-func (l *GetUserFavoritesLogic) GetUserFavorites(req *types.GetUserFavoritesReq) (*types.GetPostListResp, error) {
+func (l *Logic) GetUserFavorites(req *types.GetUserFavoritesReq) (*types.GetPostListResp, error) {
 	// 游标内编码的是页码；限制上限以免构造的游标触发深分页。
 	page := int32(1)
 	if req.Cursor != "" {

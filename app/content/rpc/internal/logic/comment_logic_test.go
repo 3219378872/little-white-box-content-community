@@ -206,7 +206,7 @@ func TestCreateCommentLogic(t *testing.T) {
 				tt.setupMock(pm, cm)
 			}
 			svcCtx := newUnitSvcCtx(pm, cm, nil, nil)
-			l := NewCreateCommentLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.CreateComment(tt.req)
 
@@ -233,7 +233,7 @@ func TestCreateCommentLogicRejectsOversizedContent(t *testing.T) {
 	svcCtx := newUnitSvcCtx(pm, new(MockCommentModel), nil, nil)
 
 	// CORE-022：评论正文上限 2,000 Unicode 字符；越界在写库前被拒绝。
-	resp, err := NewCreateCommentLogic(context.Background(), svcCtx).CreateComment(&pb.CreateCommentReq{
+	resp, err := New(context.Background(), svcCtx).CreateComment(&pb.CreateCommentReq{
 		PostId: 1000, UserId: 200, Content: strings.Repeat("长", 2001),
 	})
 	assert.Nil(t, resp)
@@ -245,7 +245,7 @@ func TestCreateCommentLogicRejectsOversizedContent(t *testing.T) {
 	cm.On("InsertComment", mock.Anything, mock.AnythingOfType("*model.Comment")).Return(nil)
 	pm.On("IncrCommentCount", mock.Anything, int64(1000)).Return(nil)
 	okSvcCtx := newUnitSvcCtx(pm, cm, nil, nil)
-	okResp, err := NewCreateCommentLogic(context.Background(), okSvcCtx).CreateComment(&pb.CreateCommentReq{
+	okResp, err := New(context.Background(), okSvcCtx).CreateComment(&pb.CreateCommentReq{
 		PostId: 1000, UserId: 200, Content: strings.Repeat("长", 2000),
 	})
 	require.NoError(t, err)
@@ -258,7 +258,7 @@ func TestCreateCommentLogicMapsIdempotencyConflict(t *testing.T) {
 	svcCtx := newUnitSvcCtx(pm, new(MockCommentModel), nil, nil)
 	svcCtx.CommentCommandModel = conflictCommentCommandModel{}
 
-	resp, err := NewCreateCommentLogic(context.Background(), svcCtx).CreateComment(&pb.CreateCommentReq{
+	resp, err := New(context.Background(), svcCtx).CreateComment(&pb.CreateCommentReq{
 		PostId: 1000, UserId: 200, Content: "评论", IdempotencyKey: "key-1",
 	})
 
@@ -352,7 +352,7 @@ func TestDeleteCommentLogic(t *testing.T) {
 				tt.setupMock(pm, cm)
 			}
 			svcCtx := newUnitSvcCtx(pm, cm, nil, nil)
-			l := NewDeleteCommentLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			_, err := l.DeleteComment(tt.req)
 
@@ -502,7 +502,7 @@ func TestGetCommentListLogic(t *testing.T) {
 				tt.setupMock(pm, cm)
 			}
 			svcCtx := newUnitSvcCtx(pm, cm, nil, nil)
-			l := NewGetCommentListLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.GetCommentList(tt.req)
 
@@ -629,7 +629,7 @@ func TestGetCommentRepliesLogic(t *testing.T) {
 				tt.setupMock(pm, cm)
 			}
 			svcCtx := newUnitSvcCtx(pm, cm, nil, nil)
-			l := NewGetCommentRepliesLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.GetCommentReplies(tt.req)
 

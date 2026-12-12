@@ -14,7 +14,7 @@ import (
 func TestRegisterByUsernameIntegration(t *testing.T) {
 	testEnv.TruncateAll(t, "user_profile")
 
-	logic := NewRegisterLogic(context.Background(), testSvcCtx)
+	logic := New(context.Background(), testSvcCtx)
 	resp, err := logic.Register(&pb.RegisterReq{
 		Username: "integ_user",
 		Password: "Strong@123",
@@ -30,7 +30,7 @@ func TestRegisterPersistsActiveStatusIntegration(t *testing.T) {
 	testEnv.TruncateAll(t, "user_profile")
 
 	const username = "status_probe_user"
-	logic := NewRegisterLogic(context.Background(), testSvcCtx)
+	logic := New(context.Background(), testSvcCtx)
 	resp, err := logic.Register(&pb.RegisterReq{
 		Username: username,
 		Password: "Strong@123",
@@ -51,7 +51,7 @@ func TestRegisterPersistsActiveStatusIntegration(t *testing.T) {
 func TestRegisterDuplicateIntegration(t *testing.T) {
 	testEnv.TruncateAll(t, "user_profile")
 
-	logic := NewRegisterLogic(context.Background(), testSvcCtx)
+	logic := New(context.Background(), testSvcCtx)
 	_, err := logic.Register(&pb.RegisterReq{Username: "dup_user", Password: "Strong@123"})
 	require.NoError(t, err)
 
@@ -63,7 +63,7 @@ func TestRegisterByPhoneIntegration(t *testing.T) {
 	testEnv.TruncateAll(t, "user_profile")
 
 	// 发送验证码
-	svcLogic := NewSendVerifyCodeLogic(context.Background(), testSvcCtx)
+	svcLogic := New(context.Background(), testSvcCtx)
 	_, err := svcLogic.SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13900001111"})
 	require.NoError(t, err)
 
@@ -73,7 +73,7 @@ func TestRegisterByPhoneIntegration(t *testing.T) {
 	require.NotEmpty(t, code)
 
 	// 手机号注册
-	logic := NewRegisterLogic(context.Background(), testSvcCtx)
+	logic := New(context.Background(), testSvcCtx)
 	resp, err := logic.Register(&pb.RegisterReq{
 		Phone:      "13900001111",
 		VerifyCode: code,

@@ -16,7 +16,7 @@ import (
 func TestGetReviewer(t *testing.T) {
 	ctx := context.Background()
 	svcCtx, fs := newFixture()
-	l := NewGetReviewerLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.GetReviewer(&pb.GetReviewerReq{})
 	requireCode(t, err, errx.LoginRequired)
@@ -46,21 +46,21 @@ func TestGetQueueSummary(t *testing.T) {
 	svcCtx, fs := newFixture()
 	fs.buckets = []store.QueueBucket{{Purpose: event.ReviewPurposeInitial, Pending: 3, OldestAgeMs: 1000}}
 
-	resp, err := NewGetQueueSummaryLogic(ctx, svcCtx).GetQueueSummary(&pb.GetQueueSummaryReq{UserId: reviewerID})
+	resp, err := New(ctx, svcCtx).GetQueueSummary(&pb.GetQueueSummaryReq{UserId: reviewerID})
 	require.NoError(t, err)
 	require.Equal(t, "demo-v1", resp.PolicyVersion)
 	require.Equal(t, []*pb.QueueBucket{{Purpose: event.ReviewPurposeInitial, Pending: 3, OldestAgeMs: 1000}}, resp.Buckets)
 
 	fs.queueErr = errBoom
-	_, err = NewGetQueueSummaryLogic(ctx, svcCtx).GetQueueSummary(&pb.GetQueueSummaryReq{UserId: reviewerID})
+	_, err = New(ctx, svcCtx).GetQueueSummary(&pb.GetQueueSummaryReq{UserId: reviewerID})
 	requireCode(t, err, errx.SystemError)
-	_, err = NewGetQueueSummaryLogic(ctx, svcCtx).GetQueueSummary(&pb.GetQueueSummaryReq{UserId: adminID})
+	_, err = New(ctx, svcCtx).GetQueueSummary(&pb.GetQueueSummaryReq{UserId: adminID})
 	requireCode(t, err, errx.ReviewRoleRequired)
 }
 
 func TestListPolicies(t *testing.T) {
 	svcCtx, _ := newFixture()
-	resp, err := NewListPoliciesLogic(context.Background(), svcCtx).ListPolicies(&pb.ListPoliciesReq{})
+	resp, err := New(context.Background(), svcCtx).ListPolicies(&pb.ListPoliciesReq{})
 	require.NoError(t, err)
 	require.Equal(t, "demo-v1", resp.PolicyVersion)
 	require.Len(t, resp.Codes, len(adpolicy.Codes))
@@ -72,31 +72,31 @@ func TestSeeds(t *testing.T) {
 	svcCtx, fs := newFixture()
 	fs.seeds = []store.Seed{*fs.seed}
 
-	resp, err := NewListSeedsLogic(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: adminID})
+	resp, err := New(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: adminID})
 	require.NoError(t, err)
 	require.Equal(t, store.SeedCandidate, fs.seedStatus, "status defaults to candidate")
 	require.Len(t, resp.Seeds, 1)
 	require.Equal(t, "CONTENT.IP", resp.Seeds[0].IssueCode)
 
-	_, err = NewListSeedsLogic(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: adminID, Status: "deleted"})
+	_, err = New(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: adminID, Status: "deleted"})
 	requireCode(t, err, errx.ParamError)
-	_, err = NewListSeedsLogic(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: reviewerID})
+	_, err = New(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: reviewerID})
 	requireCode(t, err, errx.ReviewRoleRequired)
 	fs.seedsErr = errBoom
-	_, err = NewListSeedsLogic(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: adminID, Status: store.SeedActive})
+	_, err = New(ctx, svcCtx).ListSeeds(&pb.ListSeedsReq{UserId: adminID, Status: store.SeedActive})
 	requireCode(t, err, errx.SystemError)
 
-	seed, err := NewConfirmSeedLogic(ctx, svcCtx).ConfirmSeed(&pb.SeedActionReq{UserId: adminID, SeedId: 30})
+	seed, err := New(ctx, svcCtx).ConfirmSeed(&pb.SeedActionReq{UserId: adminID, SeedId: 30})
 	require.NoError(t, err)
 	require.Equal(t, store.SeedActive, seed.Seed.Status)
-	seed, err = NewRetireSeedLogic(ctx, svcCtx).RetireSeed(&pb.SeedActionReq{UserId: adminID, SeedId: 30})
+	seed, err = New(ctx, svcCtx).RetireSeed(&pb.SeedActionReq{UserId: adminID, SeedId: 30})
 	require.NoError(t, err)
 	require.Equal(t, store.SeedRetired, seed.Seed.Status)
 
 	fs.transitionErr = store.ErrSameActor
-	_, err = NewConfirmSeedLogic(ctx, svcCtx).ConfirmSeed(&pb.SeedActionReq{UserId: adminID, SeedId: 30})
+	_, err = New(ctx, svcCtx).ConfirmSeed(&pb.SeedActionReq{UserId: adminID, SeedId: 30})
 	requireCode(t, err, errx.PermissionDenied)
-	_, err = NewRetireSeedLogic(ctx, svcCtx).RetireSeed(&pb.SeedActionReq{UserId: reviewerID, SeedId: 30})
+	_, err = New(ctx, svcCtx).RetireSeed(&pb.SeedActionReq{UserId: reviewerID, SeedId: 30})
 	requireCode(t, err, errx.ReviewRoleRequired)
 }
 
@@ -110,14 +110,14 @@ func TestEnsureSubmitted(t *testing.T) {
 		SubmittedAt: 1, Snapshot: event.ReviewSnapshot{Market: "US", SubmitterID: 9},
 	}
 
-	resp, err := NewEnsureSubmittedLogic(ctx, svcCtx).EnsureSubmitted(&pb.EnsureSubmittedReq{SubmissionJson: mustJSON(sub)})
+	resp, err := New(ctx, svcCtx).EnsureSubmitted(&pb.EnsureSubmittedReq{SubmissionJson: mustJSON(sub)})
 	require.NoError(t, err)
 	require.Equal(t, &pb.EnsureSubmittedResp{TaskId: 5, Created: true, Status: "machine_pending"}, resp)
 
-	_, err = NewEnsureSubmittedLogic(ctx, svcCtx).EnsureSubmitted(&pb.EnsureSubmittedReq{SubmissionJson: "{"})
+	_, err = New(ctx, svcCtx).EnsureSubmitted(&pb.EnsureSubmittedReq{SubmissionJson: "{"})
 	requireCode(t, err, errx.ParamError)
 
 	ingester.err = errBoom
-	_, err = NewEnsureSubmittedLogic(ctx, svcCtx).EnsureSubmitted(&pb.EnsureSubmittedReq{SubmissionJson: mustJSON(sub)})
+	_, err = New(ctx, svcCtx).EnsureSubmitted(&pb.EnsureSubmittedReq{SubmissionJson: mustJSON(sub)})
 	requireCode(t, err, errx.SystemError)
 }

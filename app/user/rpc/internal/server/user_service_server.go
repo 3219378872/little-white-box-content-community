@@ -15,56 +15,56 @@ func NewUserServiceServer(ctx *svc.ServiceContext) *UserServiceServer {
 	return &UserServiceServer{svcCtx: ctx}
 }
 func (s *UserServiceServer) GetUser(ctx context.Context, req *pb.GetUserReq) (*pb.GetUserResp, error) {
-	return logic.NewGetUserLogic(ctx, s.svcCtx).GetUser(req)
+	return logic.New(ctx, s.svcCtx).GetUser(req)
 }
 func (s *UserServiceServer) BatchGetUsers(ctx context.Context, req *pb.BatchGetUsersReq) (*pb.BatchGetUsersResp, error) {
-	return logic.NewBatchGetUsersLogic(ctx, s.svcCtx).BatchGetUsers(req)
+	return logic.New(ctx, s.svcCtx).BatchGetUsers(req)
 }
 func (s *UserServiceServer) BatchGetUserCards(ctx context.Context, req *pb.BatchGetUserCardsReq) (*pb.BatchGetUserCardsResp, error) {
-	return logic.NewBatchGetUserCardsLogic(ctx, s.svcCtx).BatchGetUserCards(req)
+	return logic.New(ctx, s.svcCtx).BatchGetUserCards(req)
 }
 func (s *UserServiceServer) SearchUsers(ctx context.Context, req *pb.SearchUsersReq) (*pb.SearchUsersResp, error) {
-	return logic.NewSearchUsersLogic(ctx, s.svcCtx).SearchUsers(req)
+	return logic.New(ctx, s.svcCtx).SearchUsers(req)
 }
 func (s *UserServiceServer) UpdateProfile(ctx context.Context, req *pb.UpdateProfileReq) (*pb.UpdateProfileResp, error) {
-	return logic.NewUpdateProfileLogic(ctx, s.svcCtx).UpdateProfile(req)
+	return logic.New(ctx, s.svcCtx).UpdateProfile(req)
 }
 func (s *UserServiceServer) Follow(ctx context.Context, req *pb.FollowReq) (*pb.FollowResp, error) {
-	return logic.NewFollowLogic(ctx, s.svcCtx).Follow(req)
+	return logic.New(ctx, s.svcCtx).Follow(req)
 }
 func (s *UserServiceServer) Unfollow(ctx context.Context, req *pb.UnfollowReq) (*pb.UnfollowResp, error) {
-	return logic.NewUnfollowLogic(ctx, s.svcCtx).Unfollow(req)
+	return logic.New(ctx, s.svcCtx).Unfollow(req)
 }
 func (s *UserServiceServer) GetFollowers(ctx context.Context, req *pb.GetFollowersReq) (*pb.GetFollowersResp, error) {
-	return logic.NewGetFollowersLogic(ctx, s.svcCtx).GetFollowers(req)
+	return logic.New(ctx, s.svcCtx).GetFollowers(req)
 }
 func (s *UserServiceServer) GetFollowing(ctx context.Context, req *pb.GetFollowingReq) (*pb.GetFollowingResp, error) {
-	return logic.NewGetFollowingLogic(ctx, s.svcCtx).GetFollowing(req)
+	return logic.New(ctx, s.svcCtx).GetFollowing(req)
 }
 func (s *UserServiceServer) GetUserTags(ctx context.Context, req *pb.GetUserTagsReq) (*pb.GetUserTagsResp, error) {
-	return logic.NewGetUserTagsLogic(ctx, s.svcCtx).GetUserTags(req)
+	return logic.New(ctx, s.svcCtx).GetUserTags(req)
 }
 func (s *UserServiceServer) Register(ctx context.Context, req *pb.RegisterReq) (*pb.RegisterResp, error) {
-	return logic.NewRegisterLogic(ctx, s.svcCtx).Register(req)
+	return logic.New(ctx, s.svcCtx).Register(req)
 }
 func (s *UserServiceServer) Login(ctx context.Context, req *pb.LoginReq) (*pb.LoginResp, error) {
-	return logic.NewLoginLogic(ctx, s.svcCtx).Login(req)
+	return logic.New(ctx, s.svcCtx).Login(req)
 }
 func (s *UserServiceServer) RefreshToken(ctx context.Context, req *pb.RefreshTokenReq) (*pb.RefreshTokenResp, error) {
-	return logic.NewRefreshTokenLogic(ctx, s.svcCtx).RefreshToken(req)
+	return logic.New(ctx, s.svcCtx).RefreshToken(req)
 }
 func (s *UserServiceServer) SendVerifyCode(ctx context.Context, req *pb.SendVerifyCodeReq) (*pb.SendVerifyCodeResp, error) {
-	return logic.NewSendVerifyCodeLogic(ctx, s.svcCtx).SendVerifyCode(req)
+	return logic.New(ctx, s.svcCtx).SendVerifyCode(req)
 }
 func (s *UserServiceServer) GetPersonalizationPreference(ctx context.Context, req *pb.GetPersonalizationPreferenceReq) (*pb.GetPersonalizationPreferenceResp, error) {
-	return logic.NewGetPersonalizationPreferenceLogic(ctx, s.svcCtx).GetPersonalizationPreference(req)
+	return logic.New(ctx, s.svcCtx).GetPersonalizationPreference(req)
 }
 func (s *UserServiceServer) SetPersonalizationPreference(ctx context.Context, req *pb.SetPersonalizationPreferenceReq) (*pb.SetPersonalizationPreferenceResp, error) {
-	return logic.NewSetPersonalizationPreferenceLogic(ctx, s.svcCtx).SetPersonalizationPreference(req)
+	return logic.New(ctx, s.svcCtx).SetPersonalizationPreference(req)
 }
 func (s *UserServiceServer) GetAgentCapabilityConsent(ctx context.Context, req *pb.GetAgentCapabilityConsentReq) (*pb.GetAgentCapabilityConsentResp, error) {
-	return logic.NewGetAgentCapabilityConsentLogic(ctx, s.svcCtx).GetAgentCapabilityConsent(req)
+	return logic.New(ctx, s.svcCtx).GetAgentCapabilityConsent(req)
 }
 func (s *UserServiceServer) SetAgentCapabilityConsent(ctx context.Context, req *pb.SetAgentCapabilityConsentReq) (*pb.SetAgentCapabilityConsentResp, error) {
-	return logic.NewSetAgentCapabilityConsentLogic(ctx, s.svcCtx).SetAgentCapabilityConsent(req)
+	return logic.New(ctx, s.svcCtx).SetAgentCapabilityConsent(req)
 }

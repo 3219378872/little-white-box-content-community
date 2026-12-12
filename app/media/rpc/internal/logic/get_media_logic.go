@@ -1,35 +1,18 @@
 package logic
 
 import (
-	"context"
 	"database/sql"
 	"errors"
+
 	model2 "esx/app/media/rpc/internal/model"
-	"esx/app/media/rpc/internal/svc"
 	pb "esx/kitex_gen/media"
 	"esx/pkg/errx"
 
 	"esx/pkg/logging"
 )
 
-// GetMediaLogic 承载 GetMedia 接口的业务逻辑；每个请求新建一个实例。
-type GetMediaLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetMediaLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetMediaLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetMediaLogic {
-	return &GetMediaLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetMedia 获取媒体信息
-func (l *GetMediaLogic) GetMedia(in *pb.GetMediaReq) (*pb.GetMediaResp, error) {
+func (l *Logic) GetMedia(in *pb.GetMediaReq) (*pb.GetMediaResp, error) {
 	if in.MediaId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

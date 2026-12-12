@@ -20,7 +20,7 @@ func UndoAssistantMemoryChangeHandler(svcCtx *svc.ServiceContext) app.HandlerFun
 			return
 		}
 
-		l := assistant.NewUndoAssistantMemoryChangeLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.UndoAssistantMemoryChange(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

@@ -20,7 +20,7 @@ func GetUserPostsHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := user.NewGetUserPostsLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.GetUserPosts(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

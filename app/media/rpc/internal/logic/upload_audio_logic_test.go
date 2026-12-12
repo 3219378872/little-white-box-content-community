@@ -28,7 +28,7 @@ func TestUploadAudioLogic_Success(t *testing.T) {
 	}
 
 	stream := unitAudioStreamFromBytes(ctx, 5001, "clip.wav", "idem-vid-1", data, 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	require.NoError(t, l.UploadAudio(stream))
 
 	require.NotNil(t, stream.resp)
@@ -86,7 +86,7 @@ func TestUploadAudioLogic_IdempotentRetryReturnsExistingAndCleansOrphans(t *test
 	}
 
 	stream := unitAudioStreamFromBytes(ctx, 5002, "retry.wav", "idem-vid-retry", data, 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
 	require.NoError(t, l.UploadAudio(stream))
 
 	require.NotNil(t, stream.resp)
@@ -104,7 +104,7 @@ func TestUploadAudioLogic_UserIdInvalid(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{}
 	stream := unitAudioStreamFromBytes(ctx, -1, "anon.wav", "idem-vu0", unitTestWAV(), 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.ParamError)
 	assert.Empty(t, store.putCalls)
 }
@@ -113,7 +113,7 @@ func TestUploadAudioLogic_IdempotencyKeyTooLong(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{}
 	stream := unitAudioStreamFromBytes(ctx, 5003, "long-key.wav", strings.Repeat("k", 200), unitTestWAV(), 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.ParamError)
 	assert.Empty(t, store.putCalls)
 }
@@ -123,7 +123,7 @@ func TestUploadAudioLogic_TypeNotAllowed(t *testing.T) {
 	data := append([]byte{0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34}, make([]byte, 512)...)
 	store := &unitObjectStorage{}
 	stream := unitAudioStreamFromBytes(ctx, 5004, "doc.pdf", "idem-vpdf", data, 256)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.FileTypeNotAllowed)
 	assert.Empty(t, store.putCalls)
 }
@@ -132,7 +132,7 @@ func TestUploadAudioLogic_PutFailed(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{putErrOn: 1}
 	stream := unitAudioStreamFromBytes(ctx, 5005, "fail.wav", "idem-vput", unitTestWAV(), 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.UploadFailed)
 	assert.Empty(t, store.putCalls)
 }
@@ -147,7 +147,7 @@ func TestUploadAudioLogic_CreateMediaIdempotencyConflict(t *testing.T) {
 		},
 	}
 	stream := unitAudioStreamFromBytes(ctx, 5006, "conflict.wav", "idem-vconflict", unitTestWAV(), 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.IdempotencyConflict)
 	assert.Len(t, store.putCalls, 1)
 	assert.Len(t, store.deleteKeys, 1)
@@ -163,7 +163,7 @@ func TestUploadAudioLogic_CreateMediaUnexpectedError(t *testing.T) {
 		},
 	}
 	stream := unitAudioStreamFromBytes(ctx, 5007, "dberr.wav", "idem-vdberr", unitTestWAV(), 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.SystemError)
 	assert.Len(t, store.deleteKeys, 1)
 }
@@ -173,7 +173,7 @@ func TestUploadAudioLogic_CommandModelMissing(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{}
 	stream := unitAudioStreamFromBytes(ctx, 5008, "nomodel.wav", "idem-vnomodel", unitTestWAV(), 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, nil, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, nil, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.SystemError)
 	assert.Empty(t, store.putCalls)
 }
@@ -184,7 +184,7 @@ func TestUploadAudioLogic_TempSinkUnavailable(t *testing.T) {
 	cfg.Upload.MaxAudioSize = 0 // 非法 limit：NewTempSink 直接失败。
 	store := &unitObjectStorage{}
 	stream := unitAudioStreamFromBytes(ctx, 5009, "nosink.wav", "idem-vnosink", unitTestWAV(), 64)
-	l := NewUploadAudioLogic(ctx, unitSvcCtx(cfg, &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(cfg, &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadAudio(stream), errx.SystemError)
 	assert.Empty(t, store.putCalls)
 }

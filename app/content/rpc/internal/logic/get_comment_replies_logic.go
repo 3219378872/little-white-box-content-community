@@ -1,10 +1,9 @@
 package logic
 
 import (
-	"context"
 	"errors"
+
 	model2 "esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/visibilityx"
@@ -12,24 +11,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetCommentRepliesLogic 承载 GetCommentReplies 接口的业务逻辑；每个请求新建一个实例。
-type GetCommentRepliesLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetCommentRepliesLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetCommentRepliesLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetCommentRepliesLogic {
-	return &GetCommentRepliesLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetCommentReplies 获取评论的回复列表（楼中楼全量分页，时间正序）
-func (l *GetCommentRepliesLogic) GetCommentReplies(in *pb.GetCommentRepliesReq) (*pb.GetCommentRepliesResp, error) {
+func (l *Logic) GetCommentReplies(in *pb.GetCommentRepliesReq) (*pb.GetCommentRepliesResp, error) {
 	if in.CommentId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

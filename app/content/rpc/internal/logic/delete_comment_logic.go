@@ -1,34 +1,17 @@
 package logic
 
 import (
-	"context"
 	"errors"
+
 	"esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 
 	"esx/pkg/logging"
 )
 
-// DeleteCommentLogic 承载 DeleteComment 接口的业务逻辑；每个请求新建一个实例。
-type DeleteCommentLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewDeleteCommentLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewDeleteCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteCommentLogic {
-	return &DeleteCommentLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // DeleteComment 删除评论（软删除，status=0）
-func (l *DeleteCommentLogic) DeleteComment(in *pb.DeleteCommentReq) (*pb.DeleteCommentResp, error) {
+func (l *Logic) DeleteComment(in *pb.DeleteCommentReq) (*pb.DeleteCommentResp, error) {
 	if in.CommentId <= 0 || in.UserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

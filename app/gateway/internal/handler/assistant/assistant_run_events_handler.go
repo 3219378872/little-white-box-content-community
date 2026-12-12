@@ -35,7 +35,7 @@ func AssistantRunEventsHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 		defer cancel()
 		events := make(chan *types.AssistantRunEvent, 16)
 		completed := make(chan error, 1)
-		logic := assistant.NewAssistantRunEventsLogic(ctx, svcCtx)
+		logic := assistant.New(ctx, svcCtx)
 		go func() {
 			// A panic in the logic still ends the stream with a SystemError.
 			var result error

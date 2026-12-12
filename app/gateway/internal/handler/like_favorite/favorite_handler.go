@@ -20,7 +20,7 @@ func FavoriteHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := like_favorite.NewFavoriteLogic(ctx, svcCtx)
+		l := like_favorite.New(ctx, svcCtx)
 		resp, err := l.Favorite(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

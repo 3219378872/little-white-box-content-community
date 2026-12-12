@@ -20,7 +20,7 @@ func BatchAssistantMemoryHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewBatchAssistantMemoryLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.BatchAssistantMemory(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

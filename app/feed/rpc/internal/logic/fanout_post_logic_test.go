@@ -25,7 +25,7 @@ func TestFanoutPostLogic_SmallVFanout(t *testing.T) {
 	inbox.On("BatchInsertIgnore", mock.Anything, mock.MatchedBy(func(rows []*model.FeedInbox) bool {
 		return len(rows) == 2 && rows[0].UserId == 1 && rows[1].UserId == 2
 	})).Return(int64(2), nil).Once()
-	logic := NewFanoutPostLogic(context.Background(), &svc.ServiceContext{InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, BigVThreshold: 10000, FanoutBatchSize: 500})
+	logic := New(context.Background(), &svc.ServiceContext{InboxModel: inbox, OutboxModel: outbox, UserService: userSvc, BigVThreshold: 10000, FanoutBatchSize: 500})
 
 	resp, err := logic.FanoutPost(&pb.FanoutPostReq{AuthorId: 9, PostId: 1001, CreatedAt: 1710000000000})
 
@@ -38,7 +38,7 @@ func TestFanoutPostLogic_SmallVFanout(t *testing.T) {
 }
 
 func TestFanoutPostLogic_InvalidInput(t *testing.T) {
-	logic := NewFanoutPostLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 
 	resp, err := logic.FanoutPost(&pb.FanoutPostReq{AuthorId: 0, PostId: 1001, CreatedAt: 1710000000000})
 

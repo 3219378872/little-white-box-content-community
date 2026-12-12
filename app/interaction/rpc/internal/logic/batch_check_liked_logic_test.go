@@ -25,7 +25,7 @@ func TestBatchCheckLikedLogic_BatchCheckLiked_Success(t *testing.T) {
 		Return(map[int64]bool{10: true, 20: false}, nil).
 		Once()
 
-	logic := NewBatchCheckLikedLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.BatchCheckLiked(&pb.BatchCheckLikedReq{UserId: 1, TargetIds: []int64{10, 20, 30}, TargetType: 1})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -36,7 +36,7 @@ func TestBatchCheckLikedLogic_BatchCheckLiked_Success(t *testing.T) {
 }
 
 func TestBatchCheckLikedLogic_BatchCheckLiked_Empty(t *testing.T) {
-	logic := NewBatchCheckLikedLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	resp, err := logic.BatchCheckLiked(&pb.BatchCheckLikedReq{UserId: 1, TargetIds: []int64{}})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -44,7 +44,7 @@ func TestBatchCheckLikedLogic_BatchCheckLiked_Empty(t *testing.T) {
 }
 
 func TestBatchCheckLikedLogic_BatchCheckLiked_TooMany(t *testing.T) {
-	logic := NewBatchCheckLikedLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	ids := make([]int64, validator.MaxBatchQueryIds+1)
 	_, err := logic.BatchCheckLiked(&pb.BatchCheckLikedReq{UserId: 1, TargetIds: ids})
 	require.Error(t, err)
@@ -52,7 +52,7 @@ func TestBatchCheckLikedLogic_BatchCheckLiked_TooMany(t *testing.T) {
 }
 
 func TestBatchCheckLikedLogic_BatchCheckLiked_InvalidUser(t *testing.T) {
-	logic := NewBatchCheckLikedLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	_, err := logic.BatchCheckLiked(&pb.BatchCheckLikedReq{UserId: 0, TargetIds: []int64{10}})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.ParamError))
@@ -69,7 +69,7 @@ func TestBatchCheckLikedLogic_BatchCheckLiked_QueryError(t *testing.T) {
 		Return(nil, assert.AnError).
 		Once()
 
-	logic := NewBatchCheckLikedLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	_, err := logic.BatchCheckLiked(&pb.BatchCheckLikedReq{UserId: 1, TargetIds: []int64{10}, TargetType: 1})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.SystemError))

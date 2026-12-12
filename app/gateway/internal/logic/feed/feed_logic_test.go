@@ -96,7 +96,7 @@ func TestGetFollowFeed_MapsRPCResponse(t *testing.T) {
 		},
 	}
 
-	resp, err := NewGetFollowFeedLogic(ctx, svcCtx).GetFollowFeed(&types.GetFollowFeedReq{
+	resp, err := New(ctx, svcCtx).GetFollowFeed(&types.GetFollowFeedReq{
 		CursorCreatedAt: 100,
 		CursorPostId:    200,
 		PageSize:        10,
@@ -131,7 +131,7 @@ func TestGetFollowFeed_RPCError(t *testing.T) {
 		},
 	}}
 
-	_, err := NewGetFollowFeedLogic(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).GetFollowFeed(&types.GetFollowFeedReq{PageSize: 20})
+	_, err := New(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).GetFollowFeed(&types.GetFollowFeedReq{PageSize: 20})
 	if err == nil {
 		t.Fatal("expected rpc error")
 	}
@@ -200,7 +200,7 @@ func TestGetRecommendFeed_UsesFeedAndMapsMetadata(t *testing.T) {
 				},
 			}
 
-			resp, err := NewGetRecommendFeedLogic(ctx, svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
+			resp, err := New(ctx, svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
 				AnonymousId: "device-1", Scene: "home", RequestId: "request-1", SessionId: "session-1",
 				Cursor: "cursor-1", PageSize: 10, ExperimentId: "exp-1",
 			})
@@ -238,7 +238,7 @@ func TestGetRecommendFeed_FeedRPCError(t *testing.T) {
 		},
 	}}
 
-	_, err := NewGetRecommendFeedLogic(context.Background(), svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
+	_, err := New(context.Background(), svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
 		AnonymousId: "device-1", Scene: "home", RequestId: "request-1", PageSize: 10,
 	})
 	if err == nil {
@@ -255,7 +255,7 @@ func TestGetRecommendFeed_RejectsAnonymousWithoutIdentity(t *testing.T) {
 		},
 	}}
 
-	_, err := NewGetRecommendFeedLogic(context.Background(), svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
+	_, err := New(context.Background(), svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
 		RequestId: "request-1", PageSize: 10,
 	})
 	if err == nil {
@@ -303,7 +303,7 @@ func TestGetFollowFeed_UserEnrichmentFailureLeavesAuthorEmpty(t *testing.T) {
 				},
 			}
 
-			resp, err := NewGetFollowFeedLogic(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).
+			resp, err := New(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).
 				GetFollowFeed(&types.GetFollowFeedReq{PageSize: 20})
 			if err != nil {
 				t.Fatalf("expected success, got %v", err)
@@ -354,7 +354,7 @@ func TestGetRecommendFeed_InteractionEnrichmentFailure(t *testing.T) {
 				InteractionService: &fakeInteractionService{batchCheckLikedFn: tt.fn},
 			}
 
-			_, err := NewGetRecommendFeedLogic(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).
+			_, err := New(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).
 				GetRecommendFeed(&types.GetRecommendFeedReq{RequestId: "request-1", PageSize: 20})
 			if !errx.Is(err, errx.SystemError) {
 				t.Fatalf("expected SystemError, got %v", err)

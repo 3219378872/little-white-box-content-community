@@ -34,7 +34,7 @@ func TestUnlike_Success(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewUnlikeLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Unlike(&types.UnlikeReq{TargetId: 100, TargetType: 1})
 	if err != nil {
@@ -58,7 +58,7 @@ func TestUnlike_RPCError(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewUnlikeLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Unlike(&types.UnlikeReq{TargetId: 100, TargetType: 1})
 	if err == nil {

@@ -20,7 +20,7 @@ func DeleteCommentHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := comment.NewDeleteCommentLogic(ctx, svcCtx)
+		l := comment.New(ctx, svcCtx)
 		resp, err := l.DeleteComment(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

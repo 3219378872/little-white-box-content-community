@@ -1,11 +1,9 @@
 package logic
 
 import (
-	"context"
 	"strings"
 
 	"esx/app/search/rpc/internal/store"
-	"esx/app/search/rpc/internal/svc"
 	pb "esx/kitex_gen/search"
 	"esx/pkg/errx"
 
@@ -14,24 +12,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// SearchPostsLogic 承载 SearchPosts 接口的业务逻辑；每个请求新建一个实例。
-type SearchPostsLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSearchPostsLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSearchPostsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SearchPostsLogic {
-	return &SearchPostsLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 搜索帖子
-func (l *SearchPostsLogic) SearchPosts(in *pb.SearchPostsReq) (*pb.SearchPostsResp, error) {
+func (l *Logic) SearchPosts(in *pb.SearchPostsReq) (*pb.SearchPostsResp, error) {
 	if in == nil || !validPage(in.Page, in.PageSize) || in.SortBy < 0 || in.SortBy > 3 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

@@ -1,38 +1,21 @@
 package logic
 
 import (
-	"context"
 	"errors"
+	"strconv"
+	"strings"
+	"time"
+
 	"esx/app/media/rpc/internal/model"
-	"esx/app/media/rpc/internal/svc"
 	pb "esx/kitex_gen/media"
 	"esx/pkg/errx"
 	"esx/pkg/event"
 	"esx/pkg/mqx"
 	"esx/pkg/outboxx"
 	"esx/pkg/util"
-	"strconv"
-	"strings"
-	"time"
 
 	"esx/pkg/logging"
 )
-
-// DeleteMediaLogic 承载 DeleteMedia 接口的业务逻辑；每个请求新建一个实例。
-type DeleteMediaLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewDeleteMediaLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewDeleteMediaLogic(ctx context.Context, svcCtx *svc.ServiceContext) *DeleteMediaLogic {
-	return &DeleteMediaLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
 
 // buildMediaDeletedOutboxEvent 构造与 media_cleanup_consumer 解析一致的
 // media-deleted 事件载荷，EventID 同时作为 outbox 幂等键。
@@ -66,7 +49,7 @@ func buildMediaDeletedOutboxEvent(mediaID int64, objectKey, bucket string) (outb
 // DeleteMedia 软删媒体；仅归属用户可删；重复删除幂等。
 // 软删与 media-deleted 事件同事务写入 outbox，由 relay 可靠投递，避免
 // 提交后进程崩溃导致 S3 清理事件丢失（孤儿对象）。
-func (l *DeleteMediaLogic) DeleteMedia(in *pb.DeleteMediaReq) (*pb.DeleteMediaResp, error) {
+func (l *Logic) DeleteMedia(in *pb.DeleteMediaReq) (*pb.DeleteMediaResp, error) {
 	if in.MediaId <= 0 || in.UserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

@@ -17,7 +17,7 @@ func TestCreatePost(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("成功创建帖子", func(t *testing.T) {
-		l := NewCreatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.CreatePost(&pb.CreatePostReq{
 			AuthorId: 1001,
 			Title:    "测试标题",
@@ -29,7 +29,7 @@ func TestCreatePost(t *testing.T) {
 		assert.Greater(t, resp.PostId, int64(0))
 
 		// 验证帖子内容正确写入
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		getResp, err := gl.GetPost(&pb.GetPostReq{PostId: resp.PostId})
 		require.NoError(t, err)
 		assert.Equal(t, "测试标题", getResp.Post.Title)
@@ -39,7 +39,7 @@ func TestCreatePost(t *testing.T) {
 	})
 
 	t.Run("空标题报错", func(t *testing.T) {
-		l := NewCreatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.CreatePost(&pb.CreatePostReq{
 			AuthorId: 1001,
 			Title:    "",
@@ -49,7 +49,7 @@ func TestCreatePost(t *testing.T) {
 	})
 
 	t.Run("空内容报错", func(t *testing.T) {
-		l := NewCreatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.CreatePost(&pb.CreatePostReq{
 			AuthorId: 1001,
 			Title:    "标题",
@@ -59,7 +59,7 @@ func TestCreatePost(t *testing.T) {
 	})
 
 	t.Run("图片URL含逗号报错", func(t *testing.T) {
-		l := NewCreatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.CreatePost(&pb.CreatePostReq{
 			AuthorId: 1001,
 			Title:    "标题",
@@ -76,7 +76,7 @@ func TestGetPost(t *testing.T) {
 	t.Run("成功获取帖子", func(t *testing.T) {
 		postId := createTestPost(t, 1002, "获取测试", "内容", []string{"golang"})
 
-		l := NewGetPostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetPost(&pb.GetPostReq{PostId: postId})
 		require.NoError(t, err)
 		assert.Equal(t, postId, resp.Post.Id)
@@ -87,7 +87,7 @@ func TestGetPost(t *testing.T) {
 	})
 
 	t.Run("帖子不存在报错", func(t *testing.T) {
-		l := NewGetPostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.GetPost(&pb.GetPostReq{PostId: 999999999})
 		assertBizError(t, err, errx.ContentNotFound)
 	})
@@ -96,12 +96,12 @@ func TestGetPost(t *testing.T) {
 		postId := createTestPost(t, 1003, "待删除帖子", "内容", nil)
 
 		// 软删除
-		dl := NewDeletePostLogic(ctx, testSvcCtx)
+		dl := New(ctx, testSvcCtx)
 		_, err := dl.DeletePost(&pb.DeletePostReq{PostId: postId, AuthorId: 1003, ExpectedRevision: 1})
 		require.NoError(t, err)
 
 		// 获取已删除帖子
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		_, err = gl.GetPost(&pb.GetPostReq{PostId: postId, UserId: 999})
 		assertBizError(t, err, errx.ContentNotFound)
 	})
@@ -113,7 +113,7 @@ func TestUpdatePost(t *testing.T) {
 	t.Run("成功更新帖子", func(t *testing.T) {
 		postId := createTestPost(t, 2001, "原标题", "原内容", []string{"golang"})
 
-		l := NewUpdatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.UpdatePost(&pb.UpdatePostReq{
 			PostId:           postId,
 			AuthorId:         2001,
@@ -127,7 +127,7 @@ func TestUpdatePost(t *testing.T) {
 		assert.Equal(t, int64(2), resp.Revision)
 
 		// 验证更新后内容
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		getResp, err := gl.GetPost(&pb.GetPostReq{PostId: postId})
 		require.NoError(t, err)
 		assert.Equal(t, "新标题", getResp.Post.Title)
@@ -136,7 +136,7 @@ func TestUpdatePost(t *testing.T) {
 	})
 
 	t.Run("帖子不存在报错", func(t *testing.T) {
-		l := NewUpdatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.UpdatePost(&pb.UpdatePostReq{
 			PostId:           999999999,
 			AuthorId:         2001,
@@ -150,7 +150,7 @@ func TestUpdatePost(t *testing.T) {
 	t.Run("非作者操作报错", func(t *testing.T) {
 		postId := createTestPost(t, 2002, "标题", "内容", nil)
 
-		l := NewUpdatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.UpdatePost(&pb.UpdatePostReq{
 			PostId:           postId,
 			AuthorId:         2003, // 不同的用户
@@ -164,11 +164,11 @@ func TestUpdatePost(t *testing.T) {
 	t.Run("更新已删除帖子报错", func(t *testing.T) {
 		postId := createTestPost(t, 2004, "标题", "内容", nil)
 
-		dl := NewDeletePostLogic(ctx, testSvcCtx)
+		dl := New(ctx, testSvcCtx)
 		_, err := dl.DeletePost(&pb.DeletePostReq{PostId: postId, AuthorId: 2004, ExpectedRevision: 1})
 		require.NoError(t, err)
 
-		l := NewUpdatePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err = l.UpdatePost(&pb.UpdatePostReq{
 			PostId:           postId,
 			AuthorId:         2004,
@@ -186,18 +186,18 @@ func TestDeletePost(t *testing.T) {
 	t.Run("成功删除帖子", func(t *testing.T) {
 		postId := createTestPost(t, 3001, "标题", "内容", nil)
 
-		l := NewDeletePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeletePost(&pb.DeletePostReq{PostId: postId, AuthorId: 3001, ExpectedRevision: 1})
 		require.NoError(t, err)
 
 		// 再次获取应返回已删除错误
-		gl := NewGetPostLogic(ctx, testSvcCtx)
+		gl := New(ctx, testSvcCtx)
 		_, err = gl.GetPost(&pb.GetPostReq{PostId: postId, UserId: 999})
 		assertBizError(t, err, errx.ContentNotFound)
 	})
 
 	t.Run("帖子不存在报错", func(t *testing.T) {
-		l := NewDeletePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeletePost(&pb.DeletePostReq{PostId: 999999999, AuthorId: 3001, ExpectedRevision: 1})
 		assertBizError(t, err, errx.ContentNotFound)
 	})
@@ -205,7 +205,7 @@ func TestDeletePost(t *testing.T) {
 	t.Run("非作者删除报错", func(t *testing.T) {
 		postId := createTestPost(t, 3002, "标题", "内容", nil)
 
-		l := NewDeletePostLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.DeletePost(&pb.DeletePostReq{PostId: postId, AuthorId: 3003, ExpectedRevision: 1})
 		assertBizError(t, err, errx.ContentForbidden)
 	})
@@ -220,7 +220,7 @@ func TestGetPostList(t *testing.T) {
 	createTestPost(t, 4001, "列表帖子3", "内容3", nil)
 
 	t.Run("正常获取列表", func(t *testing.T) {
-		l := NewGetPostListLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetPostList(&pb.GetPostListReq{
 			PageSize: 10,
 			SortBy:   1,
@@ -230,7 +230,7 @@ func TestGetPostList(t *testing.T) {
 	})
 
 	t.Run("分页截断", func(t *testing.T) {
-		l := NewGetPostListLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetPostList(&pb.GetPostListReq{
 			PageSize: 2,
 		})
@@ -247,7 +247,7 @@ func TestGetUserPosts(t *testing.T) {
 		createTestPost(t, 5001, "用户帖子1", "内容1", nil)
 		createTestPost(t, 5001, "用户帖子2", "内容2", nil)
 
-		l := NewGetUserPostsLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetUserPosts(&pb.GetUserPostsReq{
 			UserId:   5001,
 			PageSize: 10,
@@ -261,7 +261,7 @@ func TestGetUserPosts(t *testing.T) {
 	})
 
 	t.Run("无帖子用户返回空列表", func(t *testing.T) {
-		l := NewGetUserPostsLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetUserPosts(&pb.GetUserPostsReq{
 			UserId:   5999,
 			PageSize: 10,

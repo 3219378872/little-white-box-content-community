@@ -155,7 +155,7 @@ func TestGetPersonalizationPreference(t *testing.T) {
 	t.Run("默认开启", func(t *testing.T) {
 		store := &memoryPersonalizationStore{items: map[int64]*model.PersonalizationPreference{}}
 		svcCtx := &svc.ServiceContext{Personalization: store}
-		resp, err := NewGetPersonalizationPreferenceLogic(context.Background(), svcCtx).
+		resp, err := New(context.Background(), svcCtx).
 			GetPersonalizationPreference(&pb.GetPersonalizationPreferenceReq{UserId: 1})
 		require.NoError(t, err)
 		assert.True(t, resp.Enabled)
@@ -166,7 +166,7 @@ func TestGetPersonalizationPreference(t *testing.T) {
 			1: {UserID: 1, Enabled: false, OptedOutAt: sql.NullInt64{Int64: 12345, Valid: true}},
 		}}
 		svcCtx := &svc.ServiceContext{Personalization: store}
-		resp, err := NewGetPersonalizationPreferenceLogic(context.Background(), svcCtx).
+		resp, err := New(context.Background(), svcCtx).
 			GetPersonalizationPreference(&pb.GetPersonalizationPreferenceReq{UserId: 1})
 		require.NoError(t, err)
 		assert.False(t, resp.Enabled)
@@ -175,7 +175,7 @@ func TestGetPersonalizationPreference(t *testing.T) {
 
 	t.Run("参数错误", func(t *testing.T) {
 		svcCtx := &svc.ServiceContext{Personalization: &memoryPersonalizationStore{}}
-		_, err := NewGetPersonalizationPreferenceLogic(context.Background(), svcCtx).
+		_, err := New(context.Background(), svcCtx).
 			GetPersonalizationPreference(&pb.GetPersonalizationPreferenceReq{UserId: 0})
 		require.Error(t, err)
 		assert.True(t, errx.Is(err, errx.ParamError))
@@ -188,7 +188,7 @@ func TestSetPersonalizationPreference(t *testing.T) {
 		memRedis := &memoryRedis{values: map[string]string{}}
 		svcCtx := &svc.ServiceContext{Personalization: store, RedisClient: memRedis}
 
-		_, err := NewSetPersonalizationPreferenceLogic(context.Background(), svcCtx).
+		_, err := New(context.Background(), svcCtx).
 			SetPersonalizationPreference(&pb.SetPersonalizationPreferenceReq{UserId: 7, Enabled: false})
 		require.NoError(t, err)
 		pref := store.items[7]
@@ -205,7 +205,7 @@ func TestSetPersonalizationPreference(t *testing.T) {
 		memRedis := &memoryRedis{values: map[string]string{"personalization:optout:7": "1"}}
 		svcCtx := &svc.ServiceContext{Personalization: store, RedisClient: memRedis}
 
-		_, err := NewSetPersonalizationPreferenceLogic(context.Background(), svcCtx).
+		_, err := New(context.Background(), svcCtx).
 			SetPersonalizationPreference(&pb.SetPersonalizationPreferenceReq{UserId: 7, Enabled: true})
 		require.NoError(t, err)
 		assert.NotContains(t, memRedis.values, "personalization:optout:7")
@@ -215,7 +215,7 @@ func TestSetPersonalizationPreference(t *testing.T) {
 		svcCtx := &svc.ServiceContext{Personalization: &memoryPersonalizationStore{
 			items: map[int64]*model.PersonalizationPreference{}, err: errors.New("db down"),
 		}}
-		_, err := NewSetPersonalizationPreferenceLogic(context.Background(), svcCtx).
+		_, err := New(context.Background(), svcCtx).
 			SetPersonalizationPreference(&pb.SetPersonalizationPreferenceReq{UserId: 7, Enabled: false})
 		require.Error(t, err)
 		assert.True(t, errx.Is(err, errx.SystemError))

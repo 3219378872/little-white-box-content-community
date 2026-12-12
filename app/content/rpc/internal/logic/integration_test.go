@@ -89,7 +89,7 @@ func seedTags() {
 func createTestPost(t *testing.T, authorId int64, title, content string, tags []string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	l := NewCreatePostLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	resp, err := l.CreatePost(&pb.CreatePostReq{
 		AuthorId: authorId,
 		Title:    title,
@@ -105,7 +105,7 @@ func createTestPost(t *testing.T, authorId int64, title, content string, tags []
 func createTestComment(t *testing.T, postId, userId int64, content string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	l := NewCreateCommentLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	resp, err := l.CreateComment(&pb.CreateCommentReq{
 		PostId:  postId,
 		UserId:  userId,
@@ -120,7 +120,7 @@ func createTestComment(t *testing.T, postId, userId int64, content string) int64
 func createTestReply(t *testing.T, postId, userId, parentId, replyUserId int64, content string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	l := NewCreateCommentLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	resp, err := l.CreateComment(&pb.CreateCommentReq{
 		PostId:      postId,
 		UserId:      userId,

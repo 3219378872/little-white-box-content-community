@@ -111,7 +111,7 @@ func TestAssertInteractable(t *testing.T) {
 			pm := new(MockPostModel)
 			cm := new(MockCommentModel)
 			tt.setup(pm, cm)
-			logic := NewAssertInteractableLogic(context.Background(), &svc.ServiceContext{
+			logic := New(context.Background(), &svc.ServiceContext{
 				PostModel:    pm,
 				CommentModel: cm,
 			})

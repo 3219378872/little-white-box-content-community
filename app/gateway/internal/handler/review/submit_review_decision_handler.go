@@ -20,7 +20,7 @@ func SubmitReviewDecisionHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := review.NewSubmitReviewDecisionLogic(ctx, svcCtx)
+		l := review.New(ctx, svcCtx)
 		resp, err := l.SubmitReviewDecision(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

@@ -32,26 +32,26 @@ func TestLogicsRequireLogin(t *testing.T) {
 	svcCtx, _, _ := newSvcCtx(&fakeStore{})
 	calls := map[string]func() error{
 		"ApplyAdvertiser": func() error {
-			_, err := NewApplyAdvertiserLogic(ctx, svcCtx).ApplyAdvertiser(&pb.ApplyAdvertiserReq{})
+			_, err := New(ctx, svcCtx).ApplyAdvertiser(&pb.ApplyAdvertiserReq{})
 			return err
 		},
 		"GetMyAdvertiser": func() error {
-			_, err := NewGetMyAdvertiserLogic(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{})
+			_, err := New(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{})
 			return err
 		},
 		"AddQualification": func() error {
-			_, err := NewAddQualificationLogic(ctx, svcCtx).AddQualification(&pb.AddQualificationReq{})
+			_, err := New(ctx, svcCtx).AddQualification(&pb.AddQualificationReq{})
 			return err
 		},
-		"CreateAd": func() error { _, err := NewCreateAdLogic(ctx, svcCtx).CreateAd(&pb.CreateAdReq{}); return err },
-		"UpdateAd": func() error { _, err := NewUpdateAdLogic(ctx, svcCtx).UpdateAd(&pb.UpdateAdReq{}); return err },
-		"GetAd":    func() error { _, err := NewGetAdLogic(ctx, svcCtx).GetAd(&pb.GetAdReq{}); return err },
-		"ListAds":  func() error { _, err := NewListAdsLogic(ctx, svcCtx).ListAds(&pb.ListAdsReq{}); return err },
+		"CreateAd": func() error { _, err := New(ctx, svcCtx).CreateAd(&pb.CreateAdReq{}); return err },
+		"UpdateAd": func() error { _, err := New(ctx, svcCtx).UpdateAd(&pb.UpdateAdReq{}); return err },
+		"GetAd":    func() error { _, err := New(ctx, svcCtx).GetAd(&pb.GetAdReq{}); return err },
+		"ListAds":  func() error { _, err := New(ctx, svcCtx).ListAds(&pb.ListAdsReq{}); return err },
 		"UploadAsset": func() error {
-			_, err := NewUploadAssetLogic(ctx, svcCtx).UploadAsset(&pb.UploadAssetReq{})
+			_, err := New(ctx, svcCtx).UploadAsset(&pb.UploadAssetReq{})
 			return err
 		},
-		"ReadAsset": func() error { _, err := NewReadAssetLogic(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{}); return err },
+		"ReadAsset": func() error { _, err := New(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{}); return err },
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) { requireCode(t, call(), errx.LoginRequired) })
@@ -73,7 +73,7 @@ func TestMapErrorTranslatesStoreAndAssetErrors(t *testing.T) {
 		assets.ErrEmpty:                     errx.ParamError,
 		errBoom:                             errx.SystemError,
 	}
-	b := newBase(context.Background(), nil)
+	b := New(context.Background(), nil)
 	for in, code := range cases {
 		requireCode(t, b.mapError(in, "test"), code)
 	}
@@ -98,7 +98,7 @@ func TestApplyAdvertiser(t *testing.T) {
 			svcCtx, _, _ := newSvcCtx(fs)
 			req := valid()
 			mutate(req)
-			_, err := NewApplyAdvertiserLogic(context.Background(), svcCtx).ApplyAdvertiser(req)
+			_, err := New(context.Background(), svcCtx).ApplyAdvertiser(req)
 			requireCode(t, err, errx.ParamError)
 			require.Zero(t, fs.calls["ApplyAdvertiser"])
 		})
@@ -107,7 +107,7 @@ func TestApplyAdvertiser(t *testing.T) {
 	t.Run("success normalizes input and maps the view", func(t *testing.T) {
 		fs := &fakeStore{advertiser: sampleAdvertiser()}
 		svcCtx, _, _ := newSvcCtx(fs)
-		resp, err := NewApplyAdvertiserLogic(context.Background(), svcCtx).ApplyAdvertiser(valid())
+		resp, err := New(context.Background(), svcCtx).ApplyAdvertiser(valid())
 		require.NoError(t, err)
 		require.Equal(t, "Acme", fs.advertiserInput.Name)
 		require.Equal(t, []string{"US", "DE"}, fs.advertiserInput.Markets)
@@ -121,7 +121,7 @@ func TestApplyAdvertiser(t *testing.T) {
 
 	t.Run("store conflict is mapped", func(t *testing.T) {
 		svcCtx, _, _ := newSvcCtx(&fakeStore{err: store.ErrAdvertiserExists})
-		_, err := NewApplyAdvertiserLogic(context.Background(), svcCtx).ApplyAdvertiser(valid())
+		_, err := New(context.Background(), svcCtx).ApplyAdvertiser(valid())
 		requireCode(t, err, errx.AdvertiserExists)
 	})
 }
@@ -129,16 +129,16 @@ func TestApplyAdvertiser(t *testing.T) {
 func TestGetMyAdvertiser(t *testing.T) {
 	ctx := context.Background()
 	svcCtx, _, _ := newSvcCtx(&fakeStore{err: store.ErrNotFound})
-	resp, err := NewGetMyAdvertiserLogic(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{UserId: 1})
+	resp, err := New(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{UserId: 1})
 	require.NoError(t, err)
 	require.False(t, resp.Found)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{err: errBoom})
-	_, err = NewGetMyAdvertiserLogic(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{UserId: 1})
+	_, err = New(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{UserId: 1})
 	requireCode(t, err, errx.SystemError)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{advertiser: sampleAdvertiser()})
-	resp, err = NewGetMyAdvertiserLogic(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{UserId: 1})
+	resp, err = New(ctx, svcCtx).GetMyAdvertiser(&pb.GetMyAdvertiserReq{UserId: 1})
 	require.NoError(t, err)
 	require.True(t, resp.Found)
 	require.Equal(t, "Acme", resp.Advertiser.Name)
@@ -164,14 +164,14 @@ func TestAddQualification(t *testing.T) {
 			svcCtx, _, _ := newSvcCtx(&fakeStore{})
 			req := valid()
 			mutate(req)
-			_, err := NewAddQualificationLogic(context.Background(), svcCtx).AddQualification(req)
+			_, err := New(context.Background(), svcCtx).AddQualification(req)
 			requireCode(t, err, errx.ParamError)
 		})
 	}
 
 	fs := &fakeStore{advertiser: sampleAdvertiser()}
 	svcCtx, _, _ := newSvcCtx(fs)
-	resp, err := NewAddQualificationLogic(context.Background(), svcCtx).AddQualification(valid())
+	resp, err := New(context.Background(), svcCtx).AddQualification(valid())
 	require.NoError(t, err)
 	require.True(t, resp.Found)
 	require.Equal(t, "US", fs.qualInput.Market)
@@ -179,6 +179,6 @@ func TestAddQualification(t *testing.T) {
 	require.Equal(t, int64(8), fs.qualInput.DocumentAssetID)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{err: store.ErrQualificationMissing})
-	_, err = NewAddQualificationLogic(context.Background(), svcCtx).AddQualification(valid())
+	_, err = New(context.Background(), svcCtx).AddQualification(valid())
 	requireCode(t, err, errx.AdQualificationRequired)
 }

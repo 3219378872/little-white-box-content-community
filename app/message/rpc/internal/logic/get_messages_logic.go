@@ -1,10 +1,9 @@
 package logic
 
 import (
-	"context"
 	"errors"
+
 	"esx/app/message/rpc/internal/model"
-	"esx/app/message/rpc/internal/svc"
 	pb "esx/kitex_gen/message"
 
 	"esx/pkg/errx"
@@ -12,20 +11,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetMessagesLogic 承载 GetMessages 接口的业务逻辑；每个请求新建一个实例。
-type GetMessagesLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetMessagesLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetMessagesLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetMessagesLogic {
-	return &GetMessagesLogic{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
-}
-
 // 获取聊天记录
-func (l *GetMessagesLogic) GetMessages(in *pb.GetMessagesReq) (*pb.GetMessagesResp, error) {
+func (l *Logic) GetMessages(in *pb.GetMessagesReq) (*pb.GetMessagesResp, error) {
 	if in.UserId <= 0 || in.ConversationId <= 0 || in.LastId < 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

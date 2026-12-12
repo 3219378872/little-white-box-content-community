@@ -57,7 +57,7 @@ func TestSearch_MapsAllResultKinds(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewSearchLogic(ctx, svcCtx).Search(&types.SearchReq{Keyword: "golang", Page: 2, PageSize: 10})
+	resp, err := New(ctx, svcCtx).Search(&types.SearchReq{Keyword: "golang", Page: 2, PageSize: 10})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestSearchUsers_MapsResponse(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewSearchUsersLogic(context.Background(), svcCtx).SearchUsers(&types.SearchUsersReq{Keyword: "alice", Page: 1, PageSize: 20})
+	resp, err := New(context.Background(), svcCtx).SearchUsers(&types.SearchUsersReq{Keyword: "alice", Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestSearchTags_MapsResponse(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewSearchTagsLogic(context.Background(), svcCtx).SearchTags(&types.SearchTagsReq{Keyword: "go", Limit: 5})
+	resp, err := New(context.Background(), svcCtx).SearchTags(&types.SearchTagsReq{Keyword: "go", Limit: 5})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -139,15 +139,15 @@ func TestSearchLogics_RejectEmptyKeywordWithoutRPC(t *testing.T) {
 		call func() error
 	}{
 		{name: "combined", call: func() error {
-			_, err := NewSearchLogic(context.Background(), svcCtx).Search(&types.SearchReq{Keyword: "   ", Page: 1, PageSize: 20})
+			_, err := New(context.Background(), svcCtx).Search(&types.SearchReq{Keyword: "   ", Page: 1, PageSize: 20})
 			return err
 		}},
 		{name: "users", call: func() error {
-			_, err := NewSearchUsersLogic(context.Background(), svcCtx).SearchUsers(&types.SearchUsersReq{Keyword: "", Page: 1, PageSize: 20})
+			_, err := New(context.Background(), svcCtx).SearchUsers(&types.SearchUsersReq{Keyword: "", Page: 1, PageSize: 20})
 			return err
 		}},
 		{name: "tags", call: func() error {
-			_, err := NewSearchTagsLogic(context.Background(), svcCtx).SearchTags(&types.SearchTagsReq{Keyword: "\t", Limit: 20})
+			_, err := New(context.Background(), svcCtx).SearchTags(&types.SearchTagsReq{Keyword: "\t", Limit: 20})
 			return err
 		}},
 	}
@@ -183,15 +183,15 @@ func TestSearchLogics_RPCError(t *testing.T) {
 		call func() error
 	}{
 		{name: "combined", call: func() error {
-			_, err := NewSearchLogic(context.Background(), svcCtx).Search(&types.SearchReq{Keyword: "go", Page: 1, PageSize: 20})
+			_, err := New(context.Background(), svcCtx).Search(&types.SearchReq{Keyword: "go", Page: 1, PageSize: 20})
 			return err
 		}},
 		{name: "users", call: func() error {
-			_, err := NewSearchUsersLogic(context.Background(), svcCtx).SearchUsers(&types.SearchUsersReq{Keyword: "go", Page: 1, PageSize: 20})
+			_, err := New(context.Background(), svcCtx).SearchUsers(&types.SearchUsersReq{Keyword: "go", Page: 1, PageSize: 20})
 			return err
 		}},
 		{name: "tags", call: func() error {
-			_, err := NewSearchTagsLogic(context.Background(), svcCtx).SearchTags(&types.SearchTagsReq{Keyword: "go", Limit: 20})
+			_, err := New(context.Background(), svcCtx).SearchTags(&types.SearchTagsReq{Keyword: "go", Limit: 20})
 			return err
 		}},
 	}

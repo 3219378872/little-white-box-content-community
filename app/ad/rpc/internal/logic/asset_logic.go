@@ -8,23 +8,14 @@ import (
 
 	"esx/app/ad/internal/assets"
 	"esx/app/ad/internal/store"
-	"esx/app/ad/rpc/internal/svc"
 	pb "esx/kitex_gen/ad"
 	"esx/pkg/errx"
 
 	"esx/pkg/logging"
 )
 
-// UploadAssetLogic 承载 UploadAsset 接口的业务逻辑；每个请求新建一个实例。
-type UploadAssetLogic struct{ base }
-
-// NewUploadAssetLogic 绑定请求上下文与服务依赖。
-func NewUploadAssetLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UploadAssetLogic {
-	return &UploadAssetLogic{newBase(ctx, svcCtx)}
-}
-
 // UploadAsset 把素材或证件写入私有存储；未过审素材不经公开地址访问（ADS-015）。
-func (l *UploadAssetLogic) UploadAsset(in *pb.UploadAssetReq) (*pb.UploadAssetResp, error) {
+func (l *Logic) UploadAsset(in *pb.UploadAssetReq) (*pb.UploadAssetResp, error) {
 	if err := requireUser(in.GetUserId()); err != nil {
 		return nil, err
 	}
@@ -66,7 +57,7 @@ const assetCleanupTimeout = 10 * time.Second
 
 // discardUnrecorded 在登记失败后删除已写入的私有对象。事务可能在返回错误前已提交，
 // 因此只有确认记录不存在时才删除；无法确认时保留对象，宁可遗留也不让已登记的资产丢失内容。
-func (l *UploadAssetLogic) discardUnrecorded(id int64, key string) {
+func (l *Logic) discardUnrecorded(id int64, key string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(l.ctx), assetCleanupTimeout)
 	defer cancel()
 	if _, err := l.svcCtx.Store.GetAsset(ctx, id); !errors.Is(err, store.ErrNotFound) {
@@ -79,7 +70,7 @@ func (l *UploadAssetLogic) discardUnrecorded(id int64, key string) {
 }
 
 // deletePrivate 删除无人引用的私有对象；不随请求取消，失败只记录。
-func (l *UploadAssetLogic) deletePrivate(key string) {
+func (l *Logic) deletePrivate(key string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(l.ctx), assetCleanupTimeout)
 	defer cancel()
 	if err := l.svcCtx.Assets.DeletePrivate(ctx, key); err != nil {
@@ -87,16 +78,8 @@ func (l *UploadAssetLogic) deletePrivate(key string) {
 	}
 }
 
-// ReadAssetLogic 承载 ReadAsset 接口的业务逻辑；每个请求新建一个实例。
-type ReadAssetLogic struct{ base }
-
-// NewReadAssetLogic 绑定请求上下文与服务依赖。
-func NewReadAssetLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ReadAssetLogic {
-	return &ReadAssetLogic{newBase(ctx, svcCtx)}
-}
-
 // ReadAsset 只返回给本人，或 Gateway 已经审核平台授权的审核员（ADS-040、RVW-023）；越权统一不存在。
-func (l *ReadAssetLogic) ReadAsset(in *pb.ReadAssetReq) (*pb.ReadAssetResp, error) {
+func (l *Logic) ReadAsset(in *pb.ReadAssetReq) (*pb.ReadAssetResp, error) {
 	if err := requireUser(in.GetUserId()); err != nil {
 		return nil, err
 	}

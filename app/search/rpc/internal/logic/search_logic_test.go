@@ -128,7 +128,7 @@ func TestSearchPostsSuccessPropagatesContextAndMapsResult(t *testing.T) {
 		}}}, nil
 	}}
 
-	resp, err := NewSearchPostsLogic(ctx, serviceContextWithDeps(fake, userService, content)).SearchPosts(&pb.SearchPostsReq{
+	resp, err := New(ctx, serviceContextWithDeps(fake, userService, content)).SearchPosts(&pb.SearchPostsReq{
 		Keyword: " go zero ", Page: 1, PageSize: 20, Tags: []string{" go ", ""},
 	})
 	require.NoError(t, err)
@@ -157,7 +157,7 @@ func TestSearchPostsKeepsAuthorIDWhenProfileHydrationFails(t *testing.T) {
 		}}}, nil
 	}}
 
-	resp, err := NewSearchPostsLogic(context.Background(), serviceContextWithDeps(fake, userService, content)).SearchPosts(&pb.SearchPostsReq{
+	resp, err := New(context.Background(), serviceContextWithDeps(fake, userService, content)).SearchPosts(&pb.SearchPostsReq{
 		Keyword: "go", Page: 1, PageSize: 20,
 	})
 	require.NoError(t, err)
@@ -172,7 +172,7 @@ func TestSearchPostsSupportsHotSort(t *testing.T) {
 		assert.Equal(t, int32(3), query.SortBy)
 		return store.PostResult{}, nil
 	}}
-	resp, err := NewSearchPostsLogic(context.Background(), serviceContext(fake)).SearchPosts(&pb.SearchPostsReq{
+	resp, err := New(context.Background(), serviceContext(fake)).SearchPosts(&pb.SearchPostsReq{
 		Keyword: "go", Page: 1, PageSize: 20, SortBy: 3,
 	})
 	require.NoError(t, err)
@@ -183,7 +183,7 @@ func TestSearchPostsStoreFailureIsUnavailable(t *testing.T) {
 	fake := &fakeStore{postsFn: func(context.Context, store.PostQuery) (store.PostResult, error) {
 		return store.PostResult{}, errors.New("es unavailable")
 	}}
-	_, err := NewSearchPostsLogic(context.Background(), serviceContext(fake)).SearchPosts(&pb.SearchPostsReq{
+	_, err := New(context.Background(), serviceContext(fake)).SearchPosts(&pb.SearchPostsReq{
 		Keyword: "go", Page: 1, PageSize: 20,
 	})
 	require.Error(t, err)
@@ -197,7 +197,7 @@ func TestSearchPostsCanceledIsSearchTimeout(t *testing.T) {
 		assert.Equal(t, ctx, got)
 		return store.PostResult{}, got.Err()
 	}}
-	_, err := NewSearchPostsLogic(ctx, serviceContext(fake)).SearchPosts(&pb.SearchPostsReq{
+	_, err := New(ctx, serviceContext(fake)).SearchPosts(&pb.SearchPostsReq{
 		Keyword: "go", Page: 1, PageSize: 20,
 	})
 	require.Error(t, err)
@@ -225,7 +225,7 @@ func TestDerivedUserTagAndHotSearchMappings(t *testing.T) {
 		}, nil
 	}}
 
-	users, err := NewSearchUsersLogic(context.Background(), serviceContextWithUser(fake, userService)).SearchUsers(&pb.SearchUsersReq{
+	users, err := New(context.Background(), serviceContextWithUser(fake, userService)).SearchUsers(&pb.SearchUsersReq{
 		Keyword: "distributed", Page: 2, PageSize: 10,
 	})
 	require.NoError(t, err)
@@ -234,12 +234,12 @@ func TestDerivedUserTagAndHotSearchMappings(t *testing.T) {
 	assert.Equal(t, "user-42", users.Users[0].Username)
 	assert.Equal(t, int64(11), users.Total)
 
-	tags, err := NewSearchTagsLogic(context.Background(), serviceContext(fake)).SearchTags(&pb.SearchTagsReq{Keyword: "go", Limit: 5})
+	tags, err := New(context.Background(), serviceContext(fake)).SearchTags(&pb.SearchTagsReq{Keyword: "go", Limit: 5})
 	require.NoError(t, err)
 	assert.Equal(t, "golang", tags.Tags[0].Name)
 	assert.Equal(t, int64(9), tags.Tags[0].PostCount)
 
-	hot, err := NewGetHotSearchesLogic(context.Background(), serviceContext(fake)).GetHotSearches(&pb.GetHotSearchesReq{Limit: 3})
+	hot, err := New(context.Background(), serviceContext(fake)).GetHotSearches(&pb.GetHotSearchesReq{Limit: 3})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"golang", "database"}, hot.Keywords)
 }
@@ -262,7 +262,7 @@ func TestCombinedSearchSuccessAndTagFailure(t *testing.T) {
 		assert.True(t, in.SkipTotal, "combined search discards the user total")
 		return &userservice.SearchUsersResp{Users: []*userservice.UserInfo{{Id: 2, Username: "gopher"}}}, nil
 	}}
-	resp, err := NewSearchLogic(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
+	resp, err := New(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
 	require.NoError(t, err)
 	assert.Len(t, resp.Posts, 1)
 	assert.Len(t, resp.Users, 1)
@@ -271,7 +271,7 @@ func TestCombinedSearchSuccessAndTagFailure(t *testing.T) {
 	fake.tagsFn = func(context.Context, string, int32) ([]store.Tag, error) {
 		return nil, errors.New("aggregation failed")
 	}
-	resp, err = NewSearchLogic(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
+	resp, err = New(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
 	require.NoError(t, err)
 	assert.True(t, resp.Degraded)
 	assert.Equal(t, []string{"tag"}, resp.UnavailableTypes)
@@ -294,7 +294,7 @@ func TestCombinedSearchUserFailureDegrades(t *testing.T) {
 		return nil, errors.New("user rpc unavailable")
 	}}
 
-	resp, err := NewSearchLogic(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
+	resp, err := New(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
 	require.NoError(t, err)
 	assert.True(t, resp.Degraded)
 	assert.Equal(t, []string{"user"}, resp.UnavailableTypes)
@@ -317,7 +317,7 @@ func TestCombinedSearchUserAndTagFailureDegrades(t *testing.T) {
 		return nil, errors.New("users unavailable")
 	}}
 
-	resp, err := NewSearchLogic(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
+	resp, err := New(ctx, serviceContextWithUser(fake, userService)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
 	require.NoError(t, err)
 	assert.True(t, resp.Degraded)
 	assert.ElementsMatch(t, []string{"user", "tag"}, resp.UnavailableTypes)
@@ -330,7 +330,7 @@ func TestSearchUsersUserRPCFailureIsUnavailable(t *testing.T) {
 		return nil, errors.New("user rpc unavailable")
 	}}
 
-	_, err := NewSearchUsersLogic(context.Background(), serviceContextWithUser(fake, userService)).SearchUsers(
+	_, err := New(context.Background(), serviceContextWithUser(fake, userService)).SearchUsers(
 		&pb.SearchUsersReq{Keyword: "go", Page: 1, PageSize: 20},
 	)
 	require.Error(t, err)
@@ -339,11 +339,11 @@ func TestSearchUsersUserRPCFailureIsUnavailable(t *testing.T) {
 
 func TestSearchValidation(t *testing.T) {
 	fake := &fakeStore{}
-	_, err := NewSearchLogic(context.Background(), serviceContext(fake)).Search(&pb.SearchReq{Keyword: " ", Page: 1, PageSize: 20})
+	_, err := New(context.Background(), serviceContext(fake)).Search(&pb.SearchReq{Keyword: " ", Page: 1, PageSize: 20})
 	assert.True(t, errx.Is(err, errx.SearchEmpty))
-	_, err = NewSearchUsersLogic(context.Background(), serviceContext(fake)).SearchUsers(&pb.SearchUsersReq{Keyword: "go", Page: 0, PageSize: 20})
+	_, err = New(context.Background(), serviceContext(fake)).SearchUsers(&pb.SearchUsersReq{Keyword: "go", Page: 0, PageSize: 20})
 	assert.True(t, errx.Is(err, errx.ParamError))
-	_, err = NewSearchTagsLogic(context.Background(), serviceContext(fake)).SearchTags(&pb.SearchTagsReq{Keyword: "go", Limit: 101})
+	_, err = New(context.Background(), serviceContext(fake)).SearchTags(&pb.SearchTagsReq{Keyword: "go", Limit: 101})
 	assert.True(t, errx.Is(err, errx.ParamError))
 }
 
@@ -358,7 +358,7 @@ func TestSearchDropsUnpublishedPosts(t *testing.T) {
 	content := &fakeContentService{getPostsByIDs: func(_ context.Context, in *contentservice.GetPostsByIdsReq) (*contentservice.GetPostsByIdsResp, error) {
 		return &contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 1, Status: 1, Title: "live"}}}, nil
 	}}
-	resp, err := NewSearchLogic(ctx, serviceContextWithDeps(fake, &fakeUserService{}, content)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
+	resp, err := New(ctx, serviceContextWithDeps(fake, &fakeUserService{}, content)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
 	require.NoError(t, err)
 	require.Len(t, resp.Posts, 1)
 	assert.Equal(t, int64(1), resp.Posts[0].Id)
@@ -375,7 +375,7 @@ func TestSearchVisibilityUnavailableFailsClosed(t *testing.T) {
 	content := &fakeContentService{getPostsByIDs: func(context.Context, *contentservice.GetPostsByIdsReq) (*contentservice.GetPostsByIdsResp, error) {
 		return nil, errors.New("content down")
 	}}
-	_, err := NewSearchLogic(ctx, serviceContextWithDeps(fake, &fakeUserService{}, content)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
+	_, err := New(ctx, serviceContextWithDeps(fake, &fakeUserService{}, content)).Search(&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.ServiceUnavailable))
 }
@@ -394,7 +394,7 @@ func TestSearchPostsUsesAuthoritativeTitleAndReducesTotal(t *testing.T) {
 		}}, nil
 	}}
 
-	resp, err := NewSearchPostsLogic(context.Background(), serviceContextWithDeps(fake, &fakeUserService{}, content)).SearchPosts(
+	resp, err := New(context.Background(), serviceContextWithDeps(fake, &fakeUserService{}, content)).SearchPosts(
 		&pb.SearchPostsReq{Keyword: "go", Page: 1, PageSize: 10},
 	)
 	require.NoError(t, err)
@@ -410,7 +410,7 @@ func TestSearchPostsVisibilityUnavailableFailsClosed(t *testing.T) {
 	fake := &fakeStore{postsFn: func(context.Context, store.PostQuery) (store.PostResult, error) {
 		return store.PostResult{Posts: []store.Post{{ID: 1}}}, nil
 	}}
-	_, err := NewSearchPostsLogic(ctx, serviceContextWithDeps(fake, &fakeUserService{}, nil)).SearchPosts(&pb.SearchPostsReq{Keyword: "go", Page: 1, PageSize: 10})
+	_, err := New(ctx, serviceContextWithDeps(fake, &fakeUserService{}, nil)).SearchPosts(&pb.SearchPostsReq{Keyword: "go", Page: 1, PageSize: 10})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.ServiceUnavailable))
 }
@@ -434,7 +434,7 @@ func TestCombinedSearchPostFailureCancelsOtherBranches(t *testing.T) {
 		return nil, ctx.Err()
 	}}
 
-	resp, err := NewSearchLogic(context.Background(), serviceContextWithUser(fake, userService)).Search(
+	resp, err := New(context.Background(), serviceContextWithUser(fake, userService)).Search(
 		&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10},
 	)
 	require.Error(t, err)
@@ -457,11 +457,11 @@ func TestSearchVisibilityRequestSkipsTags(t *testing.T) {
 		assert.True(t, in.SkipTags, "search never reads tags from the visibility check")
 		return &contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 1, Status: 1}}}, nil
 	}}
-	_, err := NewSearchLogic(context.Background(), serviceContextWithDeps(fake, &fakeUserService{}, content)).Search(
+	_, err := New(context.Background(), serviceContextWithDeps(fake, &fakeUserService{}, content)).Search(
 		&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10},
 	)
 	require.NoError(t, err)
-	_, err = NewSearchPostsLogic(context.Background(), serviceContextWithDeps(fake, &fakeUserService{}, content)).SearchPosts(
+	_, err = New(context.Background(), serviceContextWithDeps(fake, &fakeUserService{}, content)).SearchPosts(
 		&pb.SearchPostsReq{Keyword: "go", Page: 1, PageSize: 10},
 	)
 	require.NoError(t, err)
@@ -481,7 +481,7 @@ func TestCombinedSearchLeavesAuthorEmptyWhenCardsFail(t *testing.T) {
 	userService := &fakeUserService{batchGetUserCardsFn: func(context.Context, *userservice.BatchGetUserCardsReq) (*userservice.BatchGetUserCardsResp, error) {
 		return nil, errors.New("user rpc unavailable")
 	}}
-	resp, err := NewSearchLogic(context.Background(), serviceContextWithDeps(fake, userService, content)).Search(
+	resp, err := New(context.Background(), serviceContextWithDeps(fake, userService, content)).Search(
 		&pb.SearchReq{Keyword: "go", Page: 1, PageSize: 10},
 	)
 	require.NoError(t, err)

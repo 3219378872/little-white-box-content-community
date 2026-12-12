@@ -1,10 +1,7 @@
 package like_favorite
 
 import (
-	"context"
-
 	"esx/app/gateway/internal/logic/rpcx"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/app/interaction/rpc/interactionservice"
 	"esx/pkg/jwtx"
@@ -12,24 +9,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// LikeLogic 承载 Like 接口的业务逻辑；每个请求新建一个实例。
-type LikeLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 点赞
-func NewLikeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LikeLogic {
-	return &LikeLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // Like 点赞帖子或评论；TargetType 2 为评论，其余按帖子处理。
-func (l *LikeLogic) Like(req *types.LikeReq) (resp *types.LikeResp, err error) {
+func (l *Logic) Like(req *types.LikeReq) (resp *types.LikeResp, err error) {
 	userId, err := jwtx.GetUserIdFromContext(l.ctx)
 	if err != nil {
 		return nil, err

@@ -20,7 +20,7 @@ func GetCommentListHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := comment.NewGetCommentListLogic(ctx, svcCtx)
+		l := comment.New(ctx, svcCtx)
 		resp, err := l.GetCommentList(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

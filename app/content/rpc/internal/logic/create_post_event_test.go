@@ -57,7 +57,7 @@ func TestCreatePostLogicWritesLifecycleEventInCommandTransaction(t *testing.T) {
 	command := &capturingPostCommand{}
 	svcCtx := newUnitSvcCtx(postModel, nil, nil, new(MockPostTagModel))
 	svcCtx.PostCommandModel = command
-	logic := NewCreatePostLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 
 	resp, err := logic.CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: "content", Tags: []string{"x"},
@@ -90,7 +90,7 @@ func TestUpdatePostLogicWritesRevisionAndPostKeyedOutbox(t *testing.T) {
 	svcCtx := newUnitSvcCtx(postModel, nil, nil, tagModel)
 	svcCtx.PostCommandModel = command
 
-	_, err := NewUpdatePostLogic(context.Background(), svcCtx).UpdatePost(&pb.UpdatePostReq{
+	_, err := New(context.Background(), svcCtx).UpdatePost(&pb.UpdatePostReq{
 		PostId: 300, AuthorId: 3001, Title: "C", Content: "C-body", ExpectedRevision: 3,
 	})
 	require.NoError(t, err)
@@ -116,7 +116,7 @@ func TestDeletePostLogicWritesRevisionAndPostKeyedOutbox(t *testing.T) {
 	svcCtx := newUnitSvcCtx(postModel, nil, nil, new(MockPostTagModel))
 	svcCtx.PostCommandModel = command
 
-	_, err := NewDeletePostLogic(context.Background(), svcCtx).DeletePost(&pb.DeletePostReq{
+	_, err := New(context.Background(), svcCtx).DeletePost(&pb.DeletePostReq{
 		PostId: 300, AuthorId: 3001, ExpectedRevision: 4,
 	})
 	require.NoError(t, err)
@@ -135,7 +135,7 @@ func TestCreatePostLogicRejectsWhenTransactionalOutboxWriteFails(t *testing.T) {
 	svcCtx := newUnitSvcCtx(new(MockPostModel), nil, nil, new(MockPostTagModel))
 	svcCtx.PostCommandModel = command
 
-	resp, err := NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err := New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: "content",
 	})
 
@@ -148,7 +148,7 @@ func TestCreatePostLogicMapsIdempotencyConflict(t *testing.T) {
 	svcCtx := newUnitSvcCtx(new(MockPostModel), nil, nil, new(MockPostTagModel))
 	svcCtx.PostCommandModel = command
 
-	resp, err := NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err := New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: "content", IdempotencyKey: "key-1",
 	})
 
@@ -162,7 +162,7 @@ func TestCreatePostLogicIdempotentRetryReturnsOriginalPostID(t *testing.T) {
 	svcCtx := newUnitSvcCtx(new(MockPostModel), nil, nil, new(MockPostTagModel))
 	svcCtx.PostCommandModel = command
 
-	resp, err := NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err := New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: "content", IdempotencyKey: "key-1",
 	})
 
@@ -174,7 +174,7 @@ func TestCreatePostLogicIdempotentRetryReturnsOriginalPostID(t *testing.T) {
 
 func TestCreatePostLogicRejectsOversizedTitle(t *testing.T) {
 	svcCtx := newUnitSvcCtx(new(MockPostModel), nil, nil, new(MockPostTagModel))
-	resp, err := NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err := New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: strings.Repeat("长", 121), Content: "content",
 	})
 	assert.Nil(t, resp)
@@ -188,7 +188,7 @@ func TestCreatePostLogicRejectsTooManyImagesAndTags(t *testing.T) {
 		images[i] = "http://example.com/img"
 	}
 	svcCtx := newUnitSvcCtx(new(MockPostModel), nil, nil, new(MockPostTagModel))
-	resp, err := NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err := New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: "content", Images: images,
 	})
 	assert.Nil(t, resp)
@@ -199,7 +199,7 @@ func TestCreatePostLogicRejectsTooManyImagesAndTags(t *testing.T) {
 	for i := range tags {
 		tags[i] = "tag"
 	}
-	resp, err = NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err = New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: "content", Tags: tags,
 	})
 	assert.Nil(t, resp)
@@ -211,7 +211,7 @@ func TestCreatePostLogicRejectsOversizedContentAndTag(t *testing.T) {
 	svcCtx := newUnitSvcCtx(new(MockPostModel), nil, nil, new(MockPostTagModel))
 
 	// CORE-020：正文上限 20,000 Unicode 字符。
-	resp, err := NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err := New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: strings.Repeat("长", 20001),
 	})
 	assert.Nil(t, resp)
@@ -219,7 +219,7 @@ func TestCreatePostLogicRejectsOversizedContentAndTag(t *testing.T) {
 	assert.True(t, errx.Is(err, errx.ContentTooLong), "期望内容过长码，实际: %v", err)
 
 	// CORE-021：标签上限 32 Unicode 字符。
-	resp, err = NewCreatePostLogic(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err = New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: "content", Tags: []string{strings.Repeat("长", 33)},
 	})
 	assert.Nil(t, resp)
@@ -232,7 +232,7 @@ func TestCreatePostLogicRejectsOversizedContentAndTag(t *testing.T) {
 	pm.On("Insert", mock.Anything, mock.AnythingOfType("*model.Post")).Return(nil)
 	ptm.On("BatchInsertTagsByPostIdTx", mock.Anything, mock.Anything, mock.AnythingOfType("int64"), mock.Anything, mock.Anything).Return(nil)
 	boundarySvcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-	resp, err = NewCreatePostLogic(context.Background(), boundarySvcCtx).CreatePost(&pb.CreatePostReq{
+	resp, err = New(context.Background(), boundarySvcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: strings.Repeat("长", 20000), Tags: []string{strings.Repeat("长", 32)},
 	})
 	require.NoError(t, err)

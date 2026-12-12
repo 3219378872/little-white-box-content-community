@@ -12,7 +12,7 @@ import (
 )
 
 func TestSendVerifyCodeIntegration(t *testing.T) {
-	logic := NewSendVerifyCodeLogic(context.Background(), testSvcCtx)
+	logic := New(context.Background(), testSvcCtx)
 	_, err := logic.SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800138000"})
 	require.NoError(t, err)
 

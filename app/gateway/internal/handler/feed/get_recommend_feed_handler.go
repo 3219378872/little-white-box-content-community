@@ -20,7 +20,7 @@ func GetRecommendFeedHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := feed.NewGetRecommendFeedLogic(ctx, svcCtx)
+		l := feed.New(ctx, svcCtx)
 		resp, err := l.GetRecommendFeed(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

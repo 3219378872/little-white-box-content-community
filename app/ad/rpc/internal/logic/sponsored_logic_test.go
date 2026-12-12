@@ -38,7 +38,7 @@ func slotsReq() *pb.GetSponsoredSlotsReq {
 }
 
 // sponsoredFixture 准备四条候选：1 可投；2 被隐藏；3 未到投放期；4 金融行业缺资质。
-func sponsoredFixture(t *testing.T) (*fakeStore, *fakeKV, *GetSponsoredSlotsLogic) {
+func sponsoredFixture(t *testing.T) (*fakeStore, *fakeKV, *Logic) {
 	t.Helper()
 	fs := &fakeStore{snapshots: map[int64]*store.Snapshot{1: snapshotFor(1)}}
 	svcCtx, _, kv := newSvcCtx(fs)
@@ -48,7 +48,7 @@ func sponsoredFixture(t *testing.T) (*fakeStore, *fakeKV, *GetSponsoredSlotsLogi
 	indexEntry(t, kv, "US", serving.Entry{AdID: 3, Revision: 1, AdvertiserID: 30, Industry: "GENERAL", StartMs: now + 1000})
 	indexEntry(t, kv, "US", serving.Entry{AdID: 4, Revision: 1, AdvertiserID: 40, Industry: "FINANCIAL"})
 	kv.hashes[serving.HiddenKey("u:1")] = map[string]string{"2": strconv.FormatInt(now+60_000, 10)}
-	return fs, kv, NewGetSponsoredSlotsLogic(context.Background(), svcCtx)
+	return fs, kv, New(context.Background(), svcCtx)
 }
 
 func TestGetSponsoredSlotsServesOnlyEligibleAdsAndCachesTheRequest(t *testing.T) {
@@ -149,7 +149,7 @@ func TestGetSponsoredSlotsServesQualifiedRegulatedAds(t *testing.T) {
 func TestHideAd(t *testing.T) {
 	fs := &fakeStore{}
 	svcCtx, _, kv := newSvcCtx(fs)
-	l := NewHideAdLogic(context.Background(), svcCtx)
+	l := New(context.Background(), svcCtx)
 
 	_, err := l.HideAd(&pb.HideAdReq{AdId: 7})
 	requireCode(t, err, errx.ParamError)

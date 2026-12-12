@@ -33,7 +33,7 @@ func TestUnfavoriteLogic_Unfavorite_Success(t *testing.T) {
 	commands := fakeInteractionCommandsFor(svcCtx)
 	svcCtx.InteractionCommands = commands
 
-	logic := NewUnfavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unfavorite(&pb.UnfavoriteReq{UserId: 1, PostId: 100})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -55,7 +55,7 @@ func TestUnfavoriteLogic_Unfavorite_NotFavorited(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewUnfavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unfavorite(&pb.UnfavoriteReq{UserId: 1, PostId: 100})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -75,7 +75,7 @@ func TestUnfavoriteLogic_Unfavorite_AlreadyUnfavorited(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewUnfavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unfavorite(&pb.UnfavoriteReq{UserId: 1, PostId: 100})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -101,7 +101,7 @@ func TestUnfavoriteLogic_Unfavorite_DecrCountError(t *testing.T) {
 	svcCtx.InteractionCommands = commands
 	commands.countErr = assert.AnError
 
-	logic := NewUnfavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unfavorite(&pb.UnfavoriteReq{UserId: 1, PostId: 100})
 	require.Error(t, err)
 	require.Nil(t, resp)
@@ -127,7 +127,7 @@ func TestUnfavoriteLogic_Unfavorite_UpdateStatusError(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewUnfavoriteLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	_, err := logic.Unfavorite(&pb.UnfavoriteReq{UserId: 1, PostId: 100})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.SystemError))
@@ -135,7 +135,7 @@ func TestUnfavoriteLogic_Unfavorite_UpdateStatusError(t *testing.T) {
 }
 
 func TestUnfavoriteLogic_Unfavorite_InvalidParam(t *testing.T) {
-	logic := NewUnfavoriteLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 
 	cases := []*pb.UnfavoriteReq{
 		{UserId: 0, PostId: 100},

@@ -22,9 +22,9 @@ func TestCancellationIgnoresStaleRelationCacheIntegration(t *testing.T) {
 			userID, postID := int64(45000+i), int64(95000+i)
 			var outboxBefore int64
 			require.NoError(t, testEnv.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM event_outbox").Scan(&outboxBefore))
-			_, err := NewLikeLogic(ctx, testSvcCtx).Like(&pb.LikeReq{UserId: userID, TargetId: postID, TargetType: 1})
+			_, err := New(ctx, testSvcCtx).Like(&pb.LikeReq{UserId: userID, TargetId: postID, TargetType: 1})
 			require.NoError(t, err)
-			_, err = NewFavoriteLogic(ctx, testSvcCtx).Favorite(&pb.FavoriteReq{UserId: userID, PostId: postID})
+			_, err = New(ctx, testSvcCtx).Favorite(&pb.FavoriteReq{UserId: userID, PostId: postID})
 			require.NoError(t, err)
 			like, err := testSvcCtx.LikeRecordModel.FindOneByUserIdTargetIdTargetType(ctx, userID, postID, 1)
 			require.NoError(t, err)
@@ -50,9 +50,9 @@ func TestCancellationIgnoresStaleRelationCacheIntegration(t *testing.T) {
 			}
 			// Repeating cancellation must not decrement counts or enqueue twice.
 			for range 2 {
-				_, err = NewUnlikeLogic(ctx, testSvcCtx).Unlike(&pb.UnlikeReq{UserId: userID, TargetId: postID, TargetType: 1})
+				_, err = New(ctx, testSvcCtx).Unlike(&pb.UnlikeReq{UserId: userID, TargetId: postID, TargetType: 1})
 				require.NoError(t, err)
-				_, err = NewUnfavoriteLogic(ctx, testSvcCtx).Unfavorite(&pb.UnfavoriteReq{UserId: userID, PostId: postID})
+				_, err = New(ctx, testSvcCtx).Unfavorite(&pb.UnfavoriteReq{UserId: userID, PostId: postID})
 				require.NoError(t, err)
 			}
 			var status, count int64

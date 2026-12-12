@@ -15,7 +15,7 @@ import (
 // 就绪检查
 func HealthReadyHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		l := logic.NewHealthReadyLogic(ctx, svcCtx)
+		l := logic.New(ctx, svcCtx)
 		resp, err := l.HealthReady(&types.HealthReq{})
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

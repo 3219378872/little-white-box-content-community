@@ -36,7 +36,7 @@ func TestUnlikeLogic_Unlike_Success(t *testing.T) {
 	commands := fakeInteractionCommandsFor(svcCtx)
 	svcCtx.InteractionCommands = commands
 
-	logic := NewUnlikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unlike(&pb.UnlikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -58,7 +58,7 @@ func TestUnlikeLogic_Unlike_NotLiked(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewUnlikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unlike(&pb.UnlikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -78,7 +78,7 @@ func TestUnlikeLogic_Unlike_AlreadyUnliked(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewUnlikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unlike(&pb.UnlikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -103,7 +103,7 @@ func TestUnlikeLogic_Unlike_DecrCountError(t *testing.T) {
 	svcCtx.InteractionCommands = commands
 	commands.countErr = assert.AnError
 
-	logic := NewUnlikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unlike(&pb.UnlikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.Error(t, err)
 	require.Nil(t, resp)
@@ -131,7 +131,7 @@ func TestUnlikeLogic_Unlike_CacheInvalidationError(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewUnlikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Unlike(&pb.UnlikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	// CORE-053：权威写入已提交，缓存失效失败不得把响应改成可重试失败。
 	require.NotNil(t, resp)
@@ -156,7 +156,7 @@ func TestUnlikeLogic_Unlike_UpdateStatusError(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewUnlikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	_, err := logic.Unlike(&pb.UnlikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.SystemError))
@@ -164,7 +164,7 @@ func TestUnlikeLogic_Unlike_UpdateStatusError(t *testing.T) {
 }
 
 func TestUnlikeLogic_Unlike_InvalidParam(t *testing.T) {
-	logic := NewUnlikeLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 
 	cases := []*pb.UnlikeReq{
 		{UserId: 0, TargetId: 100, TargetType: 1},

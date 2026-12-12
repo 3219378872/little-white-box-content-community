@@ -18,7 +18,7 @@ func TestSendVerifyCodeRateLimits(t *testing.T) {
 	t.Run("手机号格式非法被拒绝", func(t *testing.T) {
 		mem := &memoryRedis{values: map[string]string{}}
 		svcCtx := &svc.ServiceContext{RedisClient: mem}
-		_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+		_, err := New(context.Background(), svcCtx).
 			SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "123", Type: 1})
 		require.Error(t, err)
 		assert.Equal(t, errx.ParamError, errx.GetCode(err))
@@ -27,7 +27,7 @@ func TestSendVerifyCodeRateLimits(t *testing.T) {
 	t.Run("同一号码超过小时窗口上限被拒绝", func(t *testing.T) {
 		mem := &memoryRedis{values: map[string]string{}}
 		svcCtx := &svc.ServiceContext{RedisClient: mem}
-		logic := NewSendVerifyCodeLogic(context.Background(), svcCtx)
+		logic := New(context.Background(), svcCtx)
 		for i := range verifyCodePhoneHourlyLimit {
 			_, err := logic.SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800000010", Type: 1})
 			require.NoError(t, err, "send %d should pass", i+1)
@@ -44,7 +44,7 @@ func TestSendVerifyCodeRateLimits(t *testing.T) {
 	t.Run("同一IP超过小时窗口上限被拒绝", func(t *testing.T) {
 		mem := &memoryRedis{values: map[string]string{}}
 		svcCtx := &svc.ServiceContext{RedisClient: mem}
-		logic := NewSendVerifyCodeLogic(context.Background(), svcCtx)
+		logic := New(context.Background(), svcCtx)
 		for i := range verifyCodeIPHourlyLimit {
 			// 每次换号码，隔离号码维度，只压 IP 维度。
 			_, err := logic.SendVerifyCode(&pb.SendVerifyCodeReq{
@@ -62,7 +62,7 @@ func TestSendVerifyCodeRateLimits(t *testing.T) {
 	t.Run("缺少client_ip时跳过IP维度不误伤", func(t *testing.T) {
 		mem := &memoryRedis{values: map[string]string{}}
 		svcCtx := &svc.ServiceContext{RedisClient: mem}
-		logic := NewSendVerifyCodeLogic(context.Background(), svcCtx)
+		logic := New(context.Background(), svcCtx)
 		for i := range verifyCodeIPHourlyLimit + 1 {
 			_, err := logic.SendVerifyCode(&pb.SendVerifyCodeReq{
 				Phone: fmt.Sprintf("13900002%03d", i), Type: 1,

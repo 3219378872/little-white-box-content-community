@@ -45,7 +45,7 @@ func TestGetPost_RPCFailed(t *testing.T) {
 			return nil, errors.New("rpc unavailable")
 		}),
 	}
-	resp, err := NewGetPostLogic(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	resp, err := New(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	require.Error(t, err)
 	assert.Nil(t, resp)
 }
@@ -56,7 +56,7 @@ func TestGetPost_PostMissing(t *testing.T) {
 			return &contentservice.GetPostResp{Post: nil}, nil
 		}),
 	}
-	_, err := NewGetPostLogic(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	_, err := New(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.ContentNotFound), "got %v", err)
 }
@@ -69,7 +69,7 @@ func TestGetPost_ViewerStateFailed(t *testing.T) {
 		InteractionService: &failingGetPostInteractionService{likedErr: errors.New("interaction rpc down")},
 	}
 	ctx := jwtx.WithUserIdContext(context.Background(), 42)
-	resp, err := NewGetPostLogic(ctx, svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	resp, err := New(ctx, svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	require.Error(t, err)
 	assert.Nil(t, resp)
 }
@@ -85,7 +85,7 @@ func TestGetPost_AuthorLookupFailedStillReturnsPost(t *testing.T) {
 			},
 		},
 	}
-	resp, err := NewGetPostLogic(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	resp, err := New(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.Equal(t, "pub", resp.Title)
@@ -104,7 +104,7 @@ func TestGetPost_AuthorNilResponseStillReturnsPost(t *testing.T) {
 			},
 		},
 	}
-	resp, err := NewGetPostLogic(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	resp, err := New(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.Empty(t, resp.AuthorName)
@@ -126,7 +126,7 @@ func TestGetPost_AuthorNicknameFallbackAndMismatchSkip(t *testing.T) {
 			},
 		},
 	}
-	resp, err := NewGetPostLogic(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	resp, err := New(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.Equal(t, "alice", resp.AuthorName)
@@ -146,7 +146,7 @@ func TestGetPost_AuthorNotInBatchResult(t *testing.T) {
 			},
 		},
 	}
-	resp, err := NewGetPostLogic(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	resp, err := New(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.Empty(t, resp.AuthorName)

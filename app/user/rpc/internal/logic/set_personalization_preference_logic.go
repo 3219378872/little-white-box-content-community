@@ -1,14 +1,13 @@
 package logic
 
 import (
-	"context"
 	"database/sql"
-	"esx/pkg/errx"
 	"fmt"
 	"time"
 
+	"esx/pkg/errx"
+
 	"esx/app/user/rpc/internal/model"
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 
 	"esx/pkg/logging"
@@ -21,24 +20,8 @@ func personalizationOptOutRedisKey(userID int64) string {
 	return fmt.Sprintf("personalization:optout:%d", userID)
 }
 
-// SetPersonalizationPreferenceLogic 承载 SetPersonalizationPreference 接口的业务逻辑；每个请求新建一个实例。
-type SetPersonalizationPreferenceLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSetPersonalizationPreferenceLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSetPersonalizationPreferenceLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SetPersonalizationPreferenceLogic {
-	return &SetPersonalizationPreferenceLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 设置个性化偏好（REL-023）
-func (l *SetPersonalizationPreferenceLogic) SetPersonalizationPreference(in *pb.SetPersonalizationPreferenceReq) (*pb.SetPersonalizationPreferenceResp, error) {
+func (l *Logic) SetPersonalizationPreference(in *pb.SetPersonalizationPreferenceReq) (*pb.SetPersonalizationPreferenceResp, error) {
 	if in == nil || in.UserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

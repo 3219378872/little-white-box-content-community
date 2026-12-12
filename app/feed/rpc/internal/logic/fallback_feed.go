@@ -17,7 +17,7 @@ import (
 
 // startFallback 在推荐服务不可用时开始一次规则兜底：登录用户依次轮询关注、热门、最新三路，
 // 匿名用户只有热门与最新。
-func (l *GetRecommendFeedLogic) startFallback(in *pb.GetRecommendFeedReq, binding model.FallbackBinding) (*pb.GetRecommendFeedResp, error) {
+func (l *Logic) startFallback(in *pb.GetRecommendFeedReq, binding model.FallbackBinding) (*pb.GetRecommendFeedResp, error) {
 	sources := make([]model.FallbackSource, 0, 3)
 	if in.UserId > 0 && l.svcCtx.InboxModel != nil && l.svcCtx.OutboxModel != nil && l.svcCtx.UserService != nil {
 		sources = append(sources, model.FallbackSource{Name: "follow"})
@@ -28,7 +28,7 @@ func (l *GetRecommendFeedLogic) startFallback(in *pb.GetRecommendFeedReq, bindin
 }
 
 // continueFallback 按游标载入兜底状态续读；状态必须与本次请求绑定一致且结构合法，否则视为参数错误。
-func (l *GetRecommendFeedLogic) continueFallback(in *pb.GetRecommendFeedReq, binding model.FallbackBinding, id string, expiresAt int64) (*pb.GetRecommendFeedResp, error) {
+func (l *Logic) continueFallback(in *pb.GetRecommendFeedReq, binding model.FallbackBinding, id string, expiresAt int64) (*pb.GetRecommendFeedResp, error) {
 	if l.svcCtx.FallbackStates == nil {
 		return nil, errx.NewWithCode(errx.ServiceUnavailable)
 	}
@@ -47,7 +47,7 @@ func (l *GetRecommendFeedLogic) continueFallback(in *pb.GetRecommendFeedReq, bin
 
 // fallbackPage 从兜底状态产出一页：补充候选、过滤不可见/已隐藏/已下发的帖子，
 // 有剩余时保存新状态并签发下一页游标。
-func (l *GetRecommendFeedLogic) fallbackPage(in *pb.GetRecommendFeedReq, state model.FallbackState) (*pb.GetRecommendFeedResp, error) {
+func (l *Logic) fallbackPage(in *pb.GetRecommendFeedReq, state model.FallbackState) (*pb.GetRecommendFeedResp, error) {
 	if l.svcCtx.ContentService == nil {
 		return nil, errx.NewWithCode(errx.ServiceUnavailable)
 	}
@@ -157,9 +157,9 @@ func nextFallbackCandidate(state *model.FallbackState) (int64, string, bool) {
 }
 
 // refillFallbackSource 为一路来源再拉取一页候选；游标不前进时报错，防止反复读取同一页。
-func (l *GetRecommendFeedLogic) refillFallbackSource(in *pb.GetRecommendFeedReq, source *model.FallbackSource) error {
+func (l *Logic) refillFallbackSource(in *pb.GetRecommendFeedReq, source *model.FallbackSource) error {
 	if source.Name == "follow" {
-		response, err := NewGetFollowFeedLogic(l.ctx, l.svcCtx).GetFollowFeed(&pb.GetFollowFeedReq{UserId: in.UserId, PageSize: in.PageSize, CursorCreatedAt: source.CursorCreatedAt, CursorPostId: source.CursorPostID})
+		response, err := l.GetFollowFeed(&pb.GetFollowFeedReq{UserId: in.UserId, PageSize: in.PageSize, CursorCreatedAt: source.CursorCreatedAt, CursorPostId: source.CursorPostID})
 		if err != nil {
 			return err
 		}
@@ -210,7 +210,7 @@ func (l *GetRecommendFeedLogic) refillFallbackSource(in *pb.GetRecommendFeedReq,
 
 // visibleFallbackCandidates 补全候选详情并标注兜底来源，按 "来源:帖子ID" 索引；
 // 关注来源还要过滤已取关作者的帖子。
-func (l *GetRecommendFeedLogic) visibleFallbackCandidates(userID int64, sources []model.FallbackSource) (map[string]*pb.FeedItem, error) {
+func (l *Logic) visibleFallbackCandidates(userID int64, sources []model.FallbackSource) (map[string]*pb.FeedItem, error) {
 	base := make([]*pb.FeedItem, 0)
 	for _, source := range sources {
 		for _, id := range source.Pending {
@@ -232,7 +232,7 @@ func (l *GetRecommendFeedLogic) visibleFallbackCandidates(userID int64, sources 
 		}
 		var following map[int64]struct{}
 		if source.Name == "follow" {
-			_, following, err = NewGetFollowFeedLogic(l.ctx, l.svcCtx).currentFollowingAuthorIDs(userID)
+			_, following, err = l.currentFollowingAuthorIDs(userID)
 			if err != nil {
 				return nil, err
 			}

@@ -20,7 +20,7 @@ func GetReviewTaskHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := review.NewGetReviewTaskLogic(ctx, svcCtx)
+		l := review.New(ctx, svcCtx)
 		resp, err := l.GetReviewTask(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

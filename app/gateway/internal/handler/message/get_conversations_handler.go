@@ -20,7 +20,7 @@ func GetConversationsHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := message.NewGetConversationsLogic(ctx, svcCtx)
+		l := message.New(ctx, svcCtx)
 		resp, err := l.GetConversations(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

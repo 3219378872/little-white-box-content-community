@@ -20,7 +20,7 @@ func UnfavoriteHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := like_favorite.NewUnfavoriteLogic(ctx, svcCtx)
+		l := like_favorite.New(ctx, svcCtx)
 		resp, err := l.Unfavorite(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

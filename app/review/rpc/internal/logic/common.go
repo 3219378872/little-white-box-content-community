@@ -17,20 +17,20 @@ import (
 	"esx/pkg/logging"
 )
 
-// base 是各审核 Logic 共用的请求上下文、依赖与日志。
-type base struct {
+// Logic 为本次请求绑定上下文、服务依赖与日志。
+type Logic struct {
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 	logging.Logger
 }
 
-// newBase 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func newBase(ctx context.Context, svcCtx *svc.ServiceContext) base {
-	return base{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
+// New 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
+func New(ctx context.Context, svcCtx *svc.ServiceContext) *Logic {
+	return &Logic{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
 }
 
 // reviewer 每次请求实时读取角色（RVW-050）：撤销对下一次请求立即生效。
-func (b base) reviewer(userID int64, anyOf ...string) (*store.Reviewer, error) {
+func (b *Logic) reviewer(userID int64, anyOf ...string) (*store.Reviewer, error) {
 	if userID <= 0 {
 		return nil, errx.NewWithCode(errx.LoginRequired)
 	}
@@ -65,7 +65,7 @@ func canSeeTask(r *store.Reviewer, task *store.Task) bool {
 }
 
 // mapStoreError 把租约、围栏、幂等与送审校验错误映射为业务错误码，未识别的错误记日志后返回系统错误。
-func (b base) mapStoreError(err error, action string) error {
+func (b *Logic) mapStoreError(err error, action string) error {
 	switch {
 	case err == nil:
 		return nil
@@ -92,7 +92,7 @@ func (b base) mapStoreError(err error, action string) error {
 }
 
 // taskView 组装任务视图；withEvidence 时附带冻结快照与各阶段记录，只给有权查看的审核员。
-func (b base) taskView(task *store.Task, withEvidence bool) (*pb.TaskView, error) {
+func (b *Logic) taskView(task *store.Task, withEvidence bool) (*pb.TaskView, error) {
 	view := &pb.TaskView{
 		TaskId: task.ID, BizType: task.BizType, ObjectId: task.ObjectID, ObjectRevision: task.ObjectRevision,
 		Purpose: task.Purpose, Status: task.Status, Market: task.Market, Language: task.Language,

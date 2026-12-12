@@ -21,7 +21,7 @@ func TestListMessagesReturnsLatestPageAndOlderCursor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	logic := NewListMessagesLogic(context.Background(), &svc.ServiceContext{Store: mem})
+	logic := New(context.Background(), &svc.ServiceContext{Store: mem})
 	latest, err := logic.ListMessages(&pb.ListMessagesReq{UserId: 7, SessionId: 1, Limit: 2})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestListMessagesReturnsLatestPageAndOlderCursor(t *testing.T) {
 }
 
 func TestListMessagesRejectsBeforeAndAfterTogether(t *testing.T) {
-	logic := NewListMessagesLogic(context.Background(), &svc.ServiceContext{Store: store.NewMemoryStore()})
+	logic := New(context.Background(), &svc.ServiceContext{Store: store.NewMemoryStore()})
 	_, err := logic.ListMessages(&pb.ListMessagesReq{UserId: 7, BeforeId: 10, AfterId: 1})
 	var biz *errx.BizError
 	if !errors.As(err, &biz) || biz.Code != errx.ParamError || biz.Message != "不能同时按 before_id 和 after_id 翻页" {

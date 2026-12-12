@@ -1,34 +1,18 @@
 package assistant
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"unicode/utf8"
 
 	"esx/app/assistant/rpc/assistantservice"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/errx"
 	"esx/pkg/jwtx"
-
-	"esx/pkg/logging"
 )
 
-// PostAssistantMessageLogic 承载 PostAssistantMessage 接口的业务逻辑；每个请求新建一个实例。
-type PostAssistantMessageLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// NewPostAssistantMessageLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewPostAssistantMessageLogic(ctx context.Context, svcCtx *svc.ServiceContext) *PostAssistantMessageLogic {
-	return &PostAssistantMessageLogic{Logger: logging.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
-}
-
 // PostAssistantMessage 发送一条用户消息并触发助手运行；正文去空白后限 2000 字符。
-func (l *PostAssistantMessageLogic) PostAssistantMessage(req *types.PostAssistantMessageReq) (*types.PostAssistantMessageResp, error) {
+func (l *Logic) PostAssistantMessage(req *types.PostAssistantMessageReq) (*types.PostAssistantMessageResp, error) {
 	userID, err := jwtx.GetUserIdFromContext(l.ctx)
 	if err != nil {
 		return nil, err

@@ -132,7 +132,7 @@ func TestCreatePostLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-			l := NewCreatePostLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.CreatePost(tt.req)
 
@@ -262,7 +262,7 @@ func TestGetPostLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-			l := NewGetPostLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.GetPost(tt.req)
 
@@ -400,7 +400,7 @@ func TestUpdatePostLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-			l := NewUpdatePostLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			_, err := l.UpdatePost(tt.req)
 
@@ -492,7 +492,7 @@ func TestDeletePostLogic(t *testing.T) {
 				tt.setupMock(pm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, nil)
-			l := NewDeletePostLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			_, err := l.DeletePost(tt.req)
 
@@ -599,7 +599,7 @@ func TestGetPostListLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-			l := NewGetPostListLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.GetPostList(tt.req)
 
@@ -721,7 +721,7 @@ func TestGetUserPostsLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-			l := NewGetUserPostsLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.GetUserPosts(tt.req)
 
@@ -762,7 +762,7 @@ func TestGetUserPostsLogic_SortBy(t *testing.T) {
 				mock.MatchedBy(func(cur *model2.PostListCursor) bool { return cur != nil && cur.SortBy == tt.sortBy }), 10).
 				Return([]*model2.Post{}, false, nil)
 			svcCtx := &svc.ServiceContext{PostModel: pm, PostTagModel: ptm}
-			l := NewGetUserPostsLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 			_, err := l.GetUserPosts(tt.req)
 			require.NoError(t, err)
 			pm.AssertExpectations(t)
@@ -809,7 +809,7 @@ func TestGetPostsByIdsLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := &svc.ServiceContext{PostModel: pm, PostTagModel: ptm}
-			l := NewGetPostsByIdsLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 			resp, err := l.GetPostsByIds(tt.req)
 			require.NoError(t, err)
 			assert.Len(t, resp.Posts, tt.wantLen)
@@ -825,7 +825,7 @@ func TestGetPostsByIdsSkipTagsAvoidsTagQuery(t *testing.T) {
 		{Id: 2, AuthorId: 100, Title: "t2", Status: 0},
 	}, nil).Once()
 
-	resp, err := NewGetPostsByIdsLogic(context.Background(), &svc.ServiceContext{PostModel: pm, PostTagModel: ptm}).
+	resp, err := New(context.Background(), &svc.ServiceContext{PostModel: pm, PostTagModel: ptm}).
 		GetPostsByIds(&pb.GetPostsByIdsReq{PostIds: []int64{1, 2}, SkipTags: true})
 
 	require.NoError(t, err)

@@ -38,9 +38,9 @@ func TestLikeUnlikeIntegration(t *testing.T) {
 	resetIntegrationState()
 
 	ctx := context.Background()
-	likeLogic := NewLikeLogic(ctx, testSvcCtx)
-	unlikeLogic := NewUnlikeLogic(ctx, testSvcCtx)
-	checkLogic := NewCheckLikedLogic(ctx, testSvcCtx)
+	likeLogic := New(ctx, testSvcCtx)
+	unlikeLogic := New(ctx, testSvcCtx)
+	checkLogic := New(ctx, testSvcCtx)
 
 	_, err := likeLogic.Like(&pb.LikeReq{
 		UserId:     7001,
@@ -115,9 +115,9 @@ func TestFavoriteListIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	ctx := context.Background()
-	listLogic := NewGetFavoriteListLogic(ctx, testSvcCtx)
-	checkLogic := NewCheckFavoritedLogic(ctx, testSvcCtx)
-	batchLogic := NewBatchCheckFavoritedLogic(ctx, testSvcCtx)
+	listLogic := New(ctx, testSvcCtx)
+	checkLogic := New(ctx, testSvcCtx)
+	batchLogic := New(ctx, testSvcCtx)
 
 	listResp, err := listLogic.GetFavoriteList(&pb.GetFavoriteListReq{
 		UserId:   8001,

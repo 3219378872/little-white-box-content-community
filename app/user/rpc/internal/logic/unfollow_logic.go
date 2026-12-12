@@ -1,11 +1,9 @@
 package logic
 
 import (
-	"context"
 	"errors"
 
 	"esx/app/user/rpc/internal/model"
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
 	"esx/pkg/event"
@@ -13,24 +11,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// UnfollowLogic 承载 Unfollow 接口的业务逻辑；每个请求新建一个实例。
-type UnfollowLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewUnfollowLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewUnfollowLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UnfollowLogic {
-	return &UnfollowLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 取消关注
-func (l *UnfollowLogic) Unfollow(in *pb.UnfollowReq) (*pb.UnfollowResp, error) {
+func (l *Logic) Unfollow(in *pb.UnfollowReq) (*pb.UnfollowResp, error) {
 	if in.UserId <= 0 || in.TargetUserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

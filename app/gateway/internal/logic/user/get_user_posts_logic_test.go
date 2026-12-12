@@ -53,7 +53,7 @@ func TestGetUserPosts_EnrichesAuthorInfo(t *testing.T) {
 		},
 	}
 
-	l := NewGetUserPostsLogic(context.Background(), svcCtx)
+	l := New(context.Background(), svcCtx)
 	resp, err := l.GetUserPosts(&types.GetUserPostsReq{UserId: 42, PageSize: 20})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -89,7 +89,7 @@ func TestGetUserPosts_BatchGetUsersError_DegradesToEmptyAuthorFields(t *testing.
 		},
 	}
 
-	l := NewGetUserPostsLogic(context.Background(), svcCtx)
+	l := New(context.Background(), svcCtx)
 	resp, err := l.GetUserPosts(&types.GetUserPostsReq{UserId: 42, PageSize: 20})
 	if err != nil {
 		t.Fatalf("expected list to survive author lookup failure, got %v", err)

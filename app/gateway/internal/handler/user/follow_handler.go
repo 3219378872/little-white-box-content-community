@@ -20,7 +20,7 @@ func FollowHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := user.NewFollowLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.Follow(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

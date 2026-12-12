@@ -16,7 +16,7 @@ import (
 func TestReportAd(t *testing.T) {
 	fs := &fakeStore{report: store.ReportResult{Counted: true, Count: 2}}
 	svcCtx, _, kv := newSvcCtx(fs)
-	l := NewReportAdLogic(context.Background(), svcCtx)
+	l := New(context.Background(), svcCtx)
 
 	for _, req := range []*pb.ReportAdReq{
 		{AdId: 7, Reason: "scam"},
@@ -46,12 +46,12 @@ func TestReportAd(t *testing.T) {
 func TestReportAdFailures(t *testing.T) {
 	fs := &fakeStore{err: store.ErrNotFound}
 	svcCtx, _, kv := newSvcCtx(fs)
-	_, err := NewReportAdLogic(context.Background(), svcCtx).ReportAd(&pb.ReportAdReq{UserId: 1, AdId: 7, Reason: "scam"})
+	_, err := New(context.Background(), svcCtx).ReportAd(&pb.ReportAdReq{UserId: 1, AdId: 7, Reason: "scam"})
 	requireCode(t, err, errx.NotFound)
 
 	fs.err = nil
 	kv.evalErr = errBoom
-	_, err = NewReportAdLogic(context.Background(), svcCtx).ReportAd(&pb.ReportAdReq{UserId: 1, AdId: 7, Reason: "scam"})
+	_, err = New(context.Background(), svcCtx).ReportAd(&pb.ReportAdReq{UserId: 1, AdId: 7, Reason: "scam"})
 	requireCode(t, err, errx.SystemError)
 	require.Equal(t, 2, fs.calls["ReportAd"], "举报先持久化，隐藏失败由客户端重试且举报去重")
 }
@@ -64,7 +64,7 @@ func TestAppealAd(t *testing.T) {
 		Latest: snapshotFor(7),
 	}}
 	svcCtx, _, _ := newSvcCtx(fs)
-	l := NewAppealAdLogic(context.Background(), svcCtx)
+	l := New(context.Background(), svcCtx)
 
 	_, err := l.AppealAd(&pb.AppealAdReq{AdId: 7})
 	requireCode(t, err, errx.LoginRequired)

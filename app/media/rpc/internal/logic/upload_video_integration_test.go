@@ -77,7 +77,7 @@ func TestUploadVideo_Success(t *testing.T) {
 	data := fakeMP4(2048)
 	stream := videoStreamFromBytes(ctx, 5001, "demo.mp4", data, 1024)
 
-	l := NewUploadVideoLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	require.NoError(t, l.UploadVideo(stream))
 
 	require.NotNil(t, stream.resp)
@@ -93,7 +93,7 @@ func TestUploadVideo_TypeNotAllowed(t *testing.T) {
 	data = append(data, bytes.Repeat([]byte{0x00}, 256)...)
 	stream := videoStreamFromBytes(ctx, 5002, "fake.mp4", data, 128)
 
-	l := NewUploadVideoLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	err := l.UploadVideo(stream)
 	assertBizError(t, err, errx.FileTypeNotAllowed)
 }
@@ -103,7 +103,7 @@ func TestUploadVideo_SizeExceeded(t *testing.T) {
 	data := fakeMP4(101 * 1024 * 1024)
 	stream := videoStreamFromBytes(ctx, 5003, "big.mp4", data, 1024*1024)
 
-	l := NewUploadVideoLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	err := l.UploadVideo(stream)
 	assertBizError(t, err, errx.FileTooLarge)
 }

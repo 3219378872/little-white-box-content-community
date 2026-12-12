@@ -1,10 +1,7 @@
 package assistant
 
 import (
-	"context"
-
 	"esx/app/assistant/rpc/assistantservice"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/app/user/rpc/userservice"
 	"esx/pkg/errx"
@@ -13,24 +10,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// SetAgentConsentLogic 承载 SetAgentConsent 接口的业务逻辑；每个请求新建一个实例。
-type SetAgentConsentLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 记录或撤销 Agent 能力授权（AGNT-004/006）
-func NewSetAgentConsentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SetAgentConsentLogic {
-	return &SetAgentConsentLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // SetAgentConsent 更新用户对助手能力的授权。
-func (l *SetAgentConsentLogic) SetAgentConsent(req *types.SetAgentConsentReq) (resp *types.SetAgentConsentResp, err error) {
+func (l *Logic) SetAgentConsent(req *types.SetAgentConsentReq) (resp *types.SetAgentConsentResp, err error) {
 	userID, err := jwtx.GetUserIdFromContext(l.ctx)
 	if err != nil {
 		return nil, err

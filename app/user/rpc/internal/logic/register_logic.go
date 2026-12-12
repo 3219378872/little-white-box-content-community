@@ -1,7 +1,6 @@
 package logic
 
 import (
-	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -10,7 +9,6 @@ import (
 
 	"esx/app/user/rpc/internal/model"
 	"esx/app/user/rpc/internal/password"
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
 	"esx/pkg/jwtx"
@@ -21,24 +19,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// RegisterLogic 承载 Register 接口的业务逻辑；每个请求新建一个实例。
-type RegisterLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewRegisterLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewRegisterLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RegisterLogic {
-	return &RegisterLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 注册
-func (l *RegisterLogic) Register(in *pb.RegisterReq) (*pb.RegisterResp, error) {
+func (l *Logic) Register(in *pb.RegisterReq) (*pb.RegisterResp, error) {
 	if in.Phone != "" {
 		result, err := l.registerByPhone(in)
 		if err != nil {
@@ -50,7 +32,7 @@ func (l *RegisterLogic) Register(in *pb.RegisterReq) (*pb.RegisterResp, error) {
 }
 
 // registerByUserName 校验密码强度后创建账号并签发令牌；用户名重复映射为用户已存在。
-func (l *RegisterLogic) registerByUserName(req *pb.RegisterReq) (*pb.RegisterResp, error) {
+func (l *Logic) registerByUserName(req *pb.RegisterReq) (*pb.RegisterResp, error) {
 	_, err := validator.CheckPasswordStrength(req.Password)
 	if err != nil {
 		return nil, err
@@ -88,7 +70,7 @@ func (l *RegisterLogic) registerByUserName(req *pb.RegisterReq) (*pb.RegisterRes
 }
 
 // registerByPhone 校验手机号未注册并消费验证码后创建账号；未提供密码时账号使用默认密码，只能用手机登录。
-func (l *RegisterLogic) registerByPhone(in *pb.RegisterReq) (*pb.RegisterResp, error) {
+func (l *Logic) registerByPhone(in *pb.RegisterReq) (*pb.RegisterResp, error) {
 	// 手机注册允许空密码（注册后由 newUser 生成随机密码），
 	// 但显式提供的密码必须与用户名注册一样满足强度要求。
 	if in.GetPassword() != "" {
@@ -144,7 +126,7 @@ func (l *RegisterLogic) registerByPhone(in *pb.RegisterReq) (*pb.RegisterResp, e
 }
 
 // 用于填充初始化内容
-func (l *RegisterLogic) newUser(req *pb.RegisterReq) (*model.UserProfile, error) {
+func (l *Logic) newUser(req *pb.RegisterReq) (*model.UserProfile, error) {
 	id, err := util.NextID()
 	if err != nil {
 		l.Errorw("util.NextID snowflake id generation failed", logging.Field("err", err.Error()))

@@ -20,7 +20,7 @@ func HealthHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := logic.NewHealthLogic(ctx, svcCtx)
+		l := logic.New(ctx, svcCtx)
 		resp, err := l.Health(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

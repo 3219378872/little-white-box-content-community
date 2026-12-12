@@ -164,7 +164,7 @@ func TestSendNotificationCreatesUnreadNotification(t *testing.T) {
 	notifications := &fakeNotificationModel{}
 	ctx := &svc.ServiceContext{NotificationModel: notifications}
 
-	resp, err := NewSendNotificationLogic(context.Background(), ctx).SendNotification(&pb.SendNotificationReq{
+	resp, err := New(context.Background(), ctx).SendNotification(&pb.SendNotificationReq{
 		UserId: 7, Type: 4, Title: "公告", Content: "系统维护", TargetId: 9,
 	})
 
@@ -177,14 +177,14 @@ func TestSendNotificationCreatesUnreadNotification(t *testing.T) {
 }
 
 func TestSendNotificationRejectsInvalidRequest(t *testing.T) {
-	_, err := NewSendNotificationLogic(context.Background(), &svc.ServiceContext{}).SendNotification(&pb.SendNotificationReq{UserId: 0, Type: 4})
+	_, err := New(context.Background(), &svc.ServiceContext{}).SendNotification(&pb.SendNotificationReq{UserId: 0, Type: 4})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 }
 
 func TestSendNotificationRejectsUnsupportedType(t *testing.T) {
 	notifications := &fakeNotificationModel{}
-	_, err := NewSendNotificationLogic(context.Background(), &svc.ServiceContext{NotificationModel: notifications}).SendNotification(&pb.SendNotificationReq{
+	_, err := New(context.Background(), &svc.ServiceContext{NotificationModel: notifications}).SendNotification(&pb.SendNotificationReq{
 		UserId: 7, Type: 9, Content: "bad type",
 	})
 
@@ -195,13 +195,13 @@ func TestSendNotificationRejectsUnsupportedType(t *testing.T) {
 
 func TestSendNotificationRejectsOversizedFields(t *testing.T) {
 	notifications := &fakeNotificationModel{}
-	_, err := NewSendNotificationLogic(context.Background(), &svc.ServiceContext{NotificationModel: notifications}).SendNotification(&pb.SendNotificationReq{
+	_, err := New(context.Background(), &svc.ServiceContext{NotificationModel: notifications}).SendNotification(&pb.SendNotificationReq{
 		UserId: 7, Type: 4, Title: strings.Repeat("t", 101), Content: "system",
 	})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 
-	_, err = NewSendNotificationLogic(context.Background(), &svc.ServiceContext{NotificationModel: notifications}).SendNotification(&pb.SendNotificationReq{
+	_, err = New(context.Background(), &svc.ServiceContext{NotificationModel: notifications}).SendNotification(&pb.SendNotificationReq{
 		UserId: 7, Type: 4, Content: strings.Repeat("c", 501),
 	})
 	require.Error(t, err)
@@ -216,7 +216,7 @@ func TestGetNotificationsReturnsPagedItems(t *testing.T) {
 	}}}
 	ctx := &svc.ServiceContext{NotificationModel: notifications}
 
-	resp, err := NewGetNotificationsLogic(context.Background(), ctx).GetNotifications(&pb.GetNotificationsReq{UserId: 7, Type: 0, Page: 1, PageSize: 20})
+	resp, err := New(context.Background(), ctx).GetNotifications(&pb.GetNotificationsReq{UserId: 7, Type: 0, Page: 1, PageSize: 20})
 
 	require.NoError(t, err)
 	require.Equal(t, int64(1), resp.Total)
@@ -230,7 +230,7 @@ func TestGetUnreadCountReadsDatabase(t *testing.T) {
 	notifications := &fakeNotificationModel{unread: 6}
 	ctx := &svc.ServiceContext{MessageModel: messages, NotificationModel: notifications}
 
-	resp, err := NewGetUnreadCountLogic(context.Background(), ctx).GetUnreadCount(&pb.GetUnreadCountReq{UserId: 7})
+	resp, err := New(context.Background(), ctx).GetUnreadCount(&pb.GetUnreadCountReq{UserId: 7})
 
 	require.NoError(t, err)
 	require.Equal(t, int32(4), resp.MessageUnread)
@@ -243,7 +243,7 @@ func TestMarkReadWithConversationMarksOnlyConversationMessages(t *testing.T) {
 	notifications := &fakeNotificationModel{}
 	ctx := &svc.ServiceContext{ConversationModel: conversations, MessageCommandModel: commands, NotificationModel: notifications}
 
-	_, err := NewMarkReadLogic(context.Background(), ctx).MarkRead(&pb.MarkReadReq{UserId: 7, ConversationId: 11})
+	_, err := New(context.Background(), ctx).MarkRead(&pb.MarkReadReq{UserId: 7, ConversationId: 11})
 
 	require.NoError(t, err)
 	require.Equal(t, int64(1), commands.markCalls)
@@ -257,7 +257,7 @@ func TestMarkReadWithoutConversationMarksAllNotifications(t *testing.T) {
 	notifications := &fakeNotificationModel{}
 	ctx := &svc.ServiceContext{MessageModel: messages, NotificationModel: notifications}
 
-	_, err := NewMarkReadLogic(context.Background(), ctx).MarkRead(&pb.MarkReadReq{UserId: 7})
+	_, err := New(context.Background(), ctx).MarkRead(&pb.MarkReadReq{UserId: 7})
 
 	require.NoError(t, err)
 	require.Equal(t, int64(1), notifications.marked)
@@ -267,7 +267,7 @@ func TestSendMessageCreatesMessageThroughCommandModel(t *testing.T) {
 	commands := &fakeMessageCommandModel{createdMessageID: 301}
 	ctx := &svc.ServiceContext{MessageCommandModel: commands}
 
-	resp, err := NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
+	resp, err := New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
 		SenderId: 1, ReceiverId: 2, Content: " hello ", MsgType: 1, IdempotencyKey: " message-301 ",
 	})
 
@@ -285,7 +285,7 @@ func TestSendMessageReplayReturnsExistingMessage(t *testing.T) {
 	commands := &fakeMessageCommandModel{createdMessageID: 301, replayed: true}
 	ctx := &svc.ServiceContext{MessageCommandModel: commands}
 
-	resp, err := NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
+	resp, err := New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
 		SenderId: 1, ReceiverId: 2, Content: "hello", MsgType: 1, IdempotencyKey: "message-301",
 	})
 
@@ -297,7 +297,7 @@ func TestSendMessageRejectsIdempotencyConflict(t *testing.T) {
 	commands := &fakeMessageCommandModel{createErr: &model2.IdempotencyConflictError{}}
 	ctx := &svc.ServiceContext{MessageCommandModel: commands}
 
-	_, err := NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
+	_, err := New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
 		SenderId: 1, ReceiverId: 2, Content: "different", MsgType: 1, IdempotencyKey: "message-301",
 	})
 
@@ -309,7 +309,7 @@ func TestSendMessageMapsStorageFailureToSystemError(t *testing.T) {
 	commands := &fakeMessageCommandModel{createErr: errors.New("db offline")}
 	ctx := &svc.ServiceContext{MessageCommandModel: commands}
 
-	_, err := NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
+	_, err := New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
 		SenderId: 1, ReceiverId: 2, Content: "hello", MsgType: 1, IdempotencyKey: "message-301",
 	})
 
@@ -339,7 +339,7 @@ func TestSendMessageMediaMessageRequiresOwnedCompletedMedia(t *testing.T) {
 	}
 
 	t.Run("图片消息引用本人已完成媒体通过", func(t *testing.T) {
-		resp, err := NewSendMessageLogic(context.Background(), valid()).SendMessage(&pb.SendMessageReq{
+		resp, err := New(context.Background(), valid()).SendMessage(&pb.SendMessageReq{
 			SenderId: 1, ReceiverId: 2, Content: "img", MsgType: 2, IdempotencyKey: "k-1", MediaId: 55,
 		})
 		require.NoError(t, err)
@@ -347,7 +347,7 @@ func TestSendMessageMediaMessageRequiresOwnedCompletedMedia(t *testing.T) {
 	})
 
 	t.Run("媒体消息缺少媒体ID被拒绝", func(t *testing.T) {
-		_, err := NewSendMessageLogic(context.Background(), valid()).SendMessage(&pb.SendMessageReq{
+		_, err := New(context.Background(), valid()).SendMessage(&pb.SendMessageReq{
 			SenderId: 1, ReceiverId: 2, Content: "img", MsgType: 2, IdempotencyKey: "k-2",
 		})
 		require.Error(t, err)
@@ -361,7 +361,7 @@ func TestSendMessageMediaMessageRequiresOwnedCompletedMedia(t *testing.T) {
 				Medias: []*mediapb.MediaInfo{{Id: 55, UserId: 99, Status: 1}},
 			}},
 		}
-		_, err := NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
+		_, err := New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
 			SenderId: 1, ReceiverId: 2, Content: "img", MsgType: 2, IdempotencyKey: "k-3", MediaId: 55,
 		})
 		require.Error(t, err)
@@ -370,7 +370,7 @@ func TestSendMessageMediaMessageRequiresOwnedCompletedMedia(t *testing.T) {
 
 	t.Run("媒体服务不可用时返回不可用", func(t *testing.T) {
 		ctx := &svc.ServiceContext{MessageCommandModel: commands}
-		_, err := NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
+		_, err := New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{
 			SenderId: 1, ReceiverId: 2, Content: "img", MsgType: 2, IdempotencyKey: "k-4", MediaId: 55,
 		})
 		require.Error(t, err)
@@ -385,10 +385,10 @@ func TestSendMediaUsesAuthoritativeURLAndRejectsWrongType(t *testing.T) {
 	}{{2, "image"}, {3, "video"}, {4, "audio"}} {
 		commands := &fakeMessageCommandModel{createdMessageID: 402}
 		ctx := &svc.ServiceContext{MessageCommandModel: commands, MediaService: &fakeMediaMessageValidator{response: &mediapb.BatchGetMediaResp{Medias: []*mediapb.MediaInfo{{Id: 55, UserId: 1, Status: 1, FileType: kind.name, Url: "https://media.test/owned"}}}}}
-		_, err := NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{SenderId: 1, ReceiverId: 2, Content: "https://evil.test/forged", MsgType: kind.typ, IdempotencyKey: "k", MediaId: 55})
+		_, err := New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{SenderId: 1, ReceiverId: 2, Content: "https://evil.test/forged", MsgType: kind.typ, IdempotencyKey: "k", MediaId: 55})
 		require.NoError(t, err)
 		require.Equal(t, "https://media.test/owned", commands.createdContent)
-		_, err = NewSendMessageLogic(context.Background(), ctx).SendMessage(&pb.SendMessageReq{SenderId: 1, ReceiverId: 2, Content: "media", MsgType: 2 + (kind.typ-1)%3, IdempotencyKey: "mismatch", MediaId: 55})
+		_, err = New(context.Background(), ctx).SendMessage(&pb.SendMessageReq{SenderId: 1, ReceiverId: 2, Content: "media", MsgType: 2 + (kind.typ-1)%3, IdempotencyKey: "mismatch", MediaId: 55})
 		require.True(t, errx.Is(err, errx.ParamError))
 	}
 }
@@ -405,7 +405,7 @@ func TestGetConversationsReturnsPagedItems(t *testing.T) {
 	}}}}
 	ctx := &svc.ServiceContext{ConversationModel: conversations, UserService: users}
 
-	resp, err := NewGetConversationsLogic(requestCtx, ctx).GetConversations(&pb.GetConversationsReq{UserId: 7, Page: 1, PageSize: 10})
+	resp, err := New(requestCtx, ctx).GetConversations(&pb.GetConversationsReq{UserId: 7, Page: 1, PageSize: 10})
 
 	require.NoError(t, err)
 	require.Equal(t, requestCtx, users.ctx)
@@ -428,7 +428,7 @@ func TestGetConversationsDeduplicatesTargetsAndFallsBackToUsername(t *testing.T)
 		Id: 8, Username: " target-user ", AvatarUrl: "avatar.png",
 	}}}}
 
-	resp, err := NewGetConversationsLogic(context.Background(), &svc.ServiceContext{
+	resp, err := New(context.Background(), &svc.ServiceContext{
 		ConversationModel: conversations,
 		UserService:       users,
 	}).GetConversations(&pb.GetConversationsReq{UserId: 7, Page: 1, PageSize: 10})
@@ -441,7 +441,7 @@ func TestGetConversationsDeduplicatesTargetsAndFallsBackToUsername(t *testing.T)
 }
 
 func TestGetConversationsSkipsUserRPCForEmptyPage(t *testing.T) {
-	resp, err := NewGetConversationsLogic(context.Background(), &svc.ServiceContext{
+	resp, err := New(context.Background(), &svc.ServiceContext{
 		ConversationModel: &fakeConversationModel{},
 	}).GetConversations(&pb.GetConversationsReq{UserId: 7, Page: 1, PageSize: 10})
 
@@ -461,7 +461,7 @@ func TestGetConversationsMapsUserRPCFailures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewGetConversationsLogic(context.Background(), &svc.ServiceContext{
+			_, err := New(context.Background(), &svc.ServiceContext{
 				ConversationModel: conversations,
 				UserService:       tt.users,
 			}).GetConversations(&pb.GetConversationsReq{UserId: 7, Page: 1, PageSize: 10})
@@ -480,7 +480,7 @@ func TestGetMessagesReturnsCursorItems(t *testing.T) {
 	}}}
 	ctx := &svc.ServiceContext{ConversationModel: conversations, MessageModel: messages}
 
-	resp, err := NewGetMessagesLogic(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
+	resp, err := New(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
 
 	require.NoError(t, err)
 	require.True(t, resp.HasMore)
@@ -497,7 +497,7 @@ func TestGetMessagesUsesCallerOwnedConversationParticipants(t *testing.T) {
 	}}}
 	ctx := &svc.ServiceContext{ConversationModel: conversations, MessageModel: messages}
 
-	resp, err := NewGetMessagesLogic(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
+	resp, err := New(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
 
 	require.NoError(t, err)
 	require.True(t, resp.HasMore)
@@ -513,7 +513,7 @@ func TestGetMessagesRejectsConversationNotOwnedByUser(t *testing.T) {
 	conversations := &fakeConversationModel{findOneErr: model2.ErrNotFound}
 	ctx := &svc.ServiceContext{ConversationModel: conversations, MessageModel: &fakeMessageModel{}}
 
-	_, err := NewGetMessagesLogic(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
+	_, err := New(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
 
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.PermissionDenied))
@@ -523,7 +523,7 @@ func TestGetMessagesReturnsSystemErrorForConversationLookupFailure(t *testing.T)
 	conversations := &fakeConversationModel{findOneErr: errors.New("db offline")}
 	ctx := &svc.ServiceContext{ConversationModel: conversations, MessageModel: &fakeMessageModel{}}
 
-	_, err := NewGetMessagesLogic(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
+	_, err := New(context.Background(), ctx).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 12, PageSize: 20})
 
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.SystemError))
@@ -533,21 +533,21 @@ func TestMarkReadReturnsSystemErrorForConversationLookupFailure(t *testing.T) {
 	conversations := &fakeConversationModel{findOneErr: errors.New("db offline")}
 	ctx := &svc.ServiceContext{ConversationModel: conversations, MessageCommandModel: &fakeMessageCommandModel{}}
 
-	_, err := NewMarkReadLogic(context.Background(), ctx).MarkRead(&pb.MarkReadReq{UserId: 7, ConversationId: 12})
+	_, err := New(context.Background(), ctx).MarkRead(&pb.MarkReadReq{UserId: 7, ConversationId: 12})
 
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.SystemError))
 }
 
 func TestSendMessageRejectsInvalidRequest(t *testing.T) {
-	_, err := NewSendMessageLogic(context.Background(), &svc.ServiceContext{}).SendMessage(&pb.SendMessageReq{SenderId: 1, ReceiverId: 1, Content: "hello", MsgType: 1, IdempotencyKey: "message-1"})
+	_, err := New(context.Background(), &svc.ServiceContext{}).SendMessage(&pb.SendMessageReq{SenderId: 1, ReceiverId: 1, Content: "hello", MsgType: 1, IdempotencyKey: "message-1"})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 }
 
 func TestSendMessageRejectsInvalidIdempotencyKey(t *testing.T) {
 	commands := &fakeMessageCommandModel{}
-	logic := NewSendMessageLogic(context.Background(), &svc.ServiceContext{MessageCommandModel: commands})
+	logic := New(context.Background(), &svc.ServiceContext{MessageCommandModel: commands})
 
 	for _, key := range []string{"", "   ", strings.Repeat("k", maxMessageIdempotencyKeySize+1)} {
 		_, err := logic.SendMessage(&pb.SendMessageReq{
@@ -561,7 +561,7 @@ func TestSendMessageRejectsInvalidIdempotencyKey(t *testing.T) {
 
 func TestSendMessageRejectsUnsupportedMessageType(t *testing.T) {
 	commands := &fakeMessageCommandModel{}
-	_, err := NewSendMessageLogic(context.Background(), &svc.ServiceContext{MessageCommandModel: commands}).SendMessage(&pb.SendMessageReq{
+	_, err := New(context.Background(), &svc.ServiceContext{MessageCommandModel: commands}).SendMessage(&pb.SendMessageReq{
 		SenderId: 1, ReceiverId: 2, Content: "hello", MsgType: 9, IdempotencyKey: "message-1",
 	})
 
@@ -572,7 +572,7 @@ func TestSendMessageRejectsUnsupportedMessageType(t *testing.T) {
 
 func TestSendMessageRejectsOversizedContent(t *testing.T) {
 	commands := &fakeMessageCommandModel{}
-	_, err := NewSendMessageLogic(context.Background(), &svc.ServiceContext{MessageCommandModel: commands}).SendMessage(&pb.SendMessageReq{
+	_, err := New(context.Background(), &svc.ServiceContext{MessageCommandModel: commands}).SendMessage(&pb.SendMessageReq{
 		SenderId: 1, ReceiverId: 2, Content: strings.Repeat("x", 1001), MsgType: 1, IdempotencyKey: "message-1",
 	})
 
@@ -582,35 +582,35 @@ func TestSendMessageRejectsOversizedContent(t *testing.T) {
 }
 
 func TestGetConversationsRejectsInvalidRequest(t *testing.T) {
-	_, err := NewGetConversationsLogic(context.Background(), &svc.ServiceContext{}).GetConversations(&pb.GetConversationsReq{UserId: 0})
+	_, err := New(context.Background(), &svc.ServiceContext{}).GetConversations(&pb.GetConversationsReq{UserId: 0})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 }
 
 func TestGetMessagesRejectsInvalidRequest(t *testing.T) {
-	_, err := NewGetMessagesLogic(context.Background(), &svc.ServiceContext{}).GetMessages(&pb.GetMessagesReq{UserId: 0, ConversationId: 12})
+	_, err := New(context.Background(), &svc.ServiceContext{}).GetMessages(&pb.GetMessagesReq{UserId: 0, ConversationId: 12})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 
-	_, err = NewGetMessagesLogic(context.Background(), &svc.ServiceContext{}).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 0})
+	_, err = New(context.Background(), &svc.ServiceContext{}).GetMessages(&pb.GetMessagesReq{UserId: 7, ConversationId: 0})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 }
 
 func TestGetNotificationsRejectsInvalidRequest(t *testing.T) {
-	_, err := NewGetNotificationsLogic(context.Background(), &svc.ServiceContext{}).GetNotifications(&pb.GetNotificationsReq{UserId: 0})
+	_, err := New(context.Background(), &svc.ServiceContext{}).GetNotifications(&pb.GetNotificationsReq{UserId: 0})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 }
 
 func TestGetUnreadCountRejectsInvalidRequest(t *testing.T) {
-	_, err := NewGetUnreadCountLogic(context.Background(), &svc.ServiceContext{}).GetUnreadCount(&pb.GetUnreadCountReq{UserId: 0})
+	_, err := New(context.Background(), &svc.ServiceContext{}).GetUnreadCount(&pb.GetUnreadCountReq{UserId: 0})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 }
 
 func TestMarkReadRejectsInvalidRequest(t *testing.T) {
-	_, err := NewMarkReadLogic(context.Background(), &svc.ServiceContext{}).MarkRead(&pb.MarkReadReq{UserId: 0})
+	_, err := New(context.Background(), &svc.ServiceContext{}).MarkRead(&pb.MarkReadReq{UserId: 0})
 	require.Error(t, err)
 	require.True(t, errx.Is(err, errx.ParamError))
 }

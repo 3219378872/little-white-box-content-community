@@ -15,20 +15,20 @@ func NewMediaServiceServer(ctx *svc.ServiceContext) *MediaServiceServer {
 	return &MediaServiceServer{svcCtx: ctx}
 }
 func (s *MediaServiceServer) UploadImage(stream pb.MediaService_UploadImageServer) error {
-	return logic.NewUploadImageLogic(stream.Context(), s.svcCtx).UploadImage(stream)
+	return logic.New(stream.Context(), s.svcCtx).UploadImage(stream)
 }
 func (s *MediaServiceServer) UploadVideo(stream pb.MediaService_UploadVideoServer) error {
-	return logic.NewUploadVideoLogic(stream.Context(), s.svcCtx).UploadVideo(stream)
+	return logic.New(stream.Context(), s.svcCtx).UploadVideo(stream)
 }
 func (s *MediaServiceServer) UploadAudio(stream pb.MediaService_UploadAudioServer) error {
-	return logic.NewUploadAudioLogic(stream.Context(), s.svcCtx).UploadAudio(stream)
+	return logic.New(stream.Context(), s.svcCtx).UploadAudio(stream)
 }
 func (s *MediaServiceServer) GetMedia(ctx context.Context, req *pb.GetMediaReq) (*pb.GetMediaResp, error) {
-	return logic.NewGetMediaLogic(ctx, s.svcCtx).GetMedia(req)
+	return logic.New(ctx, s.svcCtx).GetMedia(req)
 }
 func (s *MediaServiceServer) DeleteMedia(ctx context.Context, req *pb.DeleteMediaReq) (*pb.DeleteMediaResp, error) {
-	return logic.NewDeleteMediaLogic(ctx, s.svcCtx).DeleteMedia(req)
+	return logic.New(ctx, s.svcCtx).DeleteMedia(req)
 }
 func (s *MediaServiceServer) BatchGetMedia(ctx context.Context, req *pb.BatchGetMediaReq) (*pb.BatchGetMediaResp, error) {
-	return logic.NewBatchGetMediaLogic(ctx, s.svcCtx).BatchGetMedia(req)
+	return logic.New(ctx, s.svcCtx).BatchGetMedia(req)
 }

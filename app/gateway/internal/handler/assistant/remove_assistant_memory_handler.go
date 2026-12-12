@@ -20,7 +20,7 @@ func RemoveAssistantMemoryHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewRemoveAssistantMemoryLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.RemoveAssistantMemory(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

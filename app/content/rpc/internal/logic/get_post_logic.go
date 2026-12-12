@@ -3,8 +3,8 @@ package logic
 import (
 	"context"
 	"errors"
+
 	"esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/visibilityx"
@@ -26,24 +26,8 @@ func recordViewRequested(ctx context.Context) bool {
 	return len(values) > 0 && values[0] == "1"
 }
 
-// GetPostLogic 承载 GetPost 接口的业务逻辑；每个请求新建一个实例。
-type GetPostLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetPostLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetPostLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetPostLogic {
-	return &GetPostLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetPost 获取帖子详情
-func (l *GetPostLogic) GetPost(in *pb.GetPostReq) (*pb.GetPostResp, error) {
+func (l *Logic) GetPost(in *pb.GetPostReq) (*pb.GetPostResp, error) {
 	if in.PostId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

@@ -3,6 +3,8 @@ package logic
 import (
 	"context"
 	"errors"
+	"os"
+
 	mediautil2 "esx/app/media/rpc/internal/mediautil"
 	"esx/app/media/rpc/internal/model"
 	"esx/app/media/rpc/internal/svc"
@@ -10,29 +12,12 @@ import (
 	"esx/pkg/cleanupx"
 	"esx/pkg/errx"
 	"esx/pkg/util"
-	"os"
 
 	"esx/pkg/logging"
 )
 
-// UploadImageLogic 承载 UploadImage 接口的业务逻辑；每个请求新建一个实例。
-type UploadImageLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewUploadImageLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewUploadImageLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UploadImageLogic {
-	return &UploadImageLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // UploadImage 接收 client streaming → 落盘 → 嗅探 → 压缩 → 缩略图 → 上传 → 入库 → SendAndClose。
-func (l *UploadImageLogic) UploadImage(stream pb2.MediaService_UploadImageServer) error {
+func (l *Logic) UploadImage(stream pb2.MediaService_UploadImageServer) error {
 	upload := l.svcCtx.Config.Upload
 	received, err := receiveUpload(l.ctx, l.Logger, l.svcCtx, uploadSpec{
 		kind:    "image",
@@ -147,7 +132,7 @@ func putFile(ctx context.Context, svcCtx *svc.ServiceContext, localPath, objectK
 }
 
 // imageRecord 构造压缩后原图与缩略图对应的媒体记录。
-func (l *UploadImageLogic) imageRecord(meta *pb2.UploadMeta, compressedPath, objKey, thumbKey string, width, height int) (*model.Media, error) {
+func (l *Logic) imageRecord(meta *pb2.UploadMeta, compressedPath, objKey, thumbKey string, width, height int) (*model.Media, error) {
 	info, err := os.Stat(compressedPath)
 	if err != nil {
 		return nil, errx.NewWithCode(errx.SystemError)
@@ -181,7 +166,7 @@ func (l *UploadImageLogic) imageRecord(meta *pb2.UploadMeta, compressedPath, obj
 }
 
 // validateImage 嗅探图片类型并在解码前校验像素尺寸，防止超大图片耗尽内存。
-func (l *UploadImageLogic) validateImage(path string, userID int64) error {
+func (l *Logic) validateImage(path string, userID int64) error {
 	var err error
 	if _, err = mediautil2.Detect(path, true, false); err != nil {
 		return errx.NewWithCode(errx.FileTypeNotAllowed)
@@ -202,7 +187,7 @@ func (l *UploadImageLogic) validateImage(path string, userID int64) error {
 }
 
 // putImageVariants 依次上传原图与缩略图，返回已成功写入、需要时可补偿的对象键。
-func (l *UploadImageLogic) putImageVariants(userID int64, compressedPath, thumbPath, objKey, thumbKey string) ([]string, error) {
+func (l *Logic) putImageVariants(userID int64, compressedPath, thumbPath, objKey, thumbKey string) ([]string, error) {
 	uploadedKeys := make([]string, 0, 2)
 	var err error
 	if err = putFile(l.ctx, l.svcCtx, compressedPath, objKey, "image/jpeg"); err != nil {

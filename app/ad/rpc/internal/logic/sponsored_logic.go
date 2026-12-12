@@ -1,7 +1,6 @@
 package logic
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -12,7 +11,6 @@ import (
 	"esx/app/ad/internal/metrics"
 	"esx/app/ad/internal/serving"
 	"esx/app/ad/internal/store"
-	"esx/app/ad/rpc/internal/svc"
 	pb "esx/kitex_gen/ad"
 	"esx/pkg/adpolicy"
 	"esx/pkg/errx"
@@ -21,14 +19,6 @@ import (
 
 // DefaultMarket 是未声明市场时使用的演示市场。
 const DefaultMarket = "US"
-
-// GetSponsoredSlotsLogic 承载 GetSponsoredSlots 接口的业务逻辑；每个请求新建一个实例。
-type GetSponsoredSlotsLogic struct{ base }
-
-// NewGetSponsoredSlotsLogic 绑定请求上下文与服务依赖。
-func NewGetSponsoredSlotsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetSponsoredSlotsLogic {
-	return &GetSponsoredSlotsLogic{newBase(ctx, svcCtx)}
-}
 
 // cachedSlot 是缓存在 Redis 中的一个已选槽位，重试时原样返回。
 type cachedSlot struct {
@@ -47,7 +37,7 @@ type cachedAd struct {
 
 // GetSponsoredSlots 为一页推荐流选择广告槽位（ADS-020～ADS-025、ADS-041）。
 // 同一（请求，游标，身份）重试返回相同结果且不重复计频；Redis 不可用时返回错误，由 Gateway 降级为无广告。
-func (l *GetSponsoredSlotsLogic) GetSponsoredSlots(in *pb.GetSponsoredSlotsReq) (*pb.GetSponsoredSlotsResp, error) {
+func (l *Logic) GetSponsoredSlots(in *pb.GetSponsoredSlotsReq) (*pb.GetSponsoredSlotsResp, error) {
 	identity, err := serving.Identity(in.GetUserId(), strings.TrimSpace(in.GetSessionId()))
 	requestID := strings.TrimSpace(in.GetRequestId())
 	if err != nil || requestID == "" || in.GetPageItems() <= 0 {
@@ -106,7 +96,7 @@ func (l *GetSponsoredSlotsLogic) GetSponsoredSlots(in *pb.GetSponsoredSlotsReq) 
 			metrics.Capped(1)
 			continue
 		}
-		ad, err := l.content(choice.Entry, market, scene, now)
+		ad, err := l.sponsoredContent(choice.Entry, market, scene, now)
 		if err != nil {
 			metrics.Degraded("store", "snapshot")
 			continue
@@ -129,7 +119,7 @@ func (l *GetSponsoredSlotsLogic) GetSponsoredSlots(in *pb.GetSponsoredSlotsReq) 
 }
 
 // candidates 过滤索引：投放期、隐藏、资质有效（ADS-002、ADS-010、ADS-026）。
-func (l *GetSponsoredSlotsLogic) candidates(market, identity string, now time.Time) ([]serving.Candidate, error) {
+func (l *Logic) candidates(market, identity string, now time.Time) ([]serving.Candidate, error) {
 	entries, err := l.index(market, now)
 	if err != nil {
 		return nil, err
@@ -156,7 +146,7 @@ func (l *GetSponsoredSlotsLogic) candidates(market, identity string, now time.Ti
 }
 
 // index 读取某市场的投放索引，经进程内短期缓存。
-func (l *GetSponsoredSlotsLogic) index(market string, now time.Time) ([]serving.Entry, error) {
+func (l *Logic) index(market string, now time.Time) ([]serving.Entry, error) {
 	key := "index:" + market
 	if cached, ok := l.svcCtx.Cache.Get(key, now); ok {
 		return cached.([]serving.Entry), nil
@@ -170,7 +160,7 @@ func (l *GetSponsoredSlotsLogic) index(market string, now time.Time) ([]serving.
 }
 
 // qualified 判断广告主在该市场与行业是否有有效资质，资质列表经进程内短期缓存。
-func (l *GetSponsoredSlotsLogic) qualified(entry serving.Entry, market string, now time.Time) bool {
+func (l *Logic) qualified(entry serving.Entry, market string, now time.Time) bool {
 	key := "quals:" + strconv.FormatInt(entry.AdvertiserID, 10)
 	quals, ok := l.svcCtx.Cache.Get(key, now)
 	if !ok {
@@ -184,8 +174,8 @@ func (l *GetSponsoredSlotsLogic) qualified(entry serving.Entry, market string, n
 	return store.ValidQualification(quals.([]store.Qualification), market, entry.Industry, now.UnixMilli())
 }
 
-// content 只从过审快照取投放内容（ADS-012）；why 只含市场、场景与非个性化标记（ADS-023、ADS-025）。
-func (l *GetSponsoredSlotsLogic) content(entry serving.Entry, market, scene string, now time.Time) (cachedAd, error) {
+// sponsoredContent 只从过审快照取投放内容（ADS-012）；why 只含市场、场景与非个性化标记（ADS-023、ADS-025）。
+func (l *Logic) sponsoredContent(entry serving.Entry, market, scene string, now time.Time) (cachedAd, error) {
 	key := "snap:" + strconv.FormatInt(entry.AdID, 10) + ":" + strconv.FormatInt(entry.Revision, 10)
 	cached, ok := l.svcCtx.Cache.Get(key, now)
 	if !ok {
@@ -223,16 +213,8 @@ func toResponse(slots []cachedSlot) *pb.GetSponsoredSlotsResp {
 	return resp
 }
 
-// HideAdLogic 承载 HideAd 接口的业务逻辑；每个请求新建一个实例。
-type HideAdLogic struct{ base }
-
-// NewHideAdLogic 绑定请求上下文与服务依赖。
-func NewHideAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *HideAdLogic {
-	return &HideAdLogic{newBase(ctx, svcCtx)}
-}
-
 // HideAd 记录隐藏（ADS-026）：已认证用户 30 天；匿名用户只在当前会话内生效。
-func (l *HideAdLogic) HideAd(in *pb.HideAdReq) (*pb.HideAdResp, error) {
+func (l *Logic) HideAd(in *pb.HideAdReq) (*pb.HideAdResp, error) {
 	identity, err := serving.Identity(in.GetUserId(), strings.TrimSpace(in.GetSessionId()))
 	if err != nil || in.GetAdId() <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)

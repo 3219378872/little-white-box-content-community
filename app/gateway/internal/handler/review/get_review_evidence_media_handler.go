@@ -20,7 +20,7 @@ func GetReviewEvidenceMediaHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := review.NewGetReviewEvidenceMediaLogic(ctx, svcCtx)
+		l := review.New(ctx, svcCtx)
 		resp, err := l.GetReviewEvidenceMedia(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

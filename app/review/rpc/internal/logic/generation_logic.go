@@ -1,11 +1,9 @@
 package logic
 
 import (
-	"context"
 	"strconv"
 	"time"
 
-	"esx/app/review/rpc/internal/svc"
 	pb "esx/kitex_gen/review"
 )
 
@@ -13,17 +11,9 @@ import (
 // 结论可能尚未看到新种子，仍按旧代次处理，由回扫兜底。
 const SeedIndexLag = time.Minute
 
-// GetRescanGenerationLogic 承载 GetRescanGeneration 接口的业务逻辑；每个请求新建一个实例。
-type GetRescanGenerationLogic struct{ base }
-
-// NewGetRescanGenerationLogic 绑定请求上下文与服务依赖。
-func NewGetRescanGenerationLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetRescanGenerationLogic {
-	return &GetRescanGenerationLogic{newBase(ctx, svcCtx)}
-}
-
 // GetRescanGeneration 返回当前回扫代次（ADS-031）：政策版本与生效种子集合任一变化即产生新代次。
 // 审核平台不了解业务对象全集，由业务方按代次枚举在投对象送回扫（DES-sponsored-ads「投后」）。
-func (l *GetRescanGenerationLogic) GetRescanGeneration(_ *pb.GetRescanGenerationReq) (*pb.GetRescanGenerationResp, error) {
+func (l *Logic) GetRescanGeneration(_ *pb.GetRescanGenerationReq) (*pb.GetRescanGenerationResp, error) {
 	version := l.svcCtx.Policy.Version
 	activatedAt, found, err := l.svcCtx.Store.PolicyActivatedAt(l.ctx, version)
 	if err != nil {

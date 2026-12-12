@@ -34,7 +34,7 @@ func TestUnfavorite_Success(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewUnfavoriteLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Unfavorite(&types.UnfavoriteReq{PostId: 100})
 	if err != nil {
@@ -58,7 +58,7 @@ func TestUnfavorite_RPCError(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewUnfavoriteLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Unfavorite(&types.UnfavoriteReq{PostId: 100})
 	if err == nil {

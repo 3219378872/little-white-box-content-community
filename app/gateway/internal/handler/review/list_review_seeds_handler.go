@@ -20,7 +20,7 @@ func ListReviewSeedsHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := review.NewListReviewSeedsLogic(ctx, svcCtx)
+		l := review.New(ctx, svcCtx)
 		resp, err := l.ListReviewSeeds(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

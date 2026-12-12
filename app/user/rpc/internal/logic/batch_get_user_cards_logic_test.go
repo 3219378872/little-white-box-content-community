@@ -21,7 +21,7 @@ func TestBatchGetUserCardsDeduplicatesAndMapsDisplayFields(t *testing.T) {
 		{Id: 1, Username: "alice"},
 	}, nil).Once()
 
-	response, err := NewBatchGetUserCardsLogic(context.Background(), newUnitSvcCtx(profiles, nil)).BatchGetUserCards(
+	response, err := New(context.Background(), newUnitSvcCtx(profiles, nil)).BatchGetUserCards(
 		&pb.BatchGetUserCardsReq{UserIds: []int64{2, 1, 2}},
 	)
 
@@ -34,7 +34,7 @@ func TestBatchGetUserCardsDeduplicatesAndMapsDisplayFields(t *testing.T) {
 
 func TestBatchGetUserCardsRejectsInvalidRequests(t *testing.T) {
 	profiles := new(MockUserProfileModel)
-	logic := NewBatchGetUserCardsLogic(context.Background(), newUnitSvcCtx(profiles, nil))
+	logic := New(context.Background(), newUnitSvcCtx(profiles, nil))
 	for _, request := range []*pb.BatchGetUserCardsReq{
 		nil, {}, {UserIds: []int64{-1}}, {UserIds: make([]int64, maxBatchGetUsers+1)},
 	} {
@@ -52,7 +52,7 @@ func TestBatchGetUserCardsMapsStoreFailure(t *testing.T) {
 		([]*model.UserCard)(nil), errors.New("database unavailable"),
 	).Once()
 
-	response, err := NewBatchGetUserCardsLogic(context.Background(), newUnitSvcCtx(profiles, nil)).BatchGetUserCards(
+	response, err := New(context.Background(), newUnitSvcCtx(profiles, nil)).BatchGetUserCards(
 		&pb.BatchGetUserCardsReq{UserIds: []int64{1}},
 	)
 

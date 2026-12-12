@@ -24,7 +24,7 @@ func TestSearchUsersReturnsPublicProfileMatches(t *testing.T) {
 		[]*model.UserProfile{sampleUser(2, "gopher")}, int64(21), nil,
 	).Once()
 
-	response, err := NewSearchUsersLogic(ctx, newUnitSvcCtx(profiles, nil)).SearchUsers(
+	response, err := New(ctx, newUnitSvcCtx(profiles, nil)).SearchUsers(
 		&pb.SearchUsersReq{Keyword: "  go ", Page: 2, PageSize: 20},
 	)
 
@@ -37,7 +37,7 @@ func TestSearchUsersReturnsPublicProfileMatches(t *testing.T) {
 
 func TestSearchUsersRejectsInvalidRequests(t *testing.T) {
 	profiles := new(MockUserProfileModel)
-	logic := NewSearchUsersLogic(context.Background(), newUnitSvcCtx(profiles, nil))
+	logic := New(context.Background(), newUnitSvcCtx(profiles, nil))
 	requests := []*pb.SearchUsersReq{
 		nil,
 		{},
@@ -61,7 +61,7 @@ func TestSearchUsersMapsStoreFailure(t *testing.T) {
 		([]*model.UserProfile)(nil), int64(0), errors.New("database unavailable"),
 	).Once()
 
-	response, err := NewSearchUsersLogic(context.Background(), newUnitSvcCtx(profiles, nil)).SearchUsers(
+	response, err := New(context.Background(), newUnitSvcCtx(profiles, nil)).SearchUsers(
 		&pb.SearchUsersReq{Keyword: "go", Page: 1, PageSize: 20},
 	)
 
@@ -77,7 +77,7 @@ func TestSearchUsersSkipTotalAvoidsCount(t *testing.T) {
 		[]*model.UserProfile{sampleUser(2, "gopher")}, nil,
 	).Once()
 
-	response, err := NewSearchUsersLogic(context.Background(), newUnitSvcCtx(profiles, nil)).SearchUsers(
+	response, err := New(context.Background(), newUnitSvcCtx(profiles, nil)).SearchUsers(
 		&pb.SearchUsersReq{Keyword: "go", Page: 1, PageSize: 10, SkipTotal: true},
 	)
 
@@ -94,7 +94,7 @@ func TestSearchUsersSkipTotalMapsStoreFailure(t *testing.T) {
 		([]*model.UserProfile)(nil), errors.New("database unavailable"),
 	).Once()
 
-	response, err := NewSearchUsersLogic(context.Background(), newUnitSvcCtx(profiles, nil)).SearchUsers(
+	response, err := New(context.Background(), newUnitSvcCtx(profiles, nil)).SearchUsers(
 		&pb.SearchUsersReq{Keyword: "go", Page: 1, PageSize: 10, SkipTotal: true},
 	)
 

@@ -20,7 +20,7 @@ func SubmitAssistantRecommendFeedbackHandler(svcCtx *svc.ServiceContext) app.Han
 			return
 		}
 
-		l := assistant.NewSubmitAssistantRecommendFeedbackLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.SubmitAssistantRecommendFeedback(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

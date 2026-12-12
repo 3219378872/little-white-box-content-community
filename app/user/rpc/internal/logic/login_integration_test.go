@@ -15,7 +15,7 @@ func TestLoginPasswordIntegration(t *testing.T) {
 	testEnv.TruncateAll(t, "user_profile", "user_login_log")
 
 	// 注册用户
-	regLogic := NewRegisterLogic(context.Background(), testSvcCtx)
+	regLogic := New(context.Background(), testSvcCtx)
 	regResp, err := regLogic.Register(&pb.RegisterReq{
 		Username: "logintest",
 		Password: "Strong@123",
@@ -23,7 +23,7 @@ func TestLoginPasswordIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	// 密码登录
-	loginLogic := NewLoginLogic(context.Background(), testSvcCtx)
+	loginLogic := New(context.Background(), testSvcCtx)
 	resp, err := loginLogic.Login(&pb.LoginReq{
 		Username:  "logintest",
 		Password:  "Strong@123",
@@ -38,7 +38,7 @@ func TestLoginPhoneIntegration(t *testing.T) {
 	testEnv.TruncateAll(t, "user_profile", "user_login_log")
 
 	// 先发验证码
-	svcLogic := NewSendVerifyCodeLogic(context.Background(), testSvcCtx)
+	svcLogic := New(context.Background(), testSvcCtx)
 	_, err := svcLogic.SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800001111"})
 	require.NoError(t, err)
 
@@ -48,7 +48,7 @@ func TestLoginPhoneIntegration(t *testing.T) {
 	require.NotEmpty(t, code)
 
 	// 手机号注册
-	regLogic := NewRegisterLogic(context.Background(), testSvcCtx)
+	regLogic := New(context.Background(), testSvcCtx)
 	regResp, err := regLogic.Register(&pb.RegisterReq{
 		Phone:      "13800001111",
 		VerifyCode: code,
@@ -62,7 +62,7 @@ func TestLoginPhoneIntegration(t *testing.T) {
 	require.NoError(t, err)
 
 	// 验证码登录
-	loginLogic := NewLoginLogic(context.Background(), testSvcCtx)
+	loginLogic := New(context.Background(), testSvcCtx)
 	resp, err := loginLogic.Login(&pb.LoginReq{
 		Phone:      "13800001111",
 		VerifyCode: code2,

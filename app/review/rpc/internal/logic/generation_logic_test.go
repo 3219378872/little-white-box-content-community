@@ -13,7 +13,7 @@ import (
 // ADS-031：政策版本或生效种子集合变化产生新回扫代次；版本未被 worker 激活时不回扫。
 func TestRescanGenerationTracksPolicyAndSeeds(t *testing.T) {
 	svcCtx, fs := newFixture()
-	logic := NewGetRescanGenerationLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 
 	resp, err := logic.GetRescanGeneration(&pb.GetRescanGenerationReq{})
 	require.NoError(t, err)
@@ -37,10 +37,10 @@ func TestRescanGenerationTracksPolicyAndSeeds(t *testing.T) {
 func TestRescanGenerationStoreFailures(t *testing.T) {
 	svcCtx, fs := newFixture()
 	fs.activationErr = errBoom
-	_, err := NewGetRescanGenerationLogic(context.Background(), svcCtx).GetRescanGeneration(&pb.GetRescanGenerationReq{})
+	_, err := New(context.Background(), svcCtx).GetRescanGeneration(&pb.GetRescanGenerationReq{})
 	requireCode(t, err, errx.SystemError)
 
 	fs.activationErr, fs.activated, fs.seedGenErr = nil, true, errBoom
-	_, err = NewGetRescanGenerationLogic(context.Background(), svcCtx).GetRescanGeneration(&pb.GetRescanGenerationReq{})
+	_, err = New(context.Background(), svcCtx).GetRescanGeneration(&pb.GetRescanGenerationReq{})
 	requireCode(t, err, errx.SystemError)
 }

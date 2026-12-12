@@ -25,7 +25,7 @@ func TestGetFollowersLogic_Success(t *testing.T) {
 	followStore.On("CountFollowers", mock.Anything, int64(9)).Return(int64(12), nil).Once()
 
 	svcCtx := newUnitSvcCtx(nil, followStore)
-	logic := NewGetFollowersLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.GetFollowers(&pb.GetFollowersReq{UserId: 9, Page: 1, PageSize: 2})
 
 	require.NoError(t, err)
@@ -36,7 +36,7 @@ func TestGetFollowersLogic_Success(t *testing.T) {
 }
 
 func TestGetFollowersLogic_InvalidPage(t *testing.T) {
-	logic := NewGetFollowersLogic(context.Background(), newUnitSvcCtx(nil, nil))
+	logic := New(context.Background(), newUnitSvcCtx(nil, nil))
 	resp, err := logic.GetFollowers(&pb.GetFollowersReq{UserId: 9, Page: 0, PageSize: 2})
 
 	require.Nil(t, resp)
@@ -49,7 +49,7 @@ func TestGetFollowersLogic_ModelError(t *testing.T) {
 	followStore.On("FindFollowers", mock.Anything, int64(9), int64(0), int64(2)).Return(nil, errors.New("db down")).Once()
 
 	svcCtx := newUnitSvcCtx(nil, followStore)
-	logic := NewGetFollowersLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.GetFollowers(&pb.GetFollowersReq{UserId: 9, Page: 1, PageSize: 2})
 
 	require.Nil(t, resp)

@@ -1,14 +1,11 @@
 package user
 
 import (
-	"context"
-
 	"esx/app/content/rpc/contentservice"
 	"esx/app/gateway/internal/logic/authorx"
 	"esx/app/gateway/internal/logic/postmap"
 	"esx/app/gateway/internal/logic/rpcx"
 	"esx/app/gateway/internal/logic/viewerstate"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/jwtx"
 	"esx/pkg/pageutil"
@@ -16,24 +13,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetUserPostsLogic 承载 GetUserPosts 接口的业务逻辑；每个请求新建一个实例。
-type GetUserPostsLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 获取用户发布的帖子列表（公开接口）
-func NewGetUserPostsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserPostsLogic {
-	return &GetUserPostsLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // GetUserPosts 返回指定用户的帖子，并为查看者补充互动状态与作者信息。
-func (l *GetUserPostsLogic) GetUserPosts(req *types.GetUserPostsReq) (*types.GetPostListResp, error) {
+func (l *Logic) GetUserPosts(req *types.GetUserPostsReq) (*types.GetPostListResp, error) {
 	pageSize := pageutil.ClampPageSize(req.PageSize)
 	result, err := l.svcCtx.ContentService.GetUserPosts(l.ctx, &contentservice.GetUserPostsReq{
 		UserId:   req.UserId,

@@ -1,9 +1,6 @@
 package logic
 
 import (
-	"context"
-
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
 
@@ -12,24 +9,8 @@ import (
 
 const maxBatchGetUsers = 100
 
-// BatchGetUsersLogic 承载 BatchGetUsers 接口的业务逻辑；每个请求新建一个实例。
-type BatchGetUsersLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewBatchGetUsersLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewBatchGetUsersLogic(ctx context.Context, svcCtx *svc.ServiceContext) *BatchGetUsersLogic {
-	return &BatchGetUsersLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 批量获取用户信息
-func (l *BatchGetUsersLogic) BatchGetUsers(in *pb.BatchGetUsersReq) (*pb.BatchGetUsersResp, error) {
+func (l *Logic) BatchGetUsers(in *pb.BatchGetUsersReq) (*pb.BatchGetUsersResp, error) {
 	if in == nil || len(in.UserIds) == 0 || len(in.UserIds) > maxBatchGetUsers {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

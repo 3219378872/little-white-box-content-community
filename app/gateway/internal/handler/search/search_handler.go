@@ -20,7 +20,7 @@ func SearchHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := search.NewSearchLogic(ctx, svcCtx)
+		l := search.New(ctx, svcCtx)
 		resp, err := l.Search(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

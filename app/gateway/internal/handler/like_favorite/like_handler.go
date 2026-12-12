@@ -20,7 +20,7 @@ func LikeHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := like_favorite.NewLikeLogic(ctx, svcCtx)
+		l := like_favorite.New(ctx, svcCtx)
 		resp, err := l.Like(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

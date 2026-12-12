@@ -1,43 +1,26 @@
 package logic
 
 import (
-	"context"
 	"database/sql"
 	"errors"
+	"strconv"
+	"strings"
+	"time"
+
 	"esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/event"
 	"esx/pkg/idempotencyx"
 	"esx/pkg/mqx"
 	"esx/pkg/util"
-	"strconv"
-	"strings"
-	"time"
 
 	"esx/pkg/logging"
 )
 
-// CreatePostLogic 承载 CreatePost 接口的业务逻辑；每个请求新建一个实例。
-type CreatePostLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewCreatePostLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewCreatePostLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CreatePostLogic {
-	return &CreatePostLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // CreatePost 创建帖子：校验 → 幂等记录 → 校验媒体归属 → 组装帖子与标签 →
 // 在同一事务内写帖子、标签、outbox 事件与幂等记录 → 首次创建时清理缓存。
-func (l *CreatePostLogic) CreatePost(in *pb.CreatePostReq) (*pb.CreatePostResp, error) {
+func (l *Logic) CreatePost(in *pb.CreatePostReq) (*pb.CreatePostResp, error) {
 	if err := validateCreatePost(in); err != nil {
 		return nil, err
 	}
@@ -148,7 +131,7 @@ func validateCreatePost(in *pb.CreatePostReq) error {
 }
 
 // newPost 组装待写入的帖子行：预生成分布式 ID，图片与媒体 ID 以 JSON 存储。
-func (l *CreatePostLogic) newPost(in *pb.CreatePostReq, images []string) (*model.Post, error) {
+func (l *Logic) newPost(in *pb.CreatePostReq, images []string) (*model.Post, error) {
 	id, err := util.NextID()
 	if err != nil {
 		return nil, errx.NewWithCode(errx.SystemError)

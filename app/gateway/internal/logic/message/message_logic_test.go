@@ -64,7 +64,7 @@ func TestGetConversations_UsesJWTUserAndMapsResponse(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewGetConversationsLogic(ctx, svcCtx).GetConversations(&types.GetConversationsReq{Page: 2, PageSize: 10})
+	resp, err := New(ctx, svcCtx).GetConversations(&types.GetConversationsReq{Page: 2, PageSize: 10})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestGetMessages_UsesJWTUserAndMapsResponse(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewGetMessagesLogic(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).GetMessages(&types.GetMessagesReq{
+	resp, err := New(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).GetMessages(&types.GetMessagesReq{
 		ConversationId: 9,
 		LastId:         100,
 		PageSize:       20,
@@ -120,7 +120,7 @@ func TestSendMessage_DerivesSenderFromJWT(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewSendMessageLogic(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).SendMessage(&types.SendMessageReq{
+	resp, err := New(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).SendMessage(&types.SendMessageReq{
 		ReceiverId:     7,
 		Content:        "hello",
 		MsgType:        1,
@@ -150,7 +150,7 @@ func TestMarkConversationRead_UsesJWTUserAndPropagatesContext(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewMarkConversationReadLogic(ctx, svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 9})
+	resp, err := New(ctx, svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 9})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestGetUnreadSummary_UsesJWTUserAndMapsResponse(t *testing.T) {
 		},
 	}}
 
-	resp, err := NewGetUnreadSummaryLogic(ctx, svcCtx).GetUnreadSummary()
+	resp, err := New(ctx, svcCtx).GetUnreadSummary()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -215,23 +215,23 @@ func TestMessageLogics_RejectMissingJWTWithoutRPC(t *testing.T) {
 		call func() error
 	}{
 		{name: "conversations", call: func() error {
-			_, err := NewGetConversationsLogic(context.Background(), svcCtx).GetConversations(&types.GetConversationsReq{Page: 1, PageSize: 20})
+			_, err := New(context.Background(), svcCtx).GetConversations(&types.GetConversationsReq{Page: 1, PageSize: 20})
 			return err
 		}},
 		{name: "messages", call: func() error {
-			_, err := NewGetMessagesLogic(context.Background(), svcCtx).GetMessages(&types.GetMessagesReq{ConversationId: 1, PageSize: 20})
+			_, err := New(context.Background(), svcCtx).GetMessages(&types.GetMessagesReq{ConversationId: 1, PageSize: 20})
 			return err
 		}},
 		{name: "send", call: func() error {
-			_, err := NewSendMessageLogic(context.Background(), svcCtx).SendMessage(&types.SendMessageReq{ReceiverId: 1, Content: "hello", MsgType: 1, IdempotencyKey: "send-1"})
+			_, err := New(context.Background(), svcCtx).SendMessage(&types.SendMessageReq{ReceiverId: 1, Content: "hello", MsgType: 1, IdempotencyKey: "send-1"})
 			return err
 		}},
 		{name: "mark read", call: func() error {
-			_, err := NewMarkConversationReadLogic(context.Background(), svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 1})
+			_, err := New(context.Background(), svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 1})
 			return err
 		}},
 		{name: "unread summary", call: func() error {
-			_, err := NewGetUnreadSummaryLogic(context.Background(), svcCtx).GetUnreadSummary()
+			_, err := New(context.Background(), svcCtx).GetUnreadSummary()
 			return err
 		}},
 	}
@@ -274,23 +274,23 @@ func TestMessageLogics_RPCError(t *testing.T) {
 		call func() error
 	}{
 		{name: "conversations", call: func() error {
-			_, err := NewGetConversationsLogic(ctx, svcCtx).GetConversations(&types.GetConversationsReq{Page: 1, PageSize: 20})
+			_, err := New(ctx, svcCtx).GetConversations(&types.GetConversationsReq{Page: 1, PageSize: 20})
 			return err
 		}},
 		{name: "messages", call: func() error {
-			_, err := NewGetMessagesLogic(ctx, svcCtx).GetMessages(&types.GetMessagesReq{ConversationId: 1, PageSize: 20})
+			_, err := New(ctx, svcCtx).GetMessages(&types.GetMessagesReq{ConversationId: 1, PageSize: 20})
 			return err
 		}},
 		{name: "send", call: func() error {
-			_, err := NewSendMessageLogic(ctx, svcCtx).SendMessage(&types.SendMessageReq{ReceiverId: 1, Content: "hello", MsgType: 1, IdempotencyKey: "send-1"})
+			_, err := New(ctx, svcCtx).SendMessage(&types.SendMessageReq{ReceiverId: 1, Content: "hello", MsgType: 1, IdempotencyKey: "send-1"})
 			return err
 		}},
 		{name: "mark read", call: func() error {
-			_, err := NewMarkConversationReadLogic(ctx, svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 1})
+			_, err := New(ctx, svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 1})
 			return err
 		}},
 		{name: "unread summary", call: func() error {
-			_, err := NewGetUnreadSummaryLogic(ctx, svcCtx).GetUnreadSummary()
+			_, err := New(ctx, svcCtx).GetUnreadSummary()
 			return err
 		}},
 	}
@@ -313,7 +313,7 @@ func TestSendMessage_RejectsMissingIdempotencyKeyWithoutRPC(t *testing.T) {
 		},
 	}}
 
-	_, err := NewSendMessageLogic(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).SendMessage(&types.SendMessageReq{
+	_, err := New(jwtx.WithUserIdContext(context.Background(), 42), svcCtx).SendMessage(&types.SendMessageReq{
 		ReceiverId: 7, Content: "hello", MsgType: 1,
 	})
 	if err == nil {
@@ -332,7 +332,7 @@ func TestMarkConversationRead_RejectsInvalidConversationWithoutRPC(t *testing.T)
 			return &messageservice.MarkReadResp{}, nil
 		},
 	}}
-	logic := NewMarkConversationReadLogic(jwtx.WithUserIdContext(context.Background(), 42), svcCtx)
+	logic := New(jwtx.WithUserIdContext(context.Background(), 42), svcCtx)
 
 	for _, req := range []*types.MarkConversationReadReq{nil, {}, {ConversationId: -1}} {
 		if _, err := logic.MarkConversationRead(req); err == nil {
@@ -355,10 +355,10 @@ func TestMessageReadLogics_RejectNilRPCResponses(t *testing.T) {
 	}}
 	ctx := jwtx.WithUserIdContext(context.Background(), 42)
 
-	if _, err := NewMarkConversationReadLogic(ctx, svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 1}); err == nil {
+	if _, err := New(ctx, svcCtx).MarkConversationRead(&types.MarkConversationReadReq{ConversationId: 1}); err == nil {
 		t.Fatal("expected nil MarkRead response error")
 	}
-	if _, err := NewGetUnreadSummaryLogic(ctx, svcCtx).GetUnreadSummary(); err == nil {
+	if _, err := New(ctx, svcCtx).GetUnreadSummary(); err == nil {
 		t.Fatal("expected nil GetUnreadCount response error")
 	}
 }

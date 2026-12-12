@@ -20,7 +20,7 @@ func GetUserFavoritesHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := user.NewGetUserFavoritesLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.GetUserFavorites(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

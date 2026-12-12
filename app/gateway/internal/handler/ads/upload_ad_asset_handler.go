@@ -25,7 +25,7 @@ func UploadAdAssetHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 		defer cleanupx.Close(logging.WithContext(ctx), "uploaded multipart file", file)
-		resp, err := ads.NewUploadAdAssetLogic(ctx, svcCtx).UploadAdAsset(&req, file, header.Filename, key)
+		resp, err := ads.New(ctx, svcCtx).UploadAdAsset(&req, file, header.Filename, key)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)
 		} else {

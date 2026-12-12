@@ -20,7 +20,7 @@ func RecordBehaviorEventsHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := behavior.NewRecordBehaviorEventsLogic(ctx, svcCtx)
+		l := behavior.New(ctx, svcCtx)
 		resp, err := l.RecordBehaviorEvents(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

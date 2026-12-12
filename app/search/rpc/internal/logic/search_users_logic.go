@@ -1,9 +1,6 @@
 package logic
 
 import (
-	"context"
-
-	"esx/app/search/rpc/internal/svc"
 	"esx/app/user/rpc/userservice"
 	pb "esx/kitex_gen/search"
 	"esx/pkg/errx"
@@ -11,24 +8,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// SearchUsersLogic 承载 SearchUsers 接口的业务逻辑；每个请求新建一个实例。
-type SearchUsersLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSearchUsersLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSearchUsersLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SearchUsersLogic {
-	return &SearchUsersLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 搜索用户
-func (l *SearchUsersLogic) SearchUsers(in *pb.SearchUsersReq) (*pb.SearchUsersResp, error) {
+func (l *Logic) SearchUsers(in *pb.SearchUsersReq) (*pb.SearchUsersResp, error) {
 	if in == nil || !validPage(in.Page, in.PageSize) {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

@@ -36,7 +36,7 @@ func TestRegisterByPhone_Success(t *testing.T) {
 		Return(nil, nil).Once()
 
 	req := &pb.RegisterReq{Phone: "13800110000", VerifyCode: "654321"}
-	resp, err := NewRegisterLogic(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
+	resp, err := New(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	require.Greater(t, resp.UserId, int64(0))
@@ -56,7 +56,7 @@ func TestRegisterByPhone_PhoneLookupSystemError(t *testing.T) {
 		Return(nil, errors.New("db down")).Once()
 
 	req := &pb.RegisterReq{Phone: "13800110001", VerifyCode: "654321"}
-	_, err := NewRegisterLogic(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
+	_, err := New(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
 	require.Error(t, err)
 	require.Equal(t, errx.SystemError, errx.GetCode(err))
 	profile.AssertExpectations(t)
@@ -69,7 +69,7 @@ func TestRegisterByPhone_PhoneAlreadyExists(t *testing.T) {
 		Return(sampleUser(9, "taken"), nil).Once()
 
 	req := &pb.RegisterReq{Phone: "13800110002", VerifyCode: "654321"}
-	_, err := NewRegisterLogic(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
+	_, err := New(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
 	require.Error(t, err)
 	require.Equal(t, errx.UserAlreadyExist, errx.GetCode(err))
 	profile.AssertExpectations(t)
@@ -86,7 +86,7 @@ func TestRegisterByPhone_VerifyCodeLookupFailed(t *testing.T) {
 	profile.On("FindOneByPhone", mock.Anything, mock.Anything).Return(nil, model.ErrNotFound).Once()
 
 	req := &pb.RegisterReq{Phone: "13800110003", VerifyCode: "654321"}
-	_, err := NewRegisterLogic(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
+	_, err := New(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
 	require.Error(t, err)
 	require.Equal(t, errx.SystemError, errx.GetCode(err))
 	profile.AssertExpectations(t)
@@ -100,7 +100,7 @@ func TestRegisterByPhone_InsertConflict(t *testing.T) {
 		Return(nil, &mysql.MySQLError{Number: 1062, Message: "Duplicate entry"}).Once()
 
 	req := &pb.RegisterReq{Phone: "13800110004", VerifyCode: "654321"}
-	_, err := NewRegisterLogic(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
+	_, err := New(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
 	require.Error(t, err)
 	require.Equal(t, errx.UserAlreadyExist, errx.GetCode(err))
 	profile.AssertExpectations(t)
@@ -116,7 +116,7 @@ func TestRegisterByPhone_ConsumeVerifyCodeFailed(t *testing.T) {
 	profile := &MockUserProfileModel{}
 	profile.On("FindOneByPhone", mock.Anything, mock.Anything).Return(nil, model.ErrNotFound).Once()
 	req := &pb.RegisterReq{Phone: "13800110005", VerifyCode: "654321"}
-	resp, err := NewRegisterLogic(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
+	resp, err := New(context.Background(), registerPhoneSvcCtx(mem, profile)).Register(req)
 	require.Error(t, err)
 	require.Equal(t, errx.SystemError, errx.GetCode(err))
 	require.Nil(t, resp)
@@ -139,7 +139,7 @@ func TestRegisterByPhone_RefreshTokenGenerateFailed(t *testing.T) {
 	svcCtx.Config.JwtConfig.RefreshSecret = ""
 
 	req := &pb.RegisterReq{Phone: "13800110006", VerifyCode: "654321"}
-	_, err := NewRegisterLogic(context.Background(), svcCtx).Register(req)
+	_, err := New(context.Background(), svcCtx).Register(req)
 	require.Error(t, err)
 	require.Equal(t, errx.SystemError, errx.GetCode(err))
 	profile.AssertExpectations(t)

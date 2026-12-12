@@ -2,6 +2,7 @@ package logic
 
 import (
 	"context"
+
 	"esx/app/content/rpc/internal/model"
 	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
@@ -10,24 +11,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetUserPostsLogic 承载 GetUserPosts 接口的业务逻辑；每个请求新建一个实例。
-type GetUserPostsLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetUserPostsLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetUserPostsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserPostsLogic {
-	return &GetUserPostsLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetUserPosts 获取用户帖子列表（keyset 游标分页，无 count(*)）
-func (l *GetUserPostsLogic) GetUserPosts(in *pb.GetUserPostsReq) (*pb.GetUserPostsResp, error) {
+func (l *Logic) GetUserPosts(in *pb.GetUserPostsReq) (*pb.GetUserPostsResp, error) {
 	pageSize := normalizePageSize(int(in.PageSize))
 	sortBy := normalizeSortBy(int(in.SortBy), false)
 

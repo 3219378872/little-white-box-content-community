@@ -17,7 +17,7 @@ import (
 
 func TestReviewerGate(t *testing.T) {
 	svcCtx, fs := newFixture()
-	b := newBase(context.Background(), svcCtx)
+	b := New(context.Background(), svcCtx)
 
 	_, err := b.reviewer(0)
 	requireCode(t, err, errx.LoginRequired)
@@ -50,7 +50,7 @@ func TestMapStoreError(t *testing.T) {
 		invalid:                             errx.ParamError,
 		errBoom:                             errx.SystemError,
 	}
-	b := newBase(context.Background(), nil)
+	b := New(context.Background(), nil)
 	for in, code := range cases {
 		requireCode(t, b.mapStoreError(in, "test"), code)
 	}
@@ -61,17 +61,17 @@ func TestClaimTask(t *testing.T) {
 	ctx := context.Background()
 	svcCtx, fs := newFixture()
 
-	_, err := NewClaimTaskLogic(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID, Purpose: "bogus"})
+	_, err := New(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID, Purpose: "bogus"})
 	requireCode(t, err, errx.ParamError)
 
-	resp, err := NewClaimTaskLogic(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID})
+	resp, err := New(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID})
 	require.NoError(t, err)
 	require.False(t, resp.Found, "empty queue")
 
 	task := *fs.tasks[101]
 	task.Attempts = store.MaxHumanAttempts + 1
 	fs.claimed = &task
-	resp, err = NewClaimTaskLogic(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID, Purpose: event.ReviewPurposeQA})
+	resp, err = New(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID, Purpose: event.ReviewPurposeQA})
 	require.NoError(t, err)
 	require.True(t, resp.Found)
 	view := resp.Task
@@ -82,14 +82,14 @@ func TestClaimTask(t *testing.T) {
 	require.Equal(t, []string{"CONTENT.IP"}, view.Decision.PolicyCodes)
 
 	fs.stagesErr = errBoom
-	_, err = NewClaimTaskLogic(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID})
+	_, err = New(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID})
 	requireCode(t, err, errx.SystemError)
 
 	fs.claimErr = store.ErrLeaseLost
-	_, err = NewClaimTaskLogic(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID})
+	_, err = New(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: reviewerID})
 	requireCode(t, err, errx.ReviewLeaseLost)
 
-	_, err = NewClaimTaskLogic(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: adminID})
+	_, err = New(ctx, svcCtx).ClaimTask(&pb.ClaimTaskReq{UserId: adminID})
 	requireCode(t, err, errx.ReviewRoleRequired)
 }
 
@@ -103,13 +103,13 @@ func TestTaskViewEvidenceFailures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			svcCtx, fs := newFixture()
 			breakStore(fs)
-			_, err := newBase(context.Background(), svcCtx).taskView(fs.tasks[101], true)
+			_, err := New(context.Background(), svcCtx).taskView(fs.tasks[101], true)
 			require.ErrorIs(t, err, errBoom)
 		})
 	}
 
 	svcCtx, fs := newFixture()
-	view, err := newBase(context.Background(), svcCtx).taskView(fs.tasks[100], false)
+	view, err := New(context.Background(), svcCtx).taskView(fs.tasks[100], false)
 	require.NoError(t, err)
 	require.Empty(t, view.SnapshotJson)
 	require.Nil(t, decisionView(nil))
@@ -119,27 +119,27 @@ func TestRenewAndReleaseTask(t *testing.T) {
 	ctx := context.Background()
 	svcCtx, fs := newFixture()
 
-	resp, err := NewRenewTaskLogic(ctx, svcCtx).RenewTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100, LeaseGeneration: 2})
+	resp, err := New(ctx, svcCtx).RenewTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100, LeaseGeneration: 2})
 	require.NoError(t, err)
 	require.Equal(t, int64(100), resp.Task.TaskId)
 	require.Empty(t, resp.Task.Stages, "renew returns the lease state without evidence")
 
-	_, err = NewReleaseTaskLogic(ctx, svcCtx).ReleaseTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100})
+	_, err = New(ctx, svcCtx).ReleaseTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100})
 	require.NoError(t, err)
 
 	fs.renewErr, fs.releaseErr = store.ErrLeaseLost, store.ErrTaskDecided
-	_, err = NewRenewTaskLogic(ctx, svcCtx).RenewTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100})
+	_, err = New(ctx, svcCtx).RenewTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100})
 	requireCode(t, err, errx.ReviewLeaseLost)
-	_, err = NewReleaseTaskLogic(ctx, svcCtx).ReleaseTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100})
+	_, err = New(ctx, svcCtx).ReleaseTask(&pb.LeaseReq{UserId: reviewerID, TaskId: 100})
 	requireCode(t, err, errx.ReviewTaskDecided)
 
 	for _, call := range []func() error{
 		func() error {
-			_, err := NewRenewTaskLogic(ctx, svcCtx).RenewTask(&pb.LeaseReq{UserId: adminID})
+			_, err := New(ctx, svcCtx).RenewTask(&pb.LeaseReq{UserId: adminID})
 			return err
 		},
 		func() error {
-			_, err := NewReleaseTaskLogic(ctx, svcCtx).ReleaseTask(&pb.LeaseReq{UserId: adminID})
+			_, err := New(ctx, svcCtx).ReleaseTask(&pb.LeaseReq{UserId: adminID})
 			return err
 		},
 	} {
@@ -151,22 +151,22 @@ func TestGetTaskHidesTasksOutsideTheReviewersScope(t *testing.T) {
 	ctx := context.Background()
 	svcCtx, fs := newFixture()
 
-	resp, err := NewGetTaskLogic(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 100})
+	resp, err := New(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 100})
 	require.NoError(t, err)
 	require.True(t, resp.Found)
 
-	_, err = NewGetTaskLogic(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 102})
+	_, err = New(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 102})
 	requireCode(t, err, errx.NotFound)
-	_, err = NewGetTaskLogic(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: qualID, TaskId: 100})
+	_, err = New(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: qualID, TaskId: 100})
 	requireCode(t, err, errx.NotFound)
-	_, err = NewGetTaskLogic(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 404})
+	_, err = New(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 404})
 	requireCode(t, err, errx.NotFound)
 
 	fs.snapshotErr = errBoom
-	_, err = NewGetTaskLogic(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 100})
+	_, err = New(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: reviewerID, TaskId: 100})
 	requireCode(t, err, errx.SystemError)
 
-	_, err = NewGetTaskLogic(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: 0})
+	_, err = New(ctx, svcCtx).GetTask(&pb.GetTaskReq{UserId: 0})
 	requireCode(t, err, errx.LoginRequired)
 }
 
@@ -206,7 +206,7 @@ func TestSubmitDecision(t *testing.T) {
 
 	t.Run("reject with seed nomination", func(t *testing.T) {
 		svcCtx, fs := newFixture()
-		resp, err := NewSubmitDecisionLogic(ctx, svcCtx).SubmitDecision(reject(100))
+		resp, err := New(ctx, svcCtx).SubmitDecision(reject(100))
 		require.NoError(t, err)
 		require.Equal(t, int64(900), resp.DecisionId)
 		require.Equal(t, "demo-v1", resp.PolicyVersion)
@@ -217,12 +217,12 @@ func TestSubmitDecision(t *testing.T) {
 
 	t.Run("QA disagreement and appeal overturn are observed", func(t *testing.T) {
 		svcCtx, fs := newFixture()
-		_, err := NewSubmitDecisionLogic(ctx, svcCtx).SubmitDecision(reject(101))
+		_, err := New(ctx, svcCtx).SubmitDecision(reject(101))
 		require.NoError(t, err)
 		require.Equal(t, event.ReviewSourceQA, fs.submitted.Source)
 
 		fs.tasks[101].Purpose = event.ReviewPurposeAppeal
-		_, err = NewSubmitDecisionLogic(ctx, svcCtx).SubmitDecision(&pb.SubmitDecisionReq{
+		_, err = New(ctx, svcCtx).SubmitDecision(&pb.SubmitDecisionReq{
 			UserId: reviewerID, TaskId: 101, Verdict: event.ReviewVerdictApprove,
 		})
 		require.NoError(t, err)
@@ -238,7 +238,7 @@ func TestSubmitDecision(t *testing.T) {
 			svcCtx, _ := newFixture()
 			req := reject(100)
 			mutate(req)
-			_, err := NewSubmitDecisionLogic(ctx, svcCtx).SubmitDecision(req)
+			_, err := New(ctx, svcCtx).SubmitDecision(req)
 			requireCode(t, err, errx.ParamError)
 		})
 	}
@@ -261,7 +261,7 @@ func TestSubmitDecision(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(fs)
 			}
-			_, err := NewSubmitDecisionLogic(ctx, svcCtx).SubmitDecision(tc.req)
+			_, err := New(ctx, svcCtx).SubmitDecision(tc.req)
 			requireCode(t, err, tc.code)
 		})
 	}
@@ -272,7 +272,7 @@ func TestAuthorizeEvidenceMedia(t *testing.T) {
 	svcCtx, fs := newFixture()
 	allowed := func(userID, taskID, mediaID int64) bool {
 		t.Helper()
-		resp, err := NewAuthorizeEvidenceMediaLogic(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{
+		resp, err := New(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{
 			UserId: userID, TaskId: taskID, MediaId: mediaID,
 		})
 		require.NoError(t, err)
@@ -289,11 +289,11 @@ func TestAuthorizeEvidenceMedia(t *testing.T) {
 	require.True(t, allowed(qualID, 100, 60))
 	require.False(t, allowed(qualID, 100, 999))
 
-	_, err := NewAuthorizeEvidenceMediaLogic(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{UserId: qualID, TaskId: 404})
+	_, err := New(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{UserId: qualID, TaskId: 404})
 	requireCode(t, err, errx.NotFound)
 	fs.snapshots["h"] = "{"
-	_, err = NewAuthorizeEvidenceMediaLogic(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{UserId: qualID, TaskId: 100})
+	_, err = New(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{UserId: qualID, TaskId: 100})
 	requireCode(t, err, errx.SystemError)
-	_, err = NewAuthorizeEvidenceMediaLogic(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{UserId: adminID})
+	_, err = New(ctx, svcCtx).AuthorizeEvidenceMedia(&pb.AuthorizeEvidenceMediaReq{UserId: adminID})
 	requireCode(t, err, errx.ReviewRoleRequired)
 }

@@ -75,7 +75,7 @@ func TestRegisterLogic(t *testing.T) {
 				tt.setupMock(userSvc)
 			}
 			svcCtx := newUnitSvcCtx(userSvc)
-			logic := NewRegisterLogic(context.Background(), svcCtx)
+			logic := New(context.Background(), svcCtx)
 
 			resp, err := logic.Register(tt.req)
 

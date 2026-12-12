@@ -57,7 +57,7 @@ func TestUnfollowLogic_EquivalenceAndFailures(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(profiles, follows)
 			}
-			resp, err := NewUnfollowLogic(context.Background(), newUnitSvcCtx(profiles, follows)).Unfollow(tt.req)
+			resp, err := New(context.Background(), newUnitSvcCtx(profiles, follows)).Unfollow(tt.req)
 			if tt.wantError {
 				require.Error(t, err)
 				require.Equal(t, tt.wantCode, errx.GetCode(err))

@@ -1,14 +1,11 @@
 package posts
 
 import (
-	"context"
-
 	"esx/app/content/rpc/contentservice"
 	"esx/app/gateway/internal/logic/authorx"
 	"esx/app/gateway/internal/logic/postmap"
 	"esx/app/gateway/internal/logic/rpcx"
 	"esx/app/gateway/internal/logic/viewerstate"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/jwtx"
 	"esx/pkg/pageutil"
@@ -16,24 +13,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetPostListLogic 承载 GetPostList 接口的业务逻辑；每个请求新建一个实例。
-type GetPostListLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 获取帖子列表
-func NewGetPostListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetPostListLogic {
-	return &GetPostListLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // GetPostList 返回帖子列表，并为登录用户补充点赞/收藏状态与作者信息。
-func (l *GetPostListLogic) GetPostList(req *types.GetPostListReq) (resp *types.GetPostListResp, err error) {
+func (l *Logic) GetPostList(req *types.GetPostListReq) (resp *types.GetPostListResp, err error) {
 	pageSize := pageutil.ClampPageSize(req.PageSize)
 	rpcReq := &contentservice.GetPostListReq{
 		PageSize: pageSize,

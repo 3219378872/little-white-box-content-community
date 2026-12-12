@@ -14,7 +14,7 @@ import (
 // 获取个性化偏好
 func GetPersonalizationPreferenceHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		l := user.NewGetPersonalizationPreferenceLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.GetPersonalizationPreference()
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

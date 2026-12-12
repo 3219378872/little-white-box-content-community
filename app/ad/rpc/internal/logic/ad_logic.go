@@ -1,13 +1,11 @@
 package logic
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"esx/app/ad/internal/store"
-	"esx/app/ad/rpc/internal/svc"
 	pb "esx/kitex_gen/ad"
 	"esx/pkg/adpolicy"
 	"esx/pkg/errx"
@@ -16,16 +14,8 @@ import (
 // MaxAdMedia 是单条广告的素材上限。
 const MaxAdMedia = 3
 
-// CreateAdLogic 承载 CreateAd 接口的业务逻辑；每个请求新建一个实例。
-type CreateAdLogic struct{ base }
-
-// NewCreateAdLogic 绑定请求上下文与服务依赖。
-func NewCreateAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CreateAdLogic {
-	return &CreateAdLogic{newBase(ctx, svcCtx)}
-}
-
 // CreateAd 创建广告并自动送审（ADS-011）；落地页结构不合规直接以 LANDING.URL 拒绝（ADS-016）。
-func (l *CreateAdLogic) CreateAd(in *pb.CreateAdReq) (*pb.AdResp, error) {
+func (l *Logic) CreateAd(in *pb.CreateAdReq) (*pb.AdResp, error) {
 	if err := requireUser(in.GetUserId()); err != nil {
 		return nil, err
 	}
@@ -40,16 +30,8 @@ func (l *CreateAdLogic) CreateAd(in *pb.CreateAdReq) (*pb.AdResp, error) {
 	return l.response(full)
 }
 
-// UpdateAdLogic 承载 UpdateAd 接口的业务逻辑；每个请求新建一个实例。
-type UpdateAdLogic struct{ base }
-
-// NewUpdateAdLogic 绑定请求上下文与服务依赖。
-func NewUpdateAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateAdLogic {
-	return &UpdateAdLogic{newBase(ctx, svcCtx)}
-}
-
 // UpdateAd 编辑产生新 revision；审核期间继续投放上一过审快照（ADS-011、ADS-013）。
-func (l *UpdateAdLogic) UpdateAd(in *pb.UpdateAdReq) (*pb.AdResp, error) {
+func (l *Logic) UpdateAd(in *pb.UpdateAdReq) (*pb.AdResp, error) {
 	if err := requireUser(in.GetUserId()); err != nil {
 		return nil, err
 	}
@@ -68,16 +50,8 @@ func (l *UpdateAdLogic) UpdateAd(in *pb.UpdateAdReq) (*pb.AdResp, error) {
 	return l.response(full)
 }
 
-// GetAdLogic 承载 GetAd 接口的业务逻辑；每个请求新建一个实例。
-type GetAdLogic struct{ base }
-
-// NewGetAdLogic 绑定请求上下文与服务依赖。
-func NewGetAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetAdLogic {
-	return &GetAdLogic{newBase(ctx, svcCtx)}
-}
-
 // GetAd 返回本人的一条广告；不存在与越权统一返回不存在。
-func (l *GetAdLogic) GetAd(in *pb.GetAdReq) (*pb.AdResp, error) {
+func (l *Logic) GetAd(in *pb.GetAdReq) (*pb.AdResp, error) {
 	if err := requireUser(in.GetUserId()); err != nil {
 		return nil, err
 	}
@@ -88,16 +62,8 @@ func (l *GetAdLogic) GetAd(in *pb.GetAdReq) (*pb.AdResp, error) {
 	return l.response(full)
 }
 
-// ListAdsLogic 承载 ListAds 接口的业务逻辑；每个请求新建一个实例。
-type ListAdsLogic struct{ base }
-
-// NewListAdsLogic 绑定请求上下文与服务依赖。
-func NewListAdsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListAdsLogic {
-	return &ListAdsLogic{newBase(ctx, svcCtx)}
-}
-
 // ListAds 分页列出本人的广告，并按广告主缓存资质，避免同页重复查询。
-func (l *ListAdsLogic) ListAds(in *pb.ListAdsReq) (*pb.ListAdsResp, error) {
+func (l *Logic) ListAds(in *pb.ListAdsReq) (*pb.ListAdsResp, error) {
 	if err := requireUser(in.GetUserId()); err != nil {
 		return nil, err
 	}
@@ -122,7 +88,7 @@ func (l *ListAdsLogic) ListAds(in *pb.ListAdsReq) (*pb.ListAdsResp, error) {
 }
 
 // response 载入广告主资质后组装广告响应，资质用于计算投放资格。
-func (b base) response(full *store.AdWithSnapshots) (*pb.AdResp, error) {
+func (b *Logic) response(full *store.AdWithSnapshots) (*pb.AdResp, error) {
 	quals, err := b.svcCtx.Store.QualificationsOf(b.ctx, full.Ad.AdvertiserID)
 	if err != nil {
 		return nil, b.mapError(err, "load qualifications")

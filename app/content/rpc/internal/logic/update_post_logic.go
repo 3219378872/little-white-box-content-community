@@ -1,41 +1,24 @@
 package logic
 
 import (
-	"context"
 	"encoding/json"
+	"strings"
+
 	"esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/event"
 	"esx/pkg/idempotencyx"
 	"esx/pkg/mqx"
 	"esx/pkg/visibilityx"
-	"strings"
 
 	"esx/pkg/logging"
 )
 
-// UpdatePostLogic 承载 UpdatePost 接口的业务逻辑；每个请求新建一个实例。
-type UpdatePostLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewUpdatePostLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewUpdatePostLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdatePostLogic {
-	return &UpdatePostLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // UpdatePost 更新帖子（局部更新语义，B3）：.api 中 title/content 为 optional，
 // 空串表示未提供、保留现值；合并后的完整字段再统一做长度校验。
 // 流程：校验 → 幂等重放 → 校验媒体 → 读取并鉴权 → 合并字段与标签 → 事务内 CAS 写入并写 outbox → 清缓存。
-func (l *UpdatePostLogic) UpdatePost(in *pb.UpdatePostReq) (*pb.UpdatePostResp, error) {
+func (l *Logic) UpdatePost(in *pb.UpdatePostReq) (*pb.UpdatePostResp, error) {
 	if err := validateUpdatePost(in); err != nil {
 		return nil, err
 	}
@@ -184,7 +167,7 @@ type postFieldUpdate struct {
 }
 
 // mergePostFields 把请求与现值合并并校验；只有显式提供的字段进入写入集合。
-func (l *UpdatePostLogic) mergePostFields(in *pb.UpdatePostReq, post *model.Post, mediaURLs []string) (*postFieldUpdate, error) {
+func (l *Logic) mergePostFields(in *pb.UpdatePostReq, post *model.Post, mediaURLs []string) (*postFieldUpdate, error) {
 	mergedTitle := post.Title
 	if in.GetTitle() != "" {
 		mergedTitle = in.GetTitle()
@@ -234,7 +217,7 @@ type postTagUpdate struct {
 }
 
 // tagsForUpdate 决定本次更新的标签：显式提供时分配新标签 ID 并整体替换，否则沿用现有标签。
-func (l *UpdatePostLogic) tagsForUpdate(in *pb.UpdatePostReq, post *model.Post) (*postTagUpdate, error) {
+func (l *Logic) tagsForUpdate(in *pb.UpdatePostReq, post *model.Post) (*postTagUpdate, error) {
 	var err error
 	// 标签仅在显式提供时替换；缺省时保留现有标签并让事件沿用旧值，
 	// 避免 title-only 更新静默清空标签（B3）。模型层在 replaceTags=false

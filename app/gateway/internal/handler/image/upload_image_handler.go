@@ -26,7 +26,7 @@ func UploadImageHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 		defer cleanupx.Close(logging.WithContext(ctx), "uploaded multipart file", file)
 
 		// CORE-023：按文件内容识别类型，不在 Handler 用 Content-Type 头拦截。
-		l := image.NewUploadImageLogic(ctx, svcCtx)
+		l := image.New(ctx, svcCtx)
 		resp, err := l.UploadImageMultipart(file, header, key)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

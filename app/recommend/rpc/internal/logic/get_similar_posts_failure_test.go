@@ -20,7 +20,7 @@ func similarRequest() *pb.GetSimilarPostsReq {
 
 func TestGetSimilarPostsRejectsInvalidParams(t *testing.T) {
 	serviceContext := newTestServiceContext(t, time.Unix(1_800_000_000, 0))
-	logic := NewGetSimilarPostsLogic(context.Background(), serviceContext)
+	logic := New(context.Background(), serviceContext)
 
 	for name, req := range map[string]*pb.GetSimilarPostsReq{
 		"nil request":  nil,
@@ -38,7 +38,7 @@ func TestGetSimilarPostsRejectsInvalidParams(t *testing.T) {
 
 func TestGetSimilarPostsRejectsOversizedLimit(t *testing.T) {
 	serviceContext := newTestServiceContext(t, time.Unix(1_800_000_000, 0))
-	_, err := NewGetSimilarPostsLogic(context.Background(), serviceContext).
+	_, err := New(context.Background(), serviceContext).
 		GetSimilarPosts(&pb.GetSimilarPostsReq{PostId: 10, Limit: 999, RequestId: "r1"})
 	if !errx.Is(err, errx.ParamError) {
 		t.Fatalf("error = %v, want ParamError", err)
@@ -52,7 +52,7 @@ func TestGetSimilarPostsRecallUnavailableWhenAllSourcesFail(t *testing.T) {
 			return nil, errors.New("recall store down")
 		}},
 	}
-	_, err := NewGetSimilarPostsLogic(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
+	_, err := New(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
 	if !errx.Is(err, errx.ServiceUnavailable) {
 		t.Fatalf("error = %v, want ServiceUnavailable", err)
 	}
@@ -68,7 +68,7 @@ func TestGetSimilarPostsFailsWhenDegradedRecallYieldsNoCandidates(t *testing.T) 
 			return nil, nil
 		}},
 	}
-	_, err := NewGetSimilarPostsLogic(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
+	_, err := New(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
 	if !errx.Is(err, errx.ServiceUnavailable) {
 		t.Fatalf("error = %v, want ServiceUnavailable", err)
 	}
@@ -83,7 +83,7 @@ func TestGetSimilarPostsVisibilityCheckFailureIsServiceUnavailable(t *testing.T)
 	}
 	content := &fakeRecommendContentService{err: errors.New("content rpc down")}
 	serviceContext.ContentService = content
-	_, err := NewGetSimilarPostsLogic(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
+	_, err := New(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
 	if !errx.Is(err, errx.ServiceUnavailable) {
 		t.Fatalf("error = %v, want ServiceUnavailable", err)
 	}
@@ -101,7 +101,7 @@ func TestGetSimilarPostsMarksRecallAndFeatureDegradation(t *testing.T) {
 		}},
 	}
 	serviceContext.ContentService = &fakeRecommendContentService{unpublished: map[int64]struct{}{}}
-	response, err := NewGetSimilarPostsLogic(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
+	response, err := New(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
 	if err != nil {
 		t.Fatalf("GetSimilarPosts() error = %v", err)
 	}
@@ -131,7 +131,7 @@ func TestGetSimilarPostsLogsInferenceDegradation(t *testing.T) {
 			return []model.PostCandidate{knownPost(11, 2, "tech", 0.8)}, nil
 		}},
 	}
-	response, err := NewGetSimilarPostsLogic(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
+	response, err := New(context.Background(), serviceContext).GetSimilarPosts(similarRequest())
 	if err != nil {
 		t.Fatalf("GetSimilarPosts() error = %v", err)
 	}

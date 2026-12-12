@@ -1,33 +1,15 @@
 package logic
 
 import (
-	"context"
 	"esx/pkg/errx"
 
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 
 	"esx/pkg/logging"
 )
 
-// GetUserTagsLogic 承载 GetUserTags 接口的业务逻辑；每个请求新建一个实例。
-type GetUserTagsLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetUserTagsLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetUserTagsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUserTagsLogic {
-	return &GetUserTagsLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 获取用户标签
-func (l *GetUserTagsLogic) GetUserTags(in *pb.GetUserTagsReq) (*pb.GetUserTagsResp, error) {
+func (l *Logic) GetUserTags(in *pb.GetUserTagsReq) (*pb.GetUserTagsResp, error) {
 	if in == nil || in.UserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

@@ -110,7 +110,7 @@ func TestGetRecommendPostsFaultInjectionOnlineInfer(t *testing.T) {
 			serviceContext.InferenceRanker = newFaultingInferenceRanker(t, tt.mode)
 
 			started := time.Now()
-			response, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(
+			response, err := New(context.Background(), serviceContext).GetRecommendPosts(
 				&pb.GetRecommendPostsReq{UserId: 7, RequestId: "fault-injection", PageSize: 2},
 			)
 			elapsed := time.Since(started)

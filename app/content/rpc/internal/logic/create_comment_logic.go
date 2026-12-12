@@ -1,30 +1,22 @@
 package logic
 
 import (
-	"context"
 	"database/sql"
 	"errors"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
 	model2 "esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/event"
 	"esx/pkg/idempotencyx"
 	"esx/pkg/util"
 	"esx/pkg/visibilityx"
-	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	"esx/pkg/logging"
 )
-
-// CreateCommentLogic 承载 CreateComment 接口的业务逻辑；每个请求新建一个实例。
-type CreateCommentLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
 
 // commentIdempotencyRecord 构造评论创建幂等记录（CORE-050/051）。
 // 哈希覆盖内容、帖子、回复目标评论与被回复用户：同键异命令返回幂等冲突，
@@ -43,17 +35,8 @@ func commentIdempotencyRecord(in *pb.CreateCommentReq) idempotencyx.IdempotencyR
 	}
 }
 
-// NewCreateCommentLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewCreateCommentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CreateCommentLogic {
-	return &CreateCommentLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // CreateComment 创建评论
-func (l *CreateCommentLogic) CreateComment(in *pb.CreateCommentReq) (*pb.CreateCommentResp, error) {
+func (l *Logic) CreateComment(in *pb.CreateCommentReq) (*pb.CreateCommentResp, error) {
 	if in.PostId <= 0 || in.UserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}
@@ -133,7 +116,7 @@ func (l *CreateCommentLogic) CreateComment(in *pb.CreateCommentReq) (*pb.CreateC
 }
 
 // validateCommentTarget 确认帖子已发布；回复时还要求父评论属于同一帖子、被回复者是父评论作者且父评论仍有效。
-func (l *CreateCommentLogic) validateCommentTarget(in *pb.CreateCommentReq) error {
+func (l *Logic) validateCommentTarget(in *pb.CreateCommentReq) error {
 	// 验证帖子是否存在
 	post, err := l.svcCtx.PostModel.FindPostById(l.ctx, in.PostId)
 	if err != nil {

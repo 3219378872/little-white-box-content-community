@@ -1,9 +1,6 @@
 package message
 
 import (
-	"context"
-
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/app/message/rpc/messageservice"
 	"esx/pkg/errx"
@@ -12,24 +9,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetUnreadSummaryLogic 承载 GetUnreadSummary 接口的业务逻辑；每个请求新建一个实例。
-type GetUnreadSummaryLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 获取未读汇总
-func NewGetUnreadSummaryLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetUnreadSummaryLogic {
-	return &GetUnreadSummaryLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // GetUnreadSummary 返回当前用户的私信与通知未读数。
-func (l *GetUnreadSummaryLogic) GetUnreadSummary() (resp *types.GetUnreadSummaryResp, err error) {
+func (l *Logic) GetUnreadSummary() (resp *types.GetUnreadSummaryResp, err error) {
 	userID, err := jwtx.GetUserIdFromContext(l.ctx)
 	if err != nil {
 		return nil, err

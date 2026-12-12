@@ -23,7 +23,7 @@ func requireUserMessage(t *testing.T, err error, want string) {
 }
 
 // firstRecommendPage 返回一个三条候选、每页两条的首屏，供续页错误路径使用。
-func firstRecommendPage(t *testing.T) (*GetRecommendPostsLogic, *pb.GetRecommendPostsReq, *fakeFeatureRepository, *memorySnapshotStore) {
+func firstRecommendPage(t *testing.T) (*Logic, *pb.GetRecommendPostsReq, *fakeFeatureRepository, *memorySnapshotStore) {
 	t.Helper()
 	s := newTestServiceContext(t, time.Unix(1800000000, 0))
 	repo := &fakeFeatureRepository{}
@@ -31,7 +31,7 @@ func firstRecommendPage(t *testing.T) (*GetRecommendPostsLogic, *pb.GetRecommend
 	s.PostRecallSources = []model.PostRecallSource{fakePostSource{name: "hot", recall: func(context.Context, model.RecallRequest) ([]model.PostCandidate, error) {
 		return []model.PostCandidate{knownPost(1, 11, "a", 0.9), knownPost(2, 12, "b", 0.8), knownPost(3, 13, "c", 0.7)}, nil
 	}}}
-	l := NewGetRecommendPostsLogic(context.Background(), s)
+	l := New(context.Background(), s)
 	req := &pb.GetRecommendPostsReq{UserId: 1, RequestId: "request", Scene: "home", PageSize: 2}
 	first, err := l.GetRecommendPosts(req)
 	require.NoError(t, err)

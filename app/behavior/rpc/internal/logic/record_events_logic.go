@@ -1,12 +1,10 @@
 package logic
 
 import (
-	"context"
 	"strings"
 	"time"
 
 	"esx/app/behavior/rpc/internal/publisher"
-	"esx/app/behavior/rpc/internal/svc"
 	pb "esx/kitex_gen/behavior"
 	"esx/pkg/errx"
 	"esx/pkg/event"
@@ -27,23 +25,9 @@ var behaviorMQPublishTotal = metric.NewCounterVec(&metric.CounterVecOpts{
 	Help: "Behavior event MQ publish attempts by outcome", Labels: []string{"outcome"},
 })
 
-// RecordEventsLogic 承载 RecordEvents 接口的业务逻辑；每个请求新建一个实例。
-type RecordEventsLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewRecordEventsLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewRecordEventsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RecordEventsLogic {
-	return &RecordEventsLogic{
-		ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx),
-	}
-}
-
 // RecordEvents 逐条校验并投递一批客户端行为事件；单条失败不影响同批其他事件，
 // 结果按输入顺序逐条返回，整批只在请求本身非法时失败。
-func (l *RecordEventsLogic) RecordEvents(in *pb.RecordEventsReq) (*pb.RecordEventsResp, error) {
+func (l *Logic) RecordEvents(in *pb.RecordEventsReq) (*pb.RecordEventsResp, error) {
 	if in == nil || len(in.Events) == 0 || len(in.Events) > l.svcCtx.Config.MaxBatchSize {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}
@@ -73,7 +57,7 @@ func (l *RecordEventsLogic) RecordEvents(in *pb.RecordEventsReq) (*pb.RecordEven
 
 // recordOne 把客户端事件补全为服务端行为事件并投递到 MQ。EventID 由 client_event_id 确定性派生，
 // 客户端重试同一事件会得到同一 ID，下游据此去重。
-func (l *RecordEventsLogic) recordOne(
+func (l *Logic) recordOne(
 	request *pb.RecordEventsReq,
 	input *pb.ClientBehaviorEvent,
 	now time.Time,

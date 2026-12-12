@@ -1,11 +1,8 @@
 package posts
 
 import (
-	"context"
-
 	"esx/app/content/rpc/contentservice"
 	"esx/app/gateway/internal/logic/rpcx"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/errx"
 	"esx/pkg/jwtx"
@@ -13,24 +10,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// UpdatePostV2Logic 承载 UpdatePostV2 接口的业务逻辑；每个请求新建一个实例。
-type UpdatePostV2Logic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 更新帖子（v2，强制 expectedRevision，CORE-013）
-func NewUpdatePostV2Logic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdatePostV2Logic {
-	return &UpdatePostV2Logic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // UpdatePostV2 更新当前用户自己的帖子。
-func (l *UpdatePostV2Logic) UpdatePostV2(req *types.UpdatePostV2Req) (resp *types.UpdatePostResp, err error) {
+func (l *Logic) UpdatePostV2(req *types.UpdatePostV2Req) (resp *types.UpdatePostResp, err error) {
 	// CORE-013：v2 写接口强制乐观锁，缺失或为 0 一律按参数错误拒绝，
 	// 不允许通过 0 绕过版本冲突检测。
 	if req.ExpectedRevision <= 0 {

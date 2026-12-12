@@ -1,35 +1,18 @@
 package logic
 
 import (
-	"context"
 	cr "crypto/rand"
-	"esx/app/user/rpc/internal/svc"
-	pb "esx/kitex_gen/user"
 	"fmt"
 	"math/big"
 	"time"
+
+	pb "esx/kitex_gen/user"
 
 	"esx/pkg/errx"
 	"esx/pkg/validator"
 
 	"esx/pkg/logging"
 )
-
-// SendVerifyCodeLogic 承载 SendVerifyCode 接口的业务逻辑；每个请求新建一个实例。
-type SendVerifyCodeLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSendVerifyCodeLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSendVerifyCodeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SendVerifyCodeLogic {
-	return &SendVerifyCodeLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
 
 // 验证码发送频控（纵深防御，接入真实 SMS 前即生效）：
 //   - 同一手机号每小时最多 verifyCodePhoneHourlyLimit 次（绝对上限，
@@ -47,7 +30,7 @@ const (
 
 // incrWindow 递增计数窗口；首次写入时设置过期。Redis 故障时返回错误，
 // 由调用方按 SystemError 拒绝发送（验证码存储本身依赖 Redis，语义一致）。
-func (l *SendVerifyCodeLogic) incrWindow(key string, windowSeconds int) (int64, error) {
+func (l *Logic) incrWindow(key string, windowSeconds int) (int64, error) {
 	count, err := l.svcCtx.RedisClient.IncrCtx(l.ctx, key)
 	if err != nil {
 		return 0, err
@@ -61,7 +44,7 @@ func (l *SendVerifyCodeLogic) incrWindow(key string, windowSeconds int) (int64, 
 }
 
 // SendVerifyCode 发送验证码
-func (l *SendVerifyCodeLogic) SendVerifyCode(in *pb.SendVerifyCodeReq) (*pb.SendVerifyCodeResp, error) {
+func (l *Logic) SendVerifyCode(in *pb.SendVerifyCodeReq) (*pb.SendVerifyCodeResp, error) {
 	if in.GetPhone() == "" || l.svcCtx == nil || l.svcCtx.RedisClient == nil {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

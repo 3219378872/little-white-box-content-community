@@ -44,7 +44,7 @@ func TestGetUserPosts_SortBy(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("sortBy=1 最新优先", func(t *testing.T) {
-		l := NewGetUserPostsLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetUserPosts(&pb.GetUserPostsReq{
 			UserId: authorID, PageSize: 10, SortBy: 1,
 		})
@@ -57,7 +57,7 @@ func TestGetUserPosts_SortBy(t *testing.T) {
 	})
 
 	t.Run("sortBy=2 热门优先", func(t *testing.T) {
-		l := NewGetUserPostsLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetUserPosts(&pb.GetUserPostsReq{
 			UserId: authorID, PageSize: 10, SortBy: 2,
 		})
@@ -70,7 +70,7 @@ func TestGetUserPosts_SortBy(t *testing.T) {
 	})
 
 	t.Run("sortBy 非法值回退最新", func(t *testing.T) {
-		l := NewGetUserPostsLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetUserPosts(&pb.GetUserPostsReq{
 			UserId: authorID, PageSize: 10, SortBy: 99,
 		})
@@ -80,7 +80,7 @@ func TestGetUserPosts_SortBy(t *testing.T) {
 	})
 
 	t.Run("游标续页直到耗尽", func(t *testing.T) {
-		l := NewGetUserPostsLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		page1, err := l.GetUserPosts(&pb.GetUserPostsReq{
 			UserId: authorID, PageSize: 2, SortBy: 1,
 		})
@@ -90,7 +90,7 @@ func TestGetUserPosts_SortBy(t *testing.T) {
 		assert.Equal(t, idC, page1.Posts[0].Id)
 		assert.Equal(t, idB, page1.Posts[1].Id)
 
-		l2 := NewGetUserPostsLogic(ctx, testSvcCtx)
+		l2 := New(ctx, testSvcCtx)
 		page2, err := l2.GetUserPosts(&pb.GetUserPostsReq{
 			UserId: authorID, PageSize: 10, SortBy: 1, Cursor: page1.NextCursor,
 		})

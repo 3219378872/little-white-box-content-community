@@ -96,7 +96,7 @@ func TestRecordBehaviorEvents_IdentityAndPartialSuccess(t *testing.T) {
 				},
 			}}
 
-			logic := NewRecordBehaviorEventsLogic(ctx, svcCtx)
+			logic := New(ctx, svcCtx)
 			resp, err := logic.RecordBehaviorEvents(&types.RecordBehaviorEventsReq{
 				AnonymousId: tt.anonymousID,
 				SessionId:   "session-1",
@@ -144,7 +144,7 @@ func TestRecordBehaviorEvents_InvalidRequestDoesNotCallRPC(t *testing.T) {
 					return &behaviorservice.RecordEventsResp{}, nil
 				},
 			}}
-			_, err := NewRecordBehaviorEventsLogic(tt.ctx, svcCtx).RecordBehaviorEvents(tt.req)
+			_, err := New(tt.ctx, svcCtx).RecordBehaviorEvents(tt.req)
 			if !errx.Is(err, errx.ParamError) {
 				t.Fatalf("expected ParamError, got %v", err)
 			}
@@ -162,7 +162,7 @@ func TestRecordBehaviorEvents_RPCError(t *testing.T) {
 		},
 	}}
 
-	_, err := NewRecordBehaviorEventsLogic(context.Background(), svcCtx).RecordBehaviorEvents(&types.RecordBehaviorEventsReq{
+	_, err := New(context.Background(), svcCtx).RecordBehaviorEvents(&types.RecordBehaviorEventsReq{
 		AnonymousId: "device-1",
 		Events:      []types.BehaviorEvent{validBehaviorEvent("event-1")},
 	})

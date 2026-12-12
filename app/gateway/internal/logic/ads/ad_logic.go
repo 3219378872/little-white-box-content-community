@@ -1,27 +1,17 @@
 package ads
 
 import (
-	"context"
 	"strconv"
 	"strings"
 
 	"esx/app/ad/rpc/adservice"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/errx"
 	"esx/pkg/jwtx"
 )
 
-// ListAdsLogic 承载 ListAds 接口的业务逻辑；每个请求新建一个实例。
-type ListAdsLogic struct{ base }
-
-// NewListAdsLogic 绑定请求上下文与服务依赖。
-func NewListAdsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListAdsLogic {
-	return &ListAdsLogic{newBase(ctx, svcCtx)}
-}
-
 // ListAds 按十进制字符串游标分页列出当前广告主的广告。
-func (l *ListAdsLogic) ListAds(req *types.ListAdsReq) (*types.ListAdsResp, error) {
+func (l *Logic) ListAds(req *types.ListAdsReq) (*types.ListAdsResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -50,16 +40,8 @@ func (l *ListAdsLogic) ListAds(req *types.ListAdsReq) (*types.ListAdsResp, error
 	return out, nil
 }
 
-// CreateAdLogic 承载 CreateAd 接口的业务逻辑；每个请求新建一个实例。
-type CreateAdLogic struct{ base }
-
-// NewCreateAdLogic 绑定请求上下文与服务依赖。
-func NewCreateAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *CreateAdLogic {
-	return &CreateAdLogic{newBase(ctx, svcCtx)}
-}
-
 // CreateAd 创建广告并自动送审（ADS-011）。
-func (l *CreateAdLogic) CreateAd(req *types.CreateAdReq) (*types.AdResp, error) {
+func (l *Logic) CreateAd(req *types.CreateAdReq) (*types.AdResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -77,16 +59,8 @@ func (l *CreateAdLogic) CreateAd(req *types.CreateAdReq) (*types.AdResp, error) 
 	return &types.AdResp{Ad: adItem(resp.GetAd())}, nil
 }
 
-// GetAdLogic 承载 GetAd 接口的业务逻辑；每个请求新建一个实例。
-type GetAdLogic struct{ base }
-
-// NewGetAdLogic 绑定请求上下文与服务依赖。
-func NewGetAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetAdLogic {
-	return &GetAdLogic{newBase(ctx, svcCtx)}
-}
-
 // GetAd 读取当前广告主的一条广告；归属由广告服务校验。
-func (l *GetAdLogic) GetAd(req *types.GetAdReq) (*types.AdResp, error) {
+func (l *Logic) GetAd(req *types.GetAdReq) (*types.AdResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -98,16 +72,8 @@ func (l *GetAdLogic) GetAd(req *types.GetAdReq) (*types.AdResp, error) {
 	return &types.AdResp{Ad: adItem(resp.GetAd())}, nil
 }
 
-// UpdateAdLogic 承载 UpdateAd 接口的业务逻辑；每个请求新建一个实例。
-type UpdateAdLogic struct{ base }
-
-// NewUpdateAdLogic 绑定请求上下文与服务依赖。
-func NewUpdateAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateAdLogic {
-	return &UpdateAdLogic{newBase(ctx, svcCtx)}
-}
-
 // UpdateAd 编辑产生新 revision；审核期间继续投放上一过审版本（ADS-011、ADS-013）。
-func (l *UpdateAdLogic) UpdateAd(req *types.UpdateAdReq) (*types.AdResp, error) {
+func (l *Logic) UpdateAd(req *types.UpdateAdReq) (*types.AdResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -125,16 +91,8 @@ func (l *UpdateAdLogic) UpdateAd(req *types.UpdateAdReq) (*types.AdResp, error) 
 	return &types.AdResp{Ad: adItem(resp.GetAd())}, nil
 }
 
-// HideAdLogic 承载 HideAd 接口的业务逻辑；每个请求新建一个实例。
-type HideAdLogic struct{ base }
-
-// NewHideAdLogic 绑定请求上下文与服务依赖。
-func NewHideAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *HideAdLogic {
-	return &HideAdLogic{newBase(ctx, svcCtx)}
-}
-
 // HideAd 隐藏广告（ADS-026）：已认证用户按用户；匿名用户按会话，不使用 anonymousId。
-func (l *HideAdLogic) HideAd(req *types.HideAdReq) (*types.AdActionResp, error) {
+func (l *Logic) HideAd(req *types.HideAdReq) (*types.AdActionResp, error) {
 	userID, _ := jwtx.GetOptionalUserIdFromContext(l.ctx)
 	sessionID := strings.TrimSpace(req.SessionId)
 	if req.AdId <= 0 || (userID <= 0 && sessionID == "") || len(sessionID) > 128 {
@@ -149,16 +107,8 @@ func (l *HideAdLogic) HideAd(req *types.HideAdReq) (*types.AdActionResp, error) 
 	return &types.AdActionResp{Ok: true}, nil
 }
 
-// ReportAdLogic 承载 ReportAd 接口的业务逻辑；每个请求新建一个实例。
-type ReportAdLogic struct{ base }
-
-// NewReportAdLogic 绑定请求上下文与服务依赖。
-func NewReportAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ReportAdLogic {
-	return &ReportAdLogic{newBase(ctx, svcCtx)}
-}
-
 // ReportAd 举报广告（ADS-030）：生成投后复审任务并对举报人隐藏（ADS-026）；匿名用户按会话识别。
-func (l *ReportAdLogic) ReportAd(req *types.ReportAdReq) (*types.ReportAdResp, error) {
+func (l *Logic) ReportAd(req *types.ReportAdReq) (*types.ReportAdResp, error) {
 	userID, _ := jwtx.GetOptionalUserIdFromContext(l.ctx)
 	sessionID := strings.TrimSpace(req.SessionId)
 	if req.AdId <= 0 || (userID <= 0 && sessionID == "") || len(sessionID) > 128 || len(req.Reason) > 32 {
@@ -176,16 +126,8 @@ func (l *ReportAdLogic) ReportAd(req *types.ReportAdReq) (*types.ReportAdResp, e
 	return &types.ReportAdResp{Counted: resp.GetCounted()}, nil
 }
 
-// AppealAdLogic 承载 AppealAd 接口的业务逻辑；每个请求新建一个实例。
-type AppealAdLogic struct{ base }
-
-// NewAppealAdLogic 绑定请求上下文与服务依赖。
-func NewAppealAdLogic(ctx context.Context, svcCtx *svc.ServiceContext) *AppealAdLogic {
-	return &AppealAdLogic{newBase(ctx, svcCtx)}
-}
-
 // AppealAd 对被拒或被下线的 revision 申诉，每个 revision 一次（ADS-014）。
-func (l *AppealAdLogic) AppealAd(req *types.AppealAdReq) (*types.AdResp, error) {
+func (l *Logic) AppealAd(req *types.AppealAdReq) (*types.AdResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err

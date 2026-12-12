@@ -20,7 +20,7 @@ func GetFollowFeedHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := feed.NewGetFollowFeedLogic(ctx, svcCtx)
+		l := feed.New(ctx, svcCtx)
 		resp, err := l.GetFollowFeed(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

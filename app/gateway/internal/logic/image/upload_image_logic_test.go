@@ -96,13 +96,13 @@ func makeFile(t *testing.T, name string, body []byte) (multipart.File, *multipar
 	return file, headers[0]
 }
 
-func buildUploadLogic(userID int64, ms mediaservice.MediaService) *UploadImageLogic {
+func buildUploadLogic(userID int64, ms mediaservice.MediaService) *Logic {
 	svcCtx := &svc.ServiceContext{MediaService: ms}
 	ctx := context.Background()
 	if userID != 0 {
 		ctx = jwtx.WithUserIdContext(ctx, userID)
 	}
-	return NewUploadImageLogic(ctx, svcCtx)
+	return New(ctx, svcCtx)
 }
 
 func TestUploadImageMultipart_Unauthenticated_ReturnsLoginRequired(t *testing.T) {

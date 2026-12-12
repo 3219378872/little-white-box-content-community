@@ -34,7 +34,7 @@ func TestFavorite_Success(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewFavoriteLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Favorite(&types.FavoriteReq{PostId: 100})
 	if err != nil {
@@ -58,7 +58,7 @@ func TestFavorite_RPCError(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewFavoriteLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Favorite(&types.FavoriteReq{PostId: 100})
 	if err == nil {

@@ -15,44 +15,44 @@ func NewReviewServiceServer(ctx *svc.ServiceContext) *ReviewServiceServer {
 	return &ReviewServiceServer{svcCtx: ctx}
 }
 func (s *ReviewServiceServer) EnsureSubmitted(ctx context.Context, req *pb.EnsureSubmittedReq) (*pb.EnsureSubmittedResp, error) {
-	return logic.NewEnsureSubmittedLogic(ctx, s.svcCtx).EnsureSubmitted(req)
+	return logic.New(ctx, s.svcCtx).EnsureSubmitted(req)
 }
 func (s *ReviewServiceServer) GetReviewer(ctx context.Context, req *pb.GetReviewerReq) (*pb.GetReviewerResp, error) {
-	return logic.NewGetReviewerLogic(ctx, s.svcCtx).GetReviewer(req)
+	return logic.New(ctx, s.svcCtx).GetReviewer(req)
 }
 func (s *ReviewServiceServer) GetQueueSummary(ctx context.Context, req *pb.GetQueueSummaryReq) (*pb.GetQueueSummaryResp, error) {
-	return logic.NewGetQueueSummaryLogic(ctx, s.svcCtx).GetQueueSummary(req)
+	return logic.New(ctx, s.svcCtx).GetQueueSummary(req)
 }
 func (s *ReviewServiceServer) ClaimTask(ctx context.Context, req *pb.ClaimTaskReq) (*pb.TaskResp, error) {
-	return logic.NewClaimTaskLogic(ctx, s.svcCtx).ClaimTask(req)
+	return logic.New(ctx, s.svcCtx).ClaimTask(req)
 }
 func (s *ReviewServiceServer) RenewTask(ctx context.Context, req *pb.LeaseReq) (*pb.TaskResp, error) {
-	return logic.NewRenewTaskLogic(ctx, s.svcCtx).RenewTask(req)
+	return logic.New(ctx, s.svcCtx).RenewTask(req)
 }
 func (s *ReviewServiceServer) ReleaseTask(ctx context.Context, req *pb.LeaseReq) (*pb.ReleaseTaskResp, error) {
-	return logic.NewReleaseTaskLogic(ctx, s.svcCtx).ReleaseTask(req)
+	return logic.New(ctx, s.svcCtx).ReleaseTask(req)
 }
 func (s *ReviewServiceServer) SubmitDecision(ctx context.Context, req *pb.SubmitDecisionReq) (*pb.SubmitDecisionResp, error) {
-	return logic.NewSubmitDecisionLogic(ctx, s.svcCtx).SubmitDecision(req)
+	return logic.New(ctx, s.svcCtx).SubmitDecision(req)
 }
 func (s *ReviewServiceServer) GetTask(ctx context.Context, req *pb.GetTaskReq) (*pb.TaskResp, error) {
-	return logic.NewGetTaskLogic(ctx, s.svcCtx).GetTask(req)
+	return logic.New(ctx, s.svcCtx).GetTask(req)
 }
 func (s *ReviewServiceServer) ListPolicies(ctx context.Context, req *pb.ListPoliciesReq) (*pb.ListPoliciesResp, error) {
-	return logic.NewListPoliciesLogic(ctx, s.svcCtx).ListPolicies(req)
+	return logic.New(ctx, s.svcCtx).ListPolicies(req)
 }
 func (s *ReviewServiceServer) ListSeeds(ctx context.Context, req *pb.ListSeedsReq) (*pb.ListSeedsResp, error) {
-	return logic.NewListSeedsLogic(ctx, s.svcCtx).ListSeeds(req)
+	return logic.New(ctx, s.svcCtx).ListSeeds(req)
 }
 func (s *ReviewServiceServer) ConfirmSeed(ctx context.Context, req *pb.SeedActionReq) (*pb.SeedResp, error) {
-	return logic.NewConfirmSeedLogic(ctx, s.svcCtx).ConfirmSeed(req)
+	return logic.New(ctx, s.svcCtx).ConfirmSeed(req)
 }
 func (s *ReviewServiceServer) RetireSeed(ctx context.Context, req *pb.SeedActionReq) (*pb.SeedResp, error) {
-	return logic.NewRetireSeedLogic(ctx, s.svcCtx).RetireSeed(req)
+	return logic.New(ctx, s.svcCtx).RetireSeed(req)
 }
 func (s *ReviewServiceServer) AuthorizeEvidenceMedia(ctx context.Context, req *pb.AuthorizeEvidenceMediaReq) (*pb.AuthorizeEvidenceMediaResp, error) {
-	return logic.NewAuthorizeEvidenceMediaLogic(ctx, s.svcCtx).AuthorizeEvidenceMedia(req)
+	return logic.New(ctx, s.svcCtx).AuthorizeEvidenceMedia(req)
 }
 func (s *ReviewServiceServer) GetRescanGeneration(ctx context.Context, req *pb.GetRescanGenerationReq) (*pb.GetRescanGenerationResp, error) {
-	return logic.NewGetRescanGenerationLogic(ctx, s.svcCtx).GetRescanGeneration(req)
+	return logic.New(ctx, s.svcCtx).GetRescanGeneration(req)
 }

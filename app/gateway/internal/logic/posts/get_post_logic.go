@@ -1,14 +1,11 @@
 package posts
 
 import (
-	"context"
-
 	"esx/app/content/rpc/contentservice"
 	"esx/app/gateway/internal/logic/authorx"
 	"esx/app/gateway/internal/logic/postmap"
 	"esx/app/gateway/internal/logic/rpcx"
 	"esx/app/gateway/internal/logic/viewerstate"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/errx"
 	"esx/pkg/jwtx"
@@ -18,24 +15,8 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-// GetPostLogic 承载 GetPost 接口的业务逻辑；每个请求新建一个实例。
-type GetPostLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 获取帖子详情
-func NewGetPostLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetPostLogic {
-	return &GetPostLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // GetPost 返回帖子详情，并通过 RPC 元数据请求内容服务记一次浏览。
-func (l *GetPostLogic) GetPost(req *types.GetPostReq) (resp *types.GetPostResp, err error) {
+func (l *Logic) GetPost(req *types.GetPostReq) (resp *types.GetPostResp, err error) {
 	userId, _ := jwtx.GetOptionalUserIdFromContext(l.ctx)
 
 	// 只有详情接口带上该元数据，内部读取帖子不会虚增浏览数。

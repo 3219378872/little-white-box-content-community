@@ -216,7 +216,7 @@ func TestGetRecommendPostsRunsFullPipelineAndPagesSnapshot(t *testing.T) {
 		return model.InferenceResult{Scores: map[int64]float64{1: 0.5, 2: 0.95, 5: 0.8}, ModelVersion: "rank-v7"}, nil
 	}}
 
-	logic := NewGetRecommendPostsLogic(requestContext, serviceContext)
+	logic := New(requestContext, serviceContext)
 	response, err := logic.GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 42, Scene: "home", RequestId: "request-1", SessionId: "session-1",
 		PageSize: 2, ExperimentId: "experiment-a",
@@ -267,7 +267,7 @@ func TestGetRecommendPostsMarksPartialRecallDegradation(t *testing.T) {
 		postsErr: errors.New("features down"),
 		posts:    map[int64]model.PostFeatures{7: {Known: true, Available: true, Visibility: "public", AuthorID: 10, Quality: 0.7}},
 	}
-	response, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	response, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 1, RequestId: "request-1", PageSize: 2,
 	})
 	if err != nil {
@@ -289,7 +289,7 @@ func TestGetRecommendPostsReturnsUnavailableWhenAllRecallSourcesFail(t *testing.
 			return nil, errors.New("content unavailable")
 		}},
 	}
-	_, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	_, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 1, RequestId: "request-1", PageSize: 2,
 	})
 	if !errx.Is(err, errx.ServiceUnavailable) {
@@ -324,7 +324,7 @@ func TestGetRecommendPostsSkipsPersonalizationWhenOptedOut(t *testing.T) {
 		},
 	}
 
-	response, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	response, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 42, RequestId: "request-1", PageSize: 5,
 	})
 	if err != nil {
@@ -355,7 +355,7 @@ func TestGetRecommendPostsFallsBackWhenInferenceTimesOut(t *testing.T) {
 		<-ctx.Done()
 		return model.InferenceResult{}, ctx.Err()
 	}}
-	response, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	response, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 1, RequestId: "request-timeout", PageSize: 2,
 	})
 	if err != nil {
@@ -388,7 +388,7 @@ func TestGetRecommendPostsAnonymousUsesRuleOnlySources(t *testing.T) {
 			1: {Known: true, Available: true, Visibility: "public", AuthorID: 10, Category: "tech", Quality: 0.7},
 		},
 	}
-	response, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	response, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		AnonymousId: "device-1", RequestId: "request-1", PageSize: 5,
 	})
 	if err != nil {
@@ -411,7 +411,7 @@ func TestGetRecommendPostsRejectsTamperedCursorBeforeRecall(t *testing.T) {
 			return nil, nil
 		}},
 	}
-	_, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	_, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 1, RequestId: "request-1", PageSize: 2, Cursor: "tampered.cursor",
 	})
 	if !errx.Is(err, errx.ParamError) {
@@ -432,7 +432,7 @@ func TestGetSimilarPostsUsesMultiRecallAndExcludesSeed(t *testing.T) {
 			return []model.PostCandidate{knownPost(11, 2, "tech", 0.8), knownPost(12, 3, "culture", 0.7)}, nil
 		}},
 	}
-	response, err := NewGetSimilarPostsLogic(context.Background(), serviceContext).GetSimilarPosts(&pb.GetSimilarPostsReq{
+	response, err := New(context.Background(), serviceContext).GetSimilarPosts(&pb.GetSimilarPostsReq{
 		PostId: 10, Limit: 2, RequestId: "similar-1", ExperimentId: "exp-1",
 	})
 	if err != nil {
@@ -456,7 +456,7 @@ func TestGetRecommendUsersDeduplicatesAndFiltersCurrentUser(t *testing.T) {
 			return []model.UserCandidate{knownUser(7, "tech", 0.8), knownUser(8, "culture", 0.7)}, nil
 		}},
 	}
-	response, err := NewGetRecommendUsersLogic(context.Background(), serviceContext).GetRecommendUsers(&pb.GetRecommendUsersReq{
+	response, err := New(context.Background(), serviceContext).GetRecommendUsers(&pb.GetRecommendUsersReq{
 		UserId: 42, RequestId: "users-1", Limit: 2, ExperimentId: "exp-1",
 	})
 	if err != nil {
@@ -561,7 +561,7 @@ func TestGetRecommendPostsDropsUnpublishedContent(t *testing.T) {
 		},
 	}
 	serviceContext.ContentService = &fakeRecommendContentService{unpublished: map[int64]struct{}{2: {}}}
-	resp, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	resp, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 7, Scene: "home", RequestId: "req-vis", SessionId: "sess-vis", PageSize: 10,
 	})
 	if err != nil {
@@ -583,7 +583,7 @@ func TestGetRecommendPostsVisibilityUnavailableFailsClosed(t *testing.T) {
 		posts: map[int64]model.PostFeatures{1: {Known: true, Available: true, Visibility: "public", AuthorID: 10, Quality: 0.9}},
 	}
 	serviceContext.ContentService = &fakeRecommendContentService{err: errors.New("content down")}
-	_, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	_, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 7, Scene: "home", RequestId: "req-vis-fail", SessionId: "sess-vis-fail", PageSize: 10,
 	})
 	if err == nil || !errx.Is(err, errx.ServiceUnavailable) {
@@ -607,7 +607,7 @@ func TestGetRecommendPostsTreatsOptOutReadFailureAsDisabled(t *testing.T) {
 		optedOutErr: errors.New("redis down"),
 		posts:       map[int64]model.PostFeatures{1: {Known: true, Available: true, Visibility: "public", AuthorID: 10, Quality: 0.9}},
 	}
-	resp, err := NewGetRecommendPostsLogic(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
+	resp, err := New(context.Background(), serviceContext).GetRecommendPosts(&pb.GetRecommendPostsReq{
 		UserId: 7, Scene: "home", RequestId: "req-opt", SessionId: "sess-opt", PageSize: 10,
 	})
 	if err != nil {

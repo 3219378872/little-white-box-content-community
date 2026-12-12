@@ -232,7 +232,7 @@ func TestLikeLogic_Like_FirstTime(t *testing.T) {
 	commands := fakeInteractionCommandsFor(svcCtx)
 	svcCtx.InteractionCommands = commands
 
-	logic := NewLikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Like(&pb.LikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -256,7 +256,7 @@ func TestLikeLogic_Like_AlreadyLiked(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewLikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Like(&pb.LikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -283,7 +283,7 @@ func TestLikeLogic_Like_ReviveCanceledRecord(t *testing.T) {
 	commands := fakeInteractionCommandsFor(svcCtx)
 	svcCtx.InteractionCommands = commands
 
-	logic := NewLikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Like(&pb.LikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -307,7 +307,7 @@ func TestLikeLogic_Like_UpsertError(t *testing.T) {
 
 	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
 
-	logic := NewLikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	_, err := logic.Like(&pb.LikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.SystemError))
@@ -331,7 +331,7 @@ func TestLikeLogic_Like_IncrCountError(t *testing.T) {
 	svcCtx.InteractionCommands = commands
 	commands.countErr = assert.AnError
 
-	logic := NewLikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Like(&pb.LikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 	require.Nil(t, resp)
 	require.Error(t, err)
@@ -360,7 +360,7 @@ func TestLikeLogic_Like_CacheInvalidationError(t *testing.T) {
 	commands := fakeInteractionCommandsFor(svcCtx)
 	svcCtx.InteractionCommands = commands
 
-	logic := NewLikeLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.Like(&pb.LikeReq{UserId: 1, TargetId: 100, TargetType: 1})
 
 	// CORE-053：权威写入已提交，缓存失效失败不得把响应改成可重试失败。
@@ -372,7 +372,7 @@ func TestLikeLogic_Like_CacheInvalidationError(t *testing.T) {
 }
 
 func TestLikeLogic_Like_UnpublishedTarget(t *testing.T) {
-	logic := NewLikeLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		ContentService: &fakeContentService{assertFn: func(_ context.Context, _ *contentservice.AssertInteractableReq) (*contentservice.AssertInteractableResp, error) {
 			return nil, errx.NewWithCode(errx.ContentNotFound)
 		}},
@@ -383,7 +383,7 @@ func TestLikeLogic_Like_UnpublishedTarget(t *testing.T) {
 }
 
 func TestLikeLogic_Like_CommentOnUnpublishedParent(t *testing.T) {
-	logic := NewLikeLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		ContentService: &fakeContentService{assertFn: func(_ context.Context, in *contentservice.AssertInteractableReq) (*contentservice.AssertInteractableResp, error) {
 			if in.TargetType != 2 || in.TargetId != 21 {
 				t.Fatalf("unexpected target %+v", in)
@@ -397,7 +397,7 @@ func TestLikeLogic_Like_CommentOnUnpublishedParent(t *testing.T) {
 }
 
 func TestLikeLogic_Like_InvalidParam(t *testing.T) {
-	logic := NewLikeLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 
 	cases := []*pb.LikeReq{
 		{UserId: 0, TargetId: 100, TargetType: 1},

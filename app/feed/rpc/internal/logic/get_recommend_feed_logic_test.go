@@ -77,7 +77,7 @@ func TestGetRecommendFeedLogic_EnrichesRecommendationAndFiltersMissingPosts(t *t
 		},
 	}, nil).Once()
 
-	logic := NewGetRecommendFeedLogic(ctx, &svc.ServiceContext{
+	logic := New(ctx, &svc.ServiceContext{
 		ContentService: contentSvc, RecommendService: recommendSvc,
 	})
 	resp, err := logic.GetRecommendFeed(&pb.GetRecommendFeedReq{
@@ -130,7 +130,7 @@ func TestGetRecommendFeedLogic_RecommendFailureUsesInterleavedFallback(t *testin
 		Posts: []*contentservice.PostInfo{{Id: 22, AuthorId: 202, Status: 1}, {Id: 23, AuthorId: 203, Status: 1}},
 	}, nil).Once()
 
-	logic := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		Config: config.Config{CursorSecret: "cursor-secret"}, ContentService: contentSvc, RecommendService: recommendSvc, FallbackStates: newMemoryFallbackStates(),
 	})
 	contentSvc.On("GetPostsByIds", mock.Anything, mock.Anything).Return(&contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{
@@ -183,7 +183,7 @@ func TestGetRecommendFeedLogic_FallbackCursorContinuesWithoutRecommend(t *testin
 		Posts: []*contentservice.PostInfo{{Id: 32, Status: 1}},
 	}, nil).Once()
 
-	logic := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		Config: config.Config{CursorSecret: "cursor-secret"}, ContentService: contentSvc, FallbackStates: states,
 	})
 	contentSvc.On("GetPostsByIds", mock.Anything, mock.Anything).Return(&contentservice.GetPostsByIdsResp{Posts: []*contentservice.PostInfo{{Id: 31, Status: 1}, {Id: 32, Status: 1}}}, nil).Once()
@@ -206,7 +206,7 @@ func TestGetRecommendFeedLogic_EnrichmentFailureClosesRequest(t *testing.T) {
 	}, nil).Once()
 	contentSvc.On("GetPostsByIds", mock.Anything, &contentservice.GetPostsByIdsReq{PostIds: []int64{41}}).Return(nil, errors.New("content unavailable")).Once()
 
-	logic := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{
+	logic := New(context.Background(), &svc.ServiceContext{
 		Config: config.Config{CursorSecret: "cursor-secret"}, ContentService: contentSvc, RecommendService: recommendSvc,
 	})
 	resp, err := logic.GetRecommendFeed(&pb.GetRecommendFeedReq{UserId: 1, RequestId: "req-3", PageSize: 2})
@@ -220,7 +220,7 @@ func TestGetRecommendFeedLogic_EnrichmentFailureClosesRequest(t *testing.T) {
 func TestGetRecommendFeedLogic_AllFallbackSourcesFail(t *testing.T) {
 	contentSvc := new(mockContentService)
 	contentSvc.On("GetPostList", mock.Anything, mock.Anything).Return(nil, errors.New("content unavailable")).Twice()
-	logic := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{ContentService: contentSvc})
+	logic := New(context.Background(), &svc.ServiceContext{ContentService: contentSvc})
 
 	resp, err := logic.GetRecommendFeed(&pb.GetRecommendFeedReq{AnonymousId: "device", RequestId: "req-4", PageSize: 2})
 
@@ -243,7 +243,7 @@ func TestGetRecommendFeedLogic_InvalidInput(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			logic := NewGetRecommendFeedLogic(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "cursor-secret"}})
+			logic := New(context.Background(), &svc.ServiceContext{Config: config.Config{CursorSecret: "cursor-secret"}})
 			resp, err := logic.GetRecommendFeed(tt.req)
 
 			require.Nil(t, resp)

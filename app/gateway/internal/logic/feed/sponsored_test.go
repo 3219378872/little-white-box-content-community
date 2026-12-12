@@ -59,7 +59,7 @@ func slot(id string, afterIndex int32) *adpb.SponsoredSlot {
 
 func recommend(t *testing.T, svcCtx *svc.ServiceContext, adSlots int32) (*types.GetRecommendFeedResp, string) {
 	t.Helper()
-	resp, err := NewGetRecommendFeedLogic(context.Background(), svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
+	resp, err := New(context.Background(), svcCtx).GetRecommendFeed(&types.GetRecommendFeedReq{
 		AnonymousId: "anon", SessionId: "sess", RequestId: "r1", PageSize: 6, AdSlots: adSlots,
 	})
 	require.NoError(t, err)

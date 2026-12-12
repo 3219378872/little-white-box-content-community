@@ -19,7 +19,7 @@ func TestGetLikeListLogic_GetLikeList_DefaultsPagination(t *testing.T) {
 		Return([]int64{100, 90}, int64(2), nil).
 		Once()
 
-	logic := NewGetLikeListLogic(context.Background(), &svc.ServiceContext{LikeRecordModel: likeModel})
+	logic := New(context.Background(), &svc.ServiceContext{LikeRecordModel: likeModel})
 	resp, err := logic.GetLikeList(&pb.GetLikeListReq{UserId: 1, Page: 0, PageSize: 0})
 	require.NoError(t, err)
 	assert.Equal(t, []int64{100, 90}, resp.PostIds)
@@ -34,7 +34,7 @@ func TestGetLikeListLogic_GetLikeList_ClampsOversizedPageSizeToMax(t *testing.T)
 		Return([]int64{1}, int64(1), nil).
 		Once()
 
-	logic := NewGetLikeListLogic(context.Background(), &svc.ServiceContext{LikeRecordModel: likeModel})
+	logic := New(context.Background(), &svc.ServiceContext{LikeRecordModel: likeModel})
 	_, err := logic.GetLikeList(&pb.GetLikeListReq{UserId: 1, Page: 1, PageSize: 101})
 	require.NoError(t, err)
 	likeModel.AssertExpectations(t)

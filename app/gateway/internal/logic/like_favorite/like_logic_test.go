@@ -34,7 +34,7 @@ func TestLike_Success(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewLikeLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Like(&types.LikeReq{TargetId: 100, TargetType: 1})
 	if err != nil {
@@ -58,7 +58,7 @@ func TestLike_RPCError(t *testing.T) {
 	}
 
 	ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 42})
-	l := NewLikeLogic(ctx, svcCtx)
+	l := New(ctx, svcCtx)
 
 	_, err := l.Like(&types.LikeReq{TargetId: 100, TargetType: 1})
 	if err == nil {

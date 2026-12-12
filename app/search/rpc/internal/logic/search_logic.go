@@ -1,12 +1,9 @@
 package logic
 
 import (
-	"context"
-
 	"golang.org/x/sync/errgroup"
 
 	"esx/app/search/rpc/internal/store"
-	"esx/app/search/rpc/internal/svc"
 	"esx/app/user/rpc/userservice"
 	pb "esx/kitex_gen/search"
 	"esx/pkg/errx"
@@ -14,25 +11,9 @@ import (
 	"esx/pkg/logging"
 )
 
-// SearchLogic 承载 Search 接口的业务逻辑；每个请求新建一个实例。
-type SearchLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSearchLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSearchLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SearchLogic {
-	return &SearchLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 综合搜索：帖子（含可见性回源）、用户、标签三路并行；帖子失败则取消其余分支并整体失败
 // （DISC-022/041），用户或标签失败降级（DISC-023）。
-func (l *SearchLogic) Search(in *pb.SearchReq) (*pb.SearchResp, error) {
+func (l *Logic) Search(in *pb.SearchReq) (*pb.SearchResp, error) {
 	if in == nil || !validPage(in.Page, in.PageSize) {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

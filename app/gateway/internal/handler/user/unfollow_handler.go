@@ -20,7 +20,7 @@ func UnfollowHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := user.NewUnfollowLogic(ctx, svcCtx)
+		l := user.New(ctx, svcCtx)
 		resp, err := l.Unfollow(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

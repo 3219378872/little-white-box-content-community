@@ -66,7 +66,7 @@ func createPostImages(images, verifiedURLs []string) ([]string, error) {
 
 // Existing URLs are a compatibility boundary for the same author's post, not
 // an alternative authorization path for adding media from arbitrary URLs.
-func (l *UpdatePostLogic) mergePostMedia(in *pb.UpdatePostReq, post *model.Post, verifiedURLs []string, fields map[string]any) error {
+func (l *Logic) mergePostMedia(in *pb.UpdatePostReq, post *model.Post, verifiedURLs []string, fields map[string]any) error {
 	imagesProvided := in.ImagesProvided || in.Images != nil
 	idsProvided := in.MediaIdsProvided || in.MediaIds != nil
 	if !imagesProvided && !idsProvided {

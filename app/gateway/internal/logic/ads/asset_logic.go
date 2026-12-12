@@ -1,12 +1,10 @@
 package ads
 
 import (
-	"context"
 	"encoding/base64"
 	"io"
 
 	"esx/app/ad/rpc/adservice"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/app/review/rpc/reviewservice"
 	"esx/pkg/adpolicy"
@@ -16,16 +14,8 @@ import (
 // MaxAssetBytes 与 ad-rpc 私有存储上限一致（受内部 gRPC 单消息上限约束）。
 const MaxAssetBytes int64 = 2 << 20
 
-// UploadAdAssetLogic 承载 UploadAdAsset 接口的业务逻辑；每个请求新建一个实例。
-type UploadAdAssetLogic struct{ base }
-
-// NewUploadAdAssetLogic 绑定请求上下文与服务依赖。
-func NewUploadAdAssetLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UploadAdAssetLogic {
-	return &UploadAdAssetLogic{newBase(ctx, svcCtx)}
-}
-
 // UploadAdAsset 把素材或证件写入私有存储；未过审素材不经公开地址访问（ADS-015）。
-func (l *UploadAdAssetLogic) UploadAdAsset(req *types.UploadAdAssetReq, file io.Reader, fileName, idempotencyKey string) (*types.AdAssetResp, error) {
+func (l *Logic) UploadAdAsset(req *types.UploadAdAssetReq, file io.Reader, fileName, idempotencyKey string) (*types.AdAssetResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -53,16 +43,8 @@ func (l *UploadAdAssetLogic) UploadAdAsset(req *types.UploadAdAssetReq, file io.
 	}, nil
 }
 
-// GetAdAssetLogic 承载 GetAdAsset 接口的业务逻辑；每个请求新建一个实例。
-type GetAdAssetLogic struct{ base }
-
-// NewGetAdAssetLogic 绑定请求上下文与服务依赖。
-func NewGetAdAssetLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetAdAssetLogic {
-	return &GetAdAssetLogic{newBase(ctx, svcCtx)}
-}
-
 // GetAdAsset 只向本人返回私有素材或证件（ADS-040）。
-func (l *GetAdAssetLogic) GetAdAsset(req *types.GetAdAssetReq) (*types.AdAssetContentResp, error) {
+func (l *Logic) GetAdAsset(req *types.GetAdAssetReq) (*types.AdAssetContentResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -81,16 +63,8 @@ func AssetContent(resp *adservice.ReadAssetResp) *types.AdAssetContentResp {
 	}
 }
 
-// ListAdPoliciesLogic 承载 ListAdPolicies 接口的业务逻辑；每个请求新建一个实例。
-type ListAdPoliciesLogic struct{ base }
-
-// NewListAdPoliciesLogic 绑定请求上下文与服务依赖。
-func NewListAdPoliciesLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ListAdPoliciesLogic {
-	return &ListAdPoliciesLogic{newBase(ctx, svcCtx)}
-}
-
 // ListAdPolicies 返回政策码、演示市场与行业，供控制台与工作台本地化展示。
-func (l *ListAdPoliciesLogic) ListAdPolicies(*types.ListAdPoliciesReq) (*types.ListAdPoliciesResp, error) {
+func (l *Logic) ListAdPolicies(*types.ListAdPoliciesReq) (*types.ListAdPoliciesResp, error) {
 	if _, err := l.userID(); err != nil {
 		return nil, err
 	}

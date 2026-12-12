@@ -16,7 +16,7 @@ import (
 
 func TestLoginLockAtomicWindowIntegration(t *testing.T) {
 	ctx := context.Background()
-	l := NewLoginLogic(ctx, &svc.ServiceContext{RedisClient: testEnv.Redis})
+	l := New(ctx, &svc.ServiceContext{RedisClient: testEnv.Redis})
 	const id int64 = 990041
 	key := loginLockKey(id)
 	_, err := testEnv.Redis.DelCtx(ctx, key)
@@ -64,7 +64,7 @@ func TestLoginLockCollationIdentityIntegration(t *testing.T) {
 	alias, err := testSvcCtx.UserProfileModel.FindOneByUsername(ctx, "LOCKALICE")
 	require.NoError(t, err)
 	require.Equal(t, id, alias.Id)
-	l := NewLoginLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	for range loginLockMaxAttempts {
 		_, err = l.Login(&pb.LoginReq{Username: "LockAlice", Password: "wrong", LoginType: 1})
 		require.True(t, errx.Is(err, errx.PasswordError), "%v", err)

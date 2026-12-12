@@ -20,7 +20,7 @@ func DeletePostV2Handler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := posts.NewDeletePostV2Logic(ctx, svcCtx)
+		l := posts.New(ctx, svcCtx)
 		resp, err := l.DeletePostV2(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

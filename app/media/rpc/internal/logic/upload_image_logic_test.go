@@ -33,7 +33,7 @@ func TestUploadImageLogic_Success(t *testing.T) {
 	}
 
 	stream := unitImageStreamFromBytes(ctx, 4001, "hello.jpg", "idem-img-1", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	require.NoError(t, l.UploadImage(stream))
 
 	// 响应：压缩后尺寸、原始与缩略 URL。
@@ -103,7 +103,7 @@ func TestUploadImageLogic_IdempotentRetryReturnsExistingAndCleansOrphans(t *test
 	}
 
 	stream := unitImageStreamFromBytes(ctx, 4002, "retry.jpg", "idem-retry-1", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
 	require.NoError(t, l.UploadImage(stream))
 
 	// 返回已有记录而不是本次上传的行。
@@ -141,7 +141,7 @@ func TestUploadImageLogic_IdempotentRetryToleratesOrphanDeleteFailure(t *testing
 	}
 
 	stream := unitImageStreamFromBytes(ctx, 4003, "again.jpg", "idem-retry-2", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
 	// 孤儿对象删除失败不影响已提交的成功响应，并进入可靠 outbox。
 	require.NoError(t, l.UploadImage(stream))
 	require.NotNil(t, stream.resp)
@@ -170,7 +170,7 @@ func TestUploadImageLogic_RetryFindExistingFailed(t *testing.T) {
 	}
 
 	stream := unitImageStreamFromBytes(ctx, 4004, "gone.jpg", "idem-retry-3", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.SystemError)
 }
 
@@ -178,7 +178,7 @@ func TestUploadImageLogic_UserIdInvalid(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{}
 	stream := unitImageStreamFromBytes(ctx, 0, "anon.jpg", "idem-u0", []byte("abc"), 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.ParamError)
 	assert.Empty(t, store.putCalls)
 }
@@ -188,7 +188,7 @@ func TestUploadImageLogic_IdempotencyKeyTooLong(t *testing.T) {
 	store := &unitObjectStorage{}
 	longKey := strings.Repeat("k", 129)
 	stream := unitImageStreamFromBytes(ctx, 4005, "long-key.jpg", longKey, []byte("abc"), 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.ParamError)
 	assert.Empty(t, store.putCalls)
 }
@@ -198,7 +198,7 @@ func TestUploadImageLogic_TypeNotAllowed(t *testing.T) {
 	data := append([]byte{0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34}, make([]byte, 1024)...)
 	store := &unitObjectStorage{}
 	stream := unitImageStreamFromBytes(ctx, 4006, "doc.pdf", "idem-pdf", data, 512)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.FileTypeNotAllowed)
 	assert.Empty(t, store.putCalls)
 }
@@ -210,7 +210,7 @@ func TestUploadImageLogic_CorruptBodyRejectedAsUnsupported(t *testing.T) {
 	data := unitCorruptPNG(t)
 	store := &unitObjectStorage{}
 	stream := unitImageStreamFromBytes(ctx, 4007, "broken.png", "idem-png", data, 512)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.FileTypeNotAllowed)
 	assert.Empty(t, store.putCalls)
 }
@@ -220,7 +220,7 @@ func TestUploadImageLogic_UndecodableHeaderRejectedAsUnsupported(t *testing.T) {
 	data := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, make([]byte, 256)...)
 	store := &unitObjectStorage{}
 	stream := unitImageStreamFromBytes(ctx, 4007, "broken.jpg", "idem-jpg", data, 512)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.FileTypeNotAllowed)
 	assert.Empty(t, store.putCalls)
 }
@@ -230,7 +230,7 @@ func TestUploadImageLogic_RejectsOversizedPixelDimensionsBeforeDecode(t *testing
 	data := unitOversizedPNGHeader(5001, 5000)
 	store := &unitObjectStorage{}
 	stream := unitImageStreamFromBytes(ctx, 4007, "oversized.png", "idem-pixels", data, 512)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.FileTooLarge)
 	assert.Empty(t, store.putCalls)
 }
@@ -240,7 +240,7 @@ func TestUploadImageLogic_PutOriginalFailed(t *testing.T) {
 	data := unitTestJPEG(t, 16, 16)
 	store := &unitObjectStorage{putErrOn: 1}
 	stream := unitImageStreamFromBytes(ctx, 4008, "fail-original.jpg", "idem-put1", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.UploadFailed)
 	assert.Empty(t, store.putCalls)
 }
@@ -250,7 +250,7 @@ func TestUploadImageLogic_PutThumbnailFailed(t *testing.T) {
 	data := unitTestJPEG(t, 16, 16)
 	store := &unitObjectStorage{putErrOn: 2}
 	stream := unitImageStreamFromBytes(ctx, 4009, "fail-thumb.jpg", "idem-put2", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.UploadFailed)
 	// 原图已上传成功、缩略图失败：立即补偿删除原图。
 	assert.Len(t, store.putCalls, 1)
@@ -268,7 +268,7 @@ func TestUploadImageLogic_CreateMediaIdempotencyConflict(t *testing.T) {
 		},
 	}
 	stream := unitImageStreamFromBytes(ctx, 4010, "conflict.jpg", "idem-conflict", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.IdempotencyConflict)
 	// 上传已完成但落库被拒：两个未提交对象都立即补偿删除。
 	assert.Len(t, store.putCalls, 2)
@@ -286,7 +286,7 @@ func TestUploadImageLogic_CreateMediaUnexpectedError(t *testing.T) {
 		},
 	}
 	stream := unitImageStreamFromBytes(ctx, 4011, "dberr.jpg", "idem-dberr", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.SystemError)
 	assert.Len(t, store.deleteKeys, 2)
 }
@@ -297,7 +297,7 @@ func TestUploadImageLogic_CommandModelMissing(t *testing.T) {
 	data := unitTestJPEG(t, 16, 16)
 	store := &unitObjectStorage{}
 	stream := unitImageStreamFromBytes(ctx, 4012, "nomodel.jpg", "idem-nomodel", data, 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, nil, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, nil, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.SystemError)
 	assert.Empty(t, store.putCalls)
 }
@@ -308,7 +308,7 @@ func TestUploadImageLogic_TempSinkUnavailable(t *testing.T) {
 	cfg.Upload.MaxImageSize = 0 // 非法 limit：NewTempSink 直接失败。
 	store := &unitObjectStorage{}
 	stream := unitImageStreamFromBytes(ctx, 4013, "nosink.jpg", "idem-nosink", []byte("abc"), 256)
-	l := NewUploadImageLogic(ctx, unitSvcCtx(cfg, &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(cfg, &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadImage(stream), errx.SystemError)
 	assert.Empty(t, store.putCalls)
 }

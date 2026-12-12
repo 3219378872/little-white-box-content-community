@@ -52,13 +52,13 @@ func (f *fakeAssistant) SubscribeRunEvents(ctx context.Context, req *assistantse
 }
 
 func TestPostAssistantMessageRequiresAuthAndConsentPath(t *testing.T) {
-	logic := NewPostAssistantMessageLogic(context.Background(), &svc.ServiceContext{AssistantService: &fakeAssistant{}})
+	logic := New(context.Background(), &svc.ServiceContext{AssistantService: &fakeAssistant{}})
 	if _, err := logic.PostAssistantMessage(&types.PostAssistantMessageReq{Message: "hello"}); !errx.Is(err, errx.LoginRequired) {
 		t.Fatalf("want login, got %v", err)
 	}
 	ctx := jwtx.WithUserIdContext(context.Background(), 7)
 	fake := &fakeAssistant{}
-	logic = NewPostAssistantMessageLogic(ctx, &svc.ServiceContext{AssistantService: fake})
+	logic = New(ctx, &svc.ServiceContext{AssistantService: fake})
 	resp, err := logic.PostAssistantMessage(&types.PostAssistantMessageReq{Message: "hello", RequestId: "r1"})
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestPostAssistantMessageRequiresAuthAndConsentPath(t *testing.T) {
 func TestAssistantRunEventsStreams(t *testing.T) {
 	ctx := jwtx.WithUserIdContext(context.Background(), 7)
 	fake := &fakeAssistant{}
-	logic := NewAssistantRunEventsLogic(ctx, &svc.ServiceContext{AssistantService: fake})
+	logic := New(ctx, &svc.ServiceContext{AssistantService: fake})
 	client := make(chan *types.AssistantRunEvent, 8)
 	if err := logic.AssistantRunEvents(&types.AssistantRunEventsReq{Id: 9, AfterSeq: 17}, client); err != nil {
 		t.Fatal(err)

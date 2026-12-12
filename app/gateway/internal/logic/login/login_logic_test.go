@@ -81,7 +81,7 @@ func TestLoginLogic(t *testing.T) {
 				tt.setupMock(userSvc)
 			}
 			svcCtx := newUnitSvcCtx(userSvc)
-			logic := NewLoginLogic(context.Background(), svcCtx)
+			logic := New(context.Background(), svcCtx)
 
 			resp, err := logic.Login(tt.req)
 

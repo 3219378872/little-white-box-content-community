@@ -240,21 +240,21 @@ func runCommitSafetyUpload(t *testing.T, ctx context.Context, sc *svc.ServiceCon
 	switch kind {
 	case "image":
 		s := unitImageStreamFromBytes(ctx, 77, "a.jpg", key, unitTestJPEG(t, 32, 24), 256)
-		err := NewUploadImageLogic(ctx, sc).UploadImage(s)
+		err := New(ctx, sc).UploadImage(s)
 		if s.resp != nil {
 			return s.resp.Media, err
 		}
 		return nil, err
 	case "video":
 		s := unitVideoStreamFromBytes(ctx, 77, "a.mp4", key, unitTestMP4(), 64)
-		err := NewUploadVideoLogic(ctx, sc).UploadVideo(s)
+		err := New(ctx, sc).UploadVideo(s)
 		if s.resp != nil {
 			return s.resp.Media, err
 		}
 		return nil, err
 	default:
 		s := unitAudioStreamFromBytes(ctx, 77, "a.wav", key, unitTestWAV(), 64)
-		err := NewUploadAudioLogic(ctx, sc).UploadAudio(s)
+		err := New(ctx, sc).UploadAudio(s)
 		if s.resp != nil {
 			return s.resp.Media, err
 		}

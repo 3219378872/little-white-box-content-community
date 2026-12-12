@@ -84,7 +84,7 @@ func TestUploadImage_Success(t *testing.T) {
 	data := encodeTestJPEG(t, 1500, 1000)
 	stream := streamFromBytes(ctx, 4001, "hello.jpg", data, 64*1024)
 
-	l := NewUploadImageLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	require.NoError(t, l.UploadImage(stream))
 
 	require.NotNil(t, stream.resp)
@@ -103,7 +103,7 @@ func TestUploadImage_MetaMissing(t *testing.T) {
 			{Data: &pb.UploadImageReq_Chunk{Chunk: []byte("hello")}},
 		},
 	}
-	l := NewUploadImageLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	err := l.UploadImage(stream)
 	assertBizError(t, err, errx.MediaMetaMissing)
 }
@@ -113,7 +113,7 @@ func TestUploadImage_SizeExceeded(t *testing.T) {
 	data := bytes.Repeat([]byte{0xFF, 0xD8, 0xFF, 0xE0}, 11*256*1024)
 	stream := streamFromBytes(ctx, 4002, "big.jpg", data, 1024*1024)
 
-	l := NewUploadImageLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	err := l.UploadImage(stream)
 	assertBizError(t, err, errx.FileTooLarge)
 }
@@ -123,7 +123,7 @@ func TestUploadImage_TypeNotAllowed(t *testing.T) {
 	data := append([]byte{0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34}, bytes.Repeat([]byte{0x00}, 1024)...)
 	stream := streamFromBytes(ctx, 4003, "doc.pdf", data, 512)
 
-	l := NewUploadImageLogic(ctx, testSvcCtx)
+	l := New(ctx, testSvcCtx)
 	err := l.UploadImage(stream)
 	assertBizError(t, err, errx.FileTypeNotAllowed)
 }

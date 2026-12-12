@@ -24,7 +24,7 @@ func (f *fakePostListContentService) GetPostList(ctx context.Context, in *conten
 	return f.getPostListFn(ctx, in, opts...)
 }
 
-func newLogic(t *testing.T, ctx context.Context, expectedUserId int64) *GetPostListLogic {
+func newLogic(t *testing.T, ctx context.Context, expectedUserId int64) *Logic {
 	t.Helper()
 
 	svcCtx := &svc.ServiceContext{
@@ -58,7 +58,7 @@ func newLogic(t *testing.T, ctx context.Context, expectedUserId int64) *GetPostL
 		},
 	}
 
-	return NewGetPostListLogic(ctx, svcCtx)
+	return New(ctx, svcCtx)
 }
 
 func TestGetPostList_AnonymousContext_ReturnsPublicData(t *testing.T) {

@@ -68,7 +68,7 @@ func TestGetPost_ReturnsStatusAndRevision(t *testing.T) {
 			},
 		},
 	}
-	logic := NewGetPostLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.GetPost(&types.GetPostReq{PostId: 11})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -96,7 +96,7 @@ func TestGetPost_AuthenticatedFillsViewerState(t *testing.T) {
 		},
 	}
 	ctx := jwtx.WithUserIdContext(context.Background(), 42)
-	logic := NewGetPostLogic(ctx, svcCtx)
+	logic := New(ctx, svcCtx)
 	resp, err := logic.GetPost(&types.GetPostReq{PostId: 11})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -126,7 +126,7 @@ func TestGetPost_HydratesAuthorProfile(t *testing.T) {
 			},
 		},
 	}
-	resp, err := NewGetPostLogic(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
+	resp, err := New(context.Background(), svcCtx).GetPost(&types.GetPostReq{PostId: 11})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

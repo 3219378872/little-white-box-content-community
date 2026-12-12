@@ -15,5 +15,5 @@ func NewBehaviorServiceServer(ctx *svc.ServiceContext) *BehaviorServiceServer {
 	return &BehaviorServiceServer{svcCtx: ctx}
 }
 func (s *BehaviorServiceServer) RecordEvents(ctx context.Context, req *pb.RecordEventsReq) (*pb.RecordEventsResp, error) {
-	return logic.NewRecordEventsLogic(ctx, s.svcCtx).RecordEvents(req)
+	return logic.New(ctx, s.svcCtx).RecordEvents(req)
 }

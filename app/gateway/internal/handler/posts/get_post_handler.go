@@ -20,7 +20,7 @@ func GetPostHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := posts.NewGetPostLogic(ctx, svcCtx)
+		l := posts.New(ctx, svcCtx)
 		resp, err := l.GetPost(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

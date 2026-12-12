@@ -28,7 +28,7 @@ func TestUploadVideoLogic_Success(t *testing.T) {
 	}
 
 	stream := unitVideoStreamFromBytes(ctx, 5001, "clip.mp4", "idem-vid-1", data, 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	require.NoError(t, l.UploadVideo(stream))
 
 	require.NotNil(t, stream.resp)
@@ -86,7 +86,7 @@ func TestUploadVideoLogic_IdempotentRetryReturnsExistingAndCleansOrphans(t *test
 	}
 
 	stream := unitVideoStreamFromBytes(ctx, 5002, "retry.mp4", "idem-vid-retry", data, 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), mediaModel, commandModel, store))
 	require.NoError(t, l.UploadVideo(stream))
 
 	require.NotNil(t, stream.resp)
@@ -104,7 +104,7 @@ func TestUploadVideoLogic_UserIdInvalid(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{}
 	stream := unitVideoStreamFromBytes(ctx, -1, "anon.mp4", "idem-vu0", unitTestMP4(), 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.ParamError)
 	assert.Empty(t, store.putCalls)
 }
@@ -113,7 +113,7 @@ func TestUploadVideoLogic_IdempotencyKeyTooLong(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{}
 	stream := unitVideoStreamFromBytes(ctx, 5003, "long-key.mp4", strings.Repeat("k", 200), unitTestMP4(), 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.ParamError)
 	assert.Empty(t, store.putCalls)
 }
@@ -123,7 +123,7 @@ func TestUploadVideoLogic_TypeNotAllowed(t *testing.T) {
 	data := append([]byte{0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34}, make([]byte, 512)...)
 	store := &unitObjectStorage{}
 	stream := unitVideoStreamFromBytes(ctx, 5004, "doc.pdf", "idem-vpdf", data, 256)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.FileTypeNotAllowed)
 	assert.Empty(t, store.putCalls)
 }
@@ -132,7 +132,7 @@ func TestUploadVideoLogic_PutFailed(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{putErrOn: 1}
 	stream := unitVideoStreamFromBytes(ctx, 5005, "fail.mp4", "idem-vput", unitTestMP4(), 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.UploadFailed)
 	assert.Empty(t, store.putCalls)
 }
@@ -147,7 +147,7 @@ func TestUploadVideoLogic_CreateMediaIdempotencyConflict(t *testing.T) {
 		},
 	}
 	stream := unitVideoStreamFromBytes(ctx, 5006, "conflict.mp4", "idem-vconflict", unitTestMP4(), 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.IdempotencyConflict)
 	assert.Len(t, store.putCalls, 1)
 	assert.Len(t, store.deleteKeys, 1)
@@ -163,7 +163,7 @@ func TestUploadVideoLogic_CreateMediaUnexpectedError(t *testing.T) {
 		},
 	}
 	stream := unitVideoStreamFromBytes(ctx, 5007, "dberr.mp4", "idem-vdberr", unitTestMP4(), 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, commandModel, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.SystemError)
 	assert.Len(t, store.deleteKeys, 1)
 }
@@ -173,7 +173,7 @@ func TestUploadVideoLogic_CommandModelMissing(t *testing.T) {
 	ctx := context.Background()
 	store := &unitObjectStorage{}
 	stream := unitVideoStreamFromBytes(ctx, 5008, "nomodel.mp4", "idem-vnomodel", unitTestMP4(), 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, nil, store))
+	l := New(ctx, unitSvcCtx(unitUploadConfig(), &fakeMediaModel{}, nil, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.SystemError)
 	assert.Empty(t, store.putCalls)
 }
@@ -184,7 +184,7 @@ func TestUploadVideoLogic_TempSinkUnavailable(t *testing.T) {
 	cfg.Upload.MaxVideoSize = 0 // 非法 limit：NewTempSink 直接失败。
 	store := &unitObjectStorage{}
 	stream := unitVideoStreamFromBytes(ctx, 5009, "nosink.mp4", "idem-vnosink", unitTestMP4(), 64)
-	l := NewUploadVideoLogic(ctx, unitSvcCtx(cfg, &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
+	l := New(ctx, unitSvcCtx(cfg, &fakeMediaModel{}, &fakeMediaCommandModel{}, store))
 	unitAssertBiz(t, l.UploadVideo(stream), errx.SystemError)
 	assert.Empty(t, store.putCalls)
 }

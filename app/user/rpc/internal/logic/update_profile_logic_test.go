@@ -46,7 +46,7 @@ func TestUpdateProfileLogic(t *testing.T) {
 				tt.setupMock(pm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil)
-			logic := NewUpdateProfileLogic(context.Background(), svcCtx)
+			logic := New(context.Background(), svcCtx)
 
 			resp, err := logic.UpdateProfile(tt.req)
 

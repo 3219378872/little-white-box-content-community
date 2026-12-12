@@ -1,30 +1,17 @@
 package logic
 
 import (
-	"context"
+	"strings"
+
 	"esx/app/message/rpc/internal/model"
-	"esx/app/message/rpc/internal/svc"
 	pb "esx/kitex_gen/message"
 	"esx/pkg/errx"
-	"strings"
 
 	"esx/pkg/logging"
 )
 
-// SendMessageLogic 承载 SendMessage 接口的业务逻辑；每个请求新建一个实例。
-type SendMessageLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSendMessageLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSendMessageLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SendMessageLogic {
-	return &SendMessageLogic{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
-}
-
 // 发送私信
-func (l *SendMessageLogic) SendMessage(in *pb.SendMessageReq) (*pb.SendMessageResp, error) {
+func (l *Logic) SendMessage(in *pb.SendMessageReq) (*pb.SendMessageResp, error) {
 	if in == nil {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

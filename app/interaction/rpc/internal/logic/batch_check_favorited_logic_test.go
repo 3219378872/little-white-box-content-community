@@ -25,7 +25,7 @@ func TestBatchCheckFavoritedLogic_BatchCheckFavorited_Success(t *testing.T) {
 		Return(map[int64]bool{10: true, 20: false}, nil).
 		Once()
 
-	logic := NewBatchCheckFavoritedLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	resp, err := logic.BatchCheckFavorited(
 		&pb.BatchCheckFavoritedReq{UserId: 1, PostIds: []int64{10, 20, 30}})
 	require.NoError(t, err)
@@ -37,7 +37,7 @@ func TestBatchCheckFavoritedLogic_BatchCheckFavorited_Success(t *testing.T) {
 }
 
 func TestBatchCheckFavoritedLogic_BatchCheckFavorited_Empty(t *testing.T) {
-	logic := NewBatchCheckFavoritedLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	resp, err := logic.BatchCheckFavorited(
 		&pb.BatchCheckFavoritedReq{UserId: 1, PostIds: []int64{}})
 	require.NoError(t, err)
@@ -46,7 +46,7 @@ func TestBatchCheckFavoritedLogic_BatchCheckFavorited_Empty(t *testing.T) {
 }
 
 func TestBatchCheckFavoritedLogic_BatchCheckFavorited_TooMany(t *testing.T) {
-	logic := NewBatchCheckFavoritedLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	ids := make([]int64, validator.MaxBatchQueryIds+1)
 	_, err := logic.BatchCheckFavorited(
 		&pb.BatchCheckFavoritedReq{UserId: 1, PostIds: ids})
@@ -55,7 +55,7 @@ func TestBatchCheckFavoritedLogic_BatchCheckFavorited_TooMany(t *testing.T) {
 }
 
 func TestBatchCheckFavoritedLogic_BatchCheckFavorited_InvalidUser(t *testing.T) {
-	logic := NewBatchCheckFavoritedLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	_, err := logic.BatchCheckFavorited(
 		&pb.BatchCheckFavoritedReq{UserId: 0, PostIds: []int64{10}})
 	require.Error(t, err)
@@ -73,7 +73,7 @@ func TestBatchCheckFavoritedLogic_BatchCheckFavorited_QueryError(t *testing.T) {
 		Return(nil, assert.AnError).
 		Once()
 
-	logic := NewBatchCheckFavoritedLogic(context.Background(), svcCtx)
+	logic := New(context.Background(), svcCtx)
 	_, err := logic.BatchCheckFavorited(
 		&pb.BatchCheckFavoritedReq{UserId: 1, PostIds: []int64{10}})
 	require.Error(t, err)

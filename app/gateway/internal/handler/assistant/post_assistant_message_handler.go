@@ -20,7 +20,7 @@ func PostAssistantMessageHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewPostAssistantMessageLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.PostAssistantMessage(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

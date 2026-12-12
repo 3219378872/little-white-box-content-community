@@ -20,7 +20,7 @@ func ClaimReviewTaskHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := review.NewClaimReviewTaskLogic(ctx, svcCtx)
+		l := review.New(ctx, svcCtx)
 		resp, err := l.ClaimReviewTask(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

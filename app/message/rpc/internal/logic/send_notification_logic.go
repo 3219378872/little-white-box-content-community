@@ -1,32 +1,19 @@
 package logic
 
 import (
-	"context"
 	"database/sql"
-	"esx/app/message/rpc/internal/model"
-	"esx/app/message/rpc/internal/svc"
-	pb "esx/kitex_gen/message"
 	"strings"
+
+	"esx/app/message/rpc/internal/model"
+	pb "esx/kitex_gen/message"
 
 	"esx/pkg/errx"
 
 	"esx/pkg/logging"
 )
 
-// SendNotificationLogic 承载 SendNotification 接口的业务逻辑；每个请求新建一个实例。
-type SendNotificationLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSendNotificationLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSendNotificationLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SendNotificationLogic {
-	return &SendNotificationLogic{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
-}
-
 // 发送系统通知
-func (l *SendNotificationLogic) SendNotification(in *pb.SendNotificationReq) (*pb.SendNotificationResp, error) {
+func (l *Logic) SendNotification(in *pb.SendNotificationReq) (*pb.SendNotificationResp, error) {
 	title := strings.TrimSpace(in.Title)
 	content := strings.TrimSpace(in.Content)
 	if in.UserId <= 0 ||

@@ -20,7 +20,7 @@ func UpdateAdHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := ads.NewUpdateAdLogic(ctx, svcCtx)
+		l := ads.New(ctx, svcCtx)
 		resp, err := l.UpdateAd(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

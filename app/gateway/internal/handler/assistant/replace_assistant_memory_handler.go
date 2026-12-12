@@ -20,7 +20,7 @@ func ReplaceAssistantMemoryHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewReplaceAssistantMemoryLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.ReplaceAssistantMemory(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

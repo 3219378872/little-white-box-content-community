@@ -32,20 +32,20 @@ func TestGetUserTagsReturnsTagsOrderedByWeight(t *testing.T) {
 			{UserId: 7, TagName: "go-zero", Weight: 1},
 		},
 	}}}
-	resp, err := NewGetUserTagsLogic(context.Background(), svcCtx).GetUserTags(&pb.GetUserTagsReq{UserId: 7})
+	resp, err := New(context.Background(), svcCtx).GetUserTags(&pb.GetUserTagsReq{UserId: 7})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"golang", "go-zero"}, resp.Tags)
 }
 
 func TestGetUserTagsEmptyForUserWithoutTags(t *testing.T) {
 	svcCtx := &svc.ServiceContext{UserTagModel: &fakeUserTagModel{tags: map[int64][]*model.UserTag{}}}
-	resp, err := NewGetUserTagsLogic(context.Background(), svcCtx).GetUserTags(&pb.GetUserTagsReq{UserId: 8})
+	resp, err := New(context.Background(), svcCtx).GetUserTags(&pb.GetUserTagsReq{UserId: 8})
 	require.NoError(t, err)
 	assert.Empty(t, resp.Tags)
 }
 
 func TestGetUserTagsInvalidParam(t *testing.T) {
-	_, err := NewGetUserTagsLogic(context.Background(), &svc.ServiceContext{}).GetUserTags(&pb.GetUserTagsReq{UserId: 0})
+	_, err := New(context.Background(), &svc.ServiceContext{}).GetUserTags(&pb.GetUserTagsReq{UserId: 0})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.ParamError))
 }

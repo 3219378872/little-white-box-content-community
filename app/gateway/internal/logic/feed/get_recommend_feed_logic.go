@@ -1,11 +1,9 @@
 package feed
 
 import (
-	"context"
 	"strings"
 
 	"esx/app/feed/rpc/feedservice"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/errx"
 	"esx/pkg/jwtx"
@@ -13,25 +11,9 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetRecommendFeedLogic 承载 GetRecommendFeed 接口的业务逻辑；每个请求新建一个实例。
-type GetRecommendFeedLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// NewGetRecommendFeedLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetRecommendFeedLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetRecommendFeedLogic {
-	return &GetRecommendFeedLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // GetRecommendFeed 获取推荐流：登录用户或匿名设备至少有一个身份；声明支持广告槽位时
 // 并行查询广告，在推荐结果补全后再按槽位插入。
-func (l *GetRecommendFeedLogic) GetRecommendFeed(req *types.GetRecommendFeedReq) (resp *types.GetRecommendFeedResp, err error) {
+func (l *Logic) GetRecommendFeed(req *types.GetRecommendFeedReq) (resp *types.GetRecommendFeedResp, err error) {
 	if req == nil || req.PageSize <= 0 || req.PageSize > 100 || strings.TrimSpace(req.RequestId) == "" {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

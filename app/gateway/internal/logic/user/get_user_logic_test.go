@@ -21,7 +21,7 @@ func TestGetUserPassesAuthenticatedViewer(t *testing.T) {
 			require.Equal(t, viewer, req.ViewerId)
 			return &pb.GetUserResp{User: &pb.UserInfo{Id: 2}, IsFollowing: viewer == 7}, nil
 		}}
-		response, err := NewGetUserLogic(ctx, &svc.ServiceContext{UserService: service}).GetUser(&types.GetUserReq{UserId: 2})
+		response, err := New(ctx, &svc.ServiceContext{UserService: service}).GetUser(&types.GetUserReq{UserId: 2})
 		require.NoError(t, err)
 		require.Equal(t, viewer == 7, response.IsFollowing)
 	}
@@ -31,7 +31,7 @@ func TestGetUserRelationFailureDoesNotReturnFalseSuccess(t *testing.T) {
 	service := &fakeUserService{getUserFn: func(context.Context, *pb.GetUserReq) (*pb.GetUserResp, error) {
 		return nil, errx.NewWithCode(errx.ServiceUnavailable)
 	}}
-	response, err := NewGetUserLogic(jwtx.WithUserIdContext(context.Background(), 7), &svc.ServiceContext{UserService: service}).GetUser(&types.GetUserReq{UserId: 2})
+	response, err := New(jwtx.WithUserIdContext(context.Background(), 7), &svc.ServiceContext{UserService: service}).GetUser(&types.GetUserReq{UserId: 2})
 	require.Error(t, err)
 	require.Nil(t, response)
 }

@@ -1,33 +1,18 @@
 package logic
 
 import (
-	"context"
 	"encoding/json"
+
 	"esx/app/assistant/internal/store"
 	"esx/app/assistant/internal/tool"
 	"esx/pkg/errx"
 
 	"esx/app/assistant/internal/runtime"
-	"esx/app/assistant/rpc/internal/svc"
 	pb "esx/kitex_gen/assistant"
-
-	"esx/pkg/logging"
 )
 
-// SubscribeRunEventsLogic 承载 SubscribeRunEvents 接口的业务逻辑；每个请求新建一个实例。
-type SubscribeRunEventsLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSubscribeRunEventsLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSubscribeRunEventsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SubscribeRunEventsLogic {
-	return &SubscribeRunEventsLogic{ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx)}
-}
-
 // SubscribeRunEvents 推送 run 事件流；回答展示在发送前按当前可见性重新校验来源。
-func (l *SubscribeRunEventsLogic) SubscribeRunEvents(in *pb.SubscribeRunEventsReq, stream pb.AssistantService_SubscribeRunEventsServer) error {
+func (l *Logic) SubscribeRunEvents(in *pb.SubscribeRunEventsReq, stream pb.AssistantService_SubscribeRunEventsServer) error {
 	if in == nil {
 		return requireAgentUser(0)
 	}

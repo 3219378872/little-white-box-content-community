@@ -15,41 +15,41 @@ func NewAdServiceServer(ctx *svc.ServiceContext) *AdServiceServer {
 	return &AdServiceServer{svcCtx: ctx}
 }
 func (s *AdServiceServer) ApplyAdvertiser(ctx context.Context, req *pb.ApplyAdvertiserReq) (*pb.AdvertiserResp, error) {
-	return logic.NewApplyAdvertiserLogic(ctx, s.svcCtx).ApplyAdvertiser(req)
+	return logic.New(ctx, s.svcCtx).ApplyAdvertiser(req)
 }
 func (s *AdServiceServer) GetMyAdvertiser(ctx context.Context, req *pb.GetMyAdvertiserReq) (*pb.AdvertiserResp, error) {
-	return logic.NewGetMyAdvertiserLogic(ctx, s.svcCtx).GetMyAdvertiser(req)
+	return logic.New(ctx, s.svcCtx).GetMyAdvertiser(req)
 }
 func (s *AdServiceServer) AddQualification(ctx context.Context, req *pb.AddQualificationReq) (*pb.AdvertiserResp, error) {
-	return logic.NewAddQualificationLogic(ctx, s.svcCtx).AddQualification(req)
+	return logic.New(ctx, s.svcCtx).AddQualification(req)
 }
 func (s *AdServiceServer) CreateAd(ctx context.Context, req *pb.CreateAdReq) (*pb.AdResp, error) {
-	return logic.NewCreateAdLogic(ctx, s.svcCtx).CreateAd(req)
+	return logic.New(ctx, s.svcCtx).CreateAd(req)
 }
 func (s *AdServiceServer) UpdateAd(ctx context.Context, req *pb.UpdateAdReq) (*pb.AdResp, error) {
-	return logic.NewUpdateAdLogic(ctx, s.svcCtx).UpdateAd(req)
+	return logic.New(ctx, s.svcCtx).UpdateAd(req)
 }
 func (s *AdServiceServer) GetAd(ctx context.Context, req *pb.GetAdReq) (*pb.AdResp, error) {
-	return logic.NewGetAdLogic(ctx, s.svcCtx).GetAd(req)
+	return logic.New(ctx, s.svcCtx).GetAd(req)
 }
 func (s *AdServiceServer) ListAds(ctx context.Context, req *pb.ListAdsReq) (*pb.ListAdsResp, error) {
-	return logic.NewListAdsLogic(ctx, s.svcCtx).ListAds(req)
+	return logic.New(ctx, s.svcCtx).ListAds(req)
 }
 func (s *AdServiceServer) UploadAsset(ctx context.Context, req *pb.UploadAssetReq) (*pb.UploadAssetResp, error) {
-	return logic.NewUploadAssetLogic(ctx, s.svcCtx).UploadAsset(req)
+	return logic.New(ctx, s.svcCtx).UploadAsset(req)
 }
 func (s *AdServiceServer) ReadAsset(ctx context.Context, req *pb.ReadAssetReq) (*pb.ReadAssetResp, error) {
-	return logic.NewReadAssetLogic(ctx, s.svcCtx).ReadAsset(req)
+	return logic.New(ctx, s.svcCtx).ReadAsset(req)
 }
 func (s *AdServiceServer) GetSponsoredSlots(ctx context.Context, req *pb.GetSponsoredSlotsReq) (*pb.GetSponsoredSlotsResp, error) {
-	return logic.NewGetSponsoredSlotsLogic(ctx, s.svcCtx).GetSponsoredSlots(req)
+	return logic.New(ctx, s.svcCtx).GetSponsoredSlots(req)
 }
 func (s *AdServiceServer) HideAd(ctx context.Context, req *pb.HideAdReq) (*pb.HideAdResp, error) {
-	return logic.NewHideAdLogic(ctx, s.svcCtx).HideAd(req)
+	return logic.New(ctx, s.svcCtx).HideAd(req)
 }
 func (s *AdServiceServer) ReportAd(ctx context.Context, req *pb.ReportAdReq) (*pb.ReportAdResp, error) {
-	return logic.NewReportAdLogic(ctx, s.svcCtx).ReportAd(req)
+	return logic.New(ctx, s.svcCtx).ReportAd(req)
 }
 func (s *AdServiceServer) AppealAd(ctx context.Context, req *pb.AppealAdReq) (*pb.AdResp, error) {
-	return logic.NewAppealAdLogic(ctx, s.svcCtx).AppealAd(req)
+	return logic.New(ctx, s.svcCtx).AppealAd(req)
 }

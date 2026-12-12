@@ -20,7 +20,7 @@ func ConfirmReviewSeedHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := review.NewConfirmReviewSeedLogic(ctx, svcCtx)
+		l := review.New(ctx, svcCtx)
 		resp, err := l.ConfirmReviewSeed(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

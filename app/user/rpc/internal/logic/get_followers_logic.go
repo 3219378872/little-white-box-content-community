@@ -1,9 +1,6 @@
 package logic
 
 import (
-	"context"
-
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
 	"esx/pkg/pageutil"
@@ -11,24 +8,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetFollowersLogic 承载 GetFollowers 接口的业务逻辑；每个请求新建一个实例。
-type GetFollowersLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetFollowersLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetFollowersLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetFollowersLogic {
-	return &GetFollowersLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 获取粉丝列表
-func (l *GetFollowersLogic) GetFollowers(in *pb.GetFollowersReq) (*pb.GetFollowersResp, error) {
+func (l *Logic) GetFollowers(in *pb.GetFollowersReq) (*pb.GetFollowersResp, error) {
 	if in.UserId <= 0 || in.Page <= 0 || in.PageSize <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

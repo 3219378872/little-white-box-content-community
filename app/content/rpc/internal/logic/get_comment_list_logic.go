@@ -1,10 +1,9 @@
 package logic
 
 import (
-	"context"
 	"errors"
+
 	model2 "esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/visibilityx"
@@ -12,24 +11,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// GetCommentListLogic 承载 GetCommentList 接口的业务逻辑；每个请求新建一个实例。
-type GetCommentListLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetCommentListLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetCommentListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetCommentListLogic {
-	return &GetCommentListLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetCommentList 获取评论列表（一级评论分页）
-func (l *GetCommentListLogic) GetCommentList(in *pb.GetCommentListReq) (*pb.GetCommentListResp, error) {
+func (l *Logic) GetCommentList(in *pb.GetCommentListReq) (*pb.GetCommentListResp, error) {
 	page, pageSize := normalizePage(int(in.Page), int(in.PageSize))
 
 	// CORE-015/016：只有已发布内容的评论可公开读取；草稿/删除/不可用内容

@@ -1,12 +1,10 @@
 package behavior
 
 import (
-	"context"
 	"strings"
 
 	"esx/app/behavior/rpc/behaviorservice"
 	"esx/app/gateway/internal/middleware"
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/pkg/errx"
 	"esx/pkg/jwtx"
@@ -14,24 +12,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// RecordBehaviorEventsLogic 承载 RecordBehaviorEvents 接口的业务逻辑；每个请求新建一个实例。
-type RecordBehaviorEventsLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 批量记录客户端行为
-func NewRecordBehaviorEventsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *RecordBehaviorEventsLogic {
-	return &RecordBehaviorEventsLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // RecordBehaviorEvents 批量上报行为事件；登录用户按用户 ID 记录，匿名访客必须提供 anonymousId。
-func (l *RecordBehaviorEventsLogic) RecordBehaviorEvents(req *types.RecordBehaviorEventsReq) (resp *types.RecordBehaviorEventsResp, err error) {
+func (l *Logic) RecordBehaviorEvents(req *types.RecordBehaviorEventsReq) (resp *types.RecordBehaviorEventsResp, err error) {
 	if req == nil || len(req.Events) == 0 || len(req.Events) > 100 {
 		return nil, errx.New(errx.ParamError, "行为事件数量必须在 1 到 100 之间")
 	}

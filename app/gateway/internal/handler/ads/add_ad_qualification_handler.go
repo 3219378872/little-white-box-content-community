@@ -20,7 +20,7 @@ func AddAdQualificationHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := ads.NewAddAdQualificationLogic(ctx, svcCtx)
+		l := ads.New(ctx, svcCtx)
 		resp, err := l.AddAdQualification(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

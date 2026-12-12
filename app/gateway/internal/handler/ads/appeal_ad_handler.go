@@ -20,7 +20,7 @@ func AppealAdHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := ads.NewAppealAdLogic(ctx, svcCtx)
+		l := ads.New(ctx, svcCtx)
 		resp, err := l.AppealAd(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

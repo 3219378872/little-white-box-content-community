@@ -16,7 +16,7 @@ import (
 
 func TestSendVerifyCode_RedisClientMissing(t *testing.T) {
 	svcCtx := &svc.ServiceContext{}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200001", Type: 1})
 	require.Error(t, err)
 	assert.Equal(t, errx.ParamError, errx.GetCode(err))
@@ -30,7 +30,7 @@ func TestSendVerifyCode_PhoneWindowIncrFailed(t *testing.T) {
 		},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200002", Type: 1})
 	require.Error(t, err)
 	assert.Equal(t, errx.SystemError, errx.GetCode(err))
@@ -44,7 +44,7 @@ func TestSendVerifyCode_WindowExpireFailed(t *testing.T) {
 		},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200003", Type: 1})
 	require.Error(t, err)
 	assert.Equal(t, errx.SystemError, errx.GetCode(err))
@@ -62,7 +62,7 @@ func TestSendVerifyCode_IPWindowIncrFailed(t *testing.T) {
 		},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200004", Type: 1, ClientIp: "10.1.1.1"})
 	require.Error(t, err)
 	assert.Equal(t, errx.SystemError, errx.GetCode(err))
@@ -80,7 +80,7 @@ func TestSendVerifyCode_GlobalWindowIncrFailed(t *testing.T) {
 		},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200005", Type: 1})
 	require.Error(t, err)
 	assert.Equal(t, errx.SystemError, errx.GetCode(err))
@@ -95,7 +95,7 @@ func TestSendVerifyCode_GlobalQuotaExceeded(t *testing.T) {
 		}},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200006", Type: 1})
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.TooManyReq), "daily global quota must reject, got %v", err)
@@ -112,7 +112,7 @@ func TestSendVerifyCode_CooldownLookupFailed(t *testing.T) {
 		},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200007", Type: 1})
 	require.Error(t, err)
 	assert.Equal(t, errx.SystemError, errx.GetCode(err))
@@ -126,7 +126,7 @@ func TestSendVerifyCode_CooldownKeySetFailed(t *testing.T) {
 		},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200008", Type: 1})
 	require.Error(t, err)
 	assert.Equal(t, errx.SystemError, errx.GetCode(err))
@@ -143,7 +143,7 @@ func TestSendVerifyCode_StoreCodeFailed(t *testing.T) {
 		},
 	}
 	svcCtx := &svc.ServiceContext{RedisClient: mem}
-	_, err := NewSendVerifyCodeLogic(context.Background(), svcCtx).
+	_, err := New(context.Background(), svcCtx).
 		SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800200009", Type: 1})
 	require.Error(t, err)
 	assert.Equal(t, errx.SystemError, errx.GetCode(err))

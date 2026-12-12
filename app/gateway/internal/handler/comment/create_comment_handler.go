@@ -20,7 +20,7 @@ func CreateCommentHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := comment.NewCreateCommentLogic(ctx, svcCtx)
+		l := comment.New(ctx, svcCtx)
 		resp, err := l.CreateComment(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

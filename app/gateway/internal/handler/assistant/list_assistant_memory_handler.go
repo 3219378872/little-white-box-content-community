@@ -20,7 +20,7 @@ func ListAssistantMemoryHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewListAssistantMemoryLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.ListAssistantMemory(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

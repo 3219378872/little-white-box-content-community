@@ -20,7 +20,7 @@ func CancelAssistantRunHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := assistant.NewCancelAssistantRunLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.CancelAssistantRun(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

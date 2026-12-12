@@ -18,7 +18,7 @@ func TestGetFavoriteListLogic_GetFavoriteList_DefaultsPagination(t *testing.T) {
 		Return([]int64{100, 90}, int64(2), nil).
 		Once()
 
-	logic := NewGetFavoriteListLogic(context.Background(), &svc.ServiceContext{FavoriteModel: favoriteModel})
+	logic := New(context.Background(), &svc.ServiceContext{FavoriteModel: favoriteModel})
 	resp, err := logic.GetFavoriteList(&pb.GetFavoriteListReq{UserId: 1, Page: 0, PageSize: 0})
 	require.NoError(t, err)
 	assert.Equal(t, []int64{100, 90}, resp.PostIds)
@@ -33,7 +33,7 @@ func TestGetFavoriteListLogic_GetFavoriteList_ClampsOversizedPageSizeToMax(t *te
 		Return([]int64{1}, int64(1), nil).
 		Once()
 
-	logic := NewGetFavoriteListLogic(context.Background(), &svc.ServiceContext{FavoriteModel: favoriteModel})
+	logic := New(context.Background(), &svc.ServiceContext{FavoriteModel: favoriteModel})
 	_, err := logic.GetFavoriteList(&pb.GetFavoriteListReq{UserId: 1, Page: 1, PageSize: 101})
 	require.NoError(t, err)
 	favoriteModel.AssertExpectations(t)

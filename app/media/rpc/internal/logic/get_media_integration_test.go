@@ -38,7 +38,7 @@ func TestGetMedia_Integration(t *testing.T) {
 
 	t.Run("成功获取", func(t *testing.T) {
 		id := insertTestMedia(t, 1001, 1)
-		l := NewGetMediaLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		resp, err := l.GetMedia(&pb.GetMediaReq{MediaId: id})
 		require.NoError(t, err)
 		assert.Equal(t, id, resp.Media.Id)
@@ -46,20 +46,20 @@ func TestGetMedia_Integration(t *testing.T) {
 	})
 
 	t.Run("id 非法", func(t *testing.T) {
-		l := NewGetMediaLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.GetMedia(&pb.GetMediaReq{MediaId: 0})
 		assertBizError(t, err, errx.ParamError)
 	})
 
 	t.Run("不存在返 MediaNotFound", func(t *testing.T) {
-		l := NewGetMediaLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.GetMedia(&pb.GetMediaReq{MediaId: 99999999})
 		assertBizError(t, err, errx.MediaNotFound)
 	})
 
 	t.Run("软删返 MediaNotFound", func(t *testing.T) {
 		id := insertTestMedia(t, 1002, 0)
-		l := NewGetMediaLogic(ctx, testSvcCtx)
+		l := New(ctx, testSvcCtx)
 		_, err := l.GetMedia(&pb.GetMediaReq{MediaId: id})
 		assertBizError(t, err, errx.MediaNotFound)
 	})

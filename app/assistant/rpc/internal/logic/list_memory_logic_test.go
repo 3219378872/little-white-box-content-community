@@ -15,7 +15,7 @@ func TestListMemoryReturnsStoredItems(t *testing.T) {
 	if _, _, err := mem.Add(t.Context(), 2, memory.TargetMemory, "剧情向", "r1", store.NowMs()); err != nil {
 		t.Fatal(err)
 	}
-	logic := NewListMemoryLogic(t.Context(), &svc.ServiceContext{Memory: mem})
+	logic := New(t.Context(), &svc.ServiceContext{Memory: mem})
 	resp, err := logic.ListMemory(&pb.ListMemoryReq{UserId: 2, Target: memory.TargetMemory})
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func TestListMemoryReturnsStoredItems(t *testing.T) {
 }
 
 func TestListMemoryNilStoreUnavailable(t *testing.T) {
-	logic := NewListMemoryLogic(t.Context(), &svc.ServiceContext{})
+	logic := New(t.Context(), &svc.ServiceContext{})
 	_, err := logic.ListMemory(&pb.ListMemoryReq{UserId: 2})
 	if !errx.Is(err, errx.ServiceUnavailable) {
 		t.Fatalf("got %v", err)

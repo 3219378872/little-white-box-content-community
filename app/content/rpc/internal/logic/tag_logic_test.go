@@ -71,7 +71,7 @@ func TestGetTagsLogic(t *testing.T) {
 				tt.setupMock(tm)
 			}
 			svcCtx := newUnitSvcCtx(nil, nil, tm, nil)
-			l := NewGetTagsLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.GetTags(tt.req)
 
@@ -196,7 +196,7 @@ func TestGetPostsByTagLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-			l := NewGetPostsByTagLogic(context.Background(), svcCtx)
+			l := New(context.Background(), svcCtx)
 
 			resp, err := l.GetPostsByTag(tt.req)
 
@@ -219,7 +219,7 @@ func TestGetPostsByTagLogic(t *testing.T) {
 
 func TestGetTagsCapsLimit(t *testing.T) {
 	tags := &MockTagModel{}
-	logic := NewGetTagsLogic(context.Background(), &svc.ServiceContext{TagModel: tags})
+	logic := New(context.Background(), &svc.ServiceContext{TagModel: tags})
 	tags.On("FindList", mock.Anything, maxTagListLimit).
 		Return([]*model2.Tag{{Id: 1, Name: "go"}}, nil).Once()
 	_, err := logic.GetTags(&pb.GetTagsReq{Limit: 10_000})

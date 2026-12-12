@@ -13,7 +13,7 @@ import (
 // 清除 Assistant 历史
 func DeleteAssistantHistoryHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		l := assistant.NewDeleteAssistantHistoryLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.DeleteAssistantHistory()
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

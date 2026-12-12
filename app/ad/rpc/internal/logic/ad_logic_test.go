@@ -79,7 +79,7 @@ func TestValidateAdInput(t *testing.T) {
 func TestCreateAdReturnsView(t *testing.T) {
 	fs := &fakeStore{ad: servingAd()}
 	svcCtx, _, _ := newSvcCtx(fs)
-	resp, err := NewCreateAdLogic(context.Background(), svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1, Input: validAdInput()})
+	resp, err := New(context.Background(), svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1, Input: validAdInput()})
 	require.NoError(t, err)
 	require.Equal(t, int64(7), resp.Ad.AdId)
 	require.Equal(t, "Draft", resp.Ad.Latest.Title)
@@ -93,15 +93,15 @@ func TestCreateAdReturnsView(t *testing.T) {
 func TestCreateAdFailures(t *testing.T) {
 	ctx := context.Background()
 	svcCtx, _, _ := newSvcCtx(&fakeStore{})
-	_, err := NewCreateAdLogic(ctx, svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1})
+	_, err := New(ctx, svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1})
 	requireCode(t, err, errx.ParamError)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{err: store.ErrAdvertiserNotApproved})
-	_, err = NewCreateAdLogic(ctx, svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1, Input: validAdInput()})
+	_, err = New(ctx, svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1, Input: validAdInput()})
 	requireCode(t, err, errx.AdvertiserRequired)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{ad: servingAd(), qualsErr: errBoom})
-	_, err = NewCreateAdLogic(ctx, svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1, Input: validAdInput()})
+	_, err = New(ctx, svcCtx).CreateAd(&pb.CreateAdReq{UserId: 1, Input: validAdInput()})
 	requireCode(t, err, errx.SystemError)
 }
 
@@ -113,27 +113,27 @@ func TestUpdateAd(t *testing.T) {
 		{UserId: 1, AdId: 7, ExpectedRevision: 0, Input: validAdInput()},
 		{UserId: 1, AdId: 7, ExpectedRevision: 1},
 	} {
-		_, err := NewUpdateAdLogic(ctx, svcCtx).UpdateAd(req)
+		_, err := New(ctx, svcCtx).UpdateAd(req)
 		requireCode(t, err, errx.ParamError)
 	}
 
-	resp, err := NewUpdateAdLogic(ctx, svcCtx).UpdateAd(&pb.UpdateAdReq{UserId: 1, AdId: 7, ExpectedRevision: 1, Input: validAdInput()})
+	resp, err := New(ctx, svcCtx).UpdateAd(&pb.UpdateAdReq{UserId: 1, AdId: 7, ExpectedRevision: 1, Input: validAdInput()})
 	require.NoError(t, err)
 	require.Equal(t, int64(2), resp.Ad.Revision)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{err: store.ErrRevisionConflict})
-	_, err = NewUpdateAdLogic(ctx, svcCtx).UpdateAd(&pb.UpdateAdReq{UserId: 1, AdId: 7, ExpectedRevision: 1, Input: validAdInput()})
+	_, err = New(ctx, svcCtx).UpdateAd(&pb.UpdateAdReq{UserId: 1, AdId: 7, ExpectedRevision: 1, Input: validAdInput()})
 	requireCode(t, err, errx.ContentVersionConflict)
 }
 
 func TestGetAd(t *testing.T) {
 	ctx := context.Background()
 	svcCtx, _, _ := newSvcCtx(&fakeStore{err: store.ErrNotFound})
-	_, err := NewGetAdLogic(ctx, svcCtx).GetAd(&pb.GetAdReq{UserId: 1, AdId: 7})
+	_, err := New(ctx, svcCtx).GetAd(&pb.GetAdReq{UserId: 1, AdId: 7})
 	requireCode(t, err, errx.NotFound)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{ad: servingAd()})
-	resp, err := NewGetAdLogic(ctx, svcCtx).GetAd(&pb.GetAdReq{UserId: 1, AdId: 7})
+	resp, err := New(ctx, svcCtx).GetAd(&pb.GetAdReq{UserId: 1, AdId: 7})
 	require.NoError(t, err)
 	require.True(t, resp.Ad.Eligible)
 }
@@ -146,7 +146,7 @@ func TestListAdsLoadsQualificationsOncePerAdvertiser(t *testing.T) {
 	fs := &fakeStore{ads: []store.AdWithSnapshots{*servingAd(), *second, *other}}
 	svcCtx, _, _ := newSvcCtx(fs)
 
-	resp, err := NewListAdsLogic(context.Background(), svcCtx).ListAds(&pb.ListAdsReq{UserId: 1, PageSize: 20})
+	resp, err := New(context.Background(), svcCtx).ListAds(&pb.ListAdsReq{UserId: 1, PageSize: 20})
 	require.NoError(t, err)
 	require.Len(t, resp.Ads, 3)
 	require.Equal(t, int64(42), resp.NextCursor)
@@ -154,11 +154,11 @@ func TestListAdsLoadsQualificationsOncePerAdvertiser(t *testing.T) {
 	require.Equal(t, 2, fs.calls["QualificationsOf"])
 
 	fs.qualsErr = errBoom
-	_, err = NewListAdsLogic(context.Background(), svcCtx).ListAds(&pb.ListAdsReq{UserId: 1})
+	_, err = New(context.Background(), svcCtx).ListAds(&pb.ListAdsReq{UserId: 1})
 	requireCode(t, err, errx.SystemError)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{err: errBoom})
-	_, err = NewListAdsLogic(context.Background(), svcCtx).ListAds(&pb.ListAdsReq{UserId: 1})
+	_, err = New(context.Background(), svcCtx).ListAds(&pb.ListAdsReq{UserId: 1})
 	requireCode(t, err, errx.SystemError)
 }
 

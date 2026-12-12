@@ -60,7 +60,7 @@ func TestSendVerifyCodeLogic(t *testing.T) {
 				tt.setupMock(userSvc)
 			}
 			svcCtx := newUnitSvcCtx(userSvc)
-			logic := NewSendVerifyCodeLogic(context.Background(), svcCtx)
+			logic := New(context.Background(), svcCtx)
 
 			response, err := logic.SendVerifyCode(tt.req)
 

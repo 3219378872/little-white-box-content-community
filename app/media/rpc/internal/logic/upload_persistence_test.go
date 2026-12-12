@@ -30,17 +30,17 @@ func TestCommittedUploadSurvivesResponseFailure(t *testing.T) {
 			case "image":
 				stream := unitImageStreamFromBytes(ctx, 1, "image.jpg", "committed-image", unitTestJPEG(t, 32, 24), 256)
 				stream.sendErr = sendErr
-				err = NewUploadImageLogic(ctx, svcCtx).UploadImage(stream)
+				err = New(ctx, svcCtx).UploadImage(stream)
 				require.Len(t, storage.putCalls, 2)
 			case "video":
 				stream := unitVideoStreamFromBytes(ctx, 1, "video.mp4", "committed-video", unitTestMP4(), 64)
 				stream.sendErr = sendErr
-				err = NewUploadVideoLogic(ctx, svcCtx).UploadVideo(stream)
+				err = New(ctx, svcCtx).UploadVideo(stream)
 				require.Len(t, storage.putCalls, 1)
 			default:
 				stream := unitAudioStreamFromBytes(ctx, 1, "audio.wav", "committed-audio", unitTestWAV(), 64)
 				stream.sendErr = sendErr
-				err = NewUploadAudioLogic(ctx, svcCtx).UploadAudio(stream)
+				err = New(ctx, svcCtx).UploadAudio(stream)
 				require.Len(t, storage.putCalls, 1)
 			}
 			require.ErrorIs(t, err, sendErr)

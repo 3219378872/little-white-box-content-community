@@ -91,7 +91,7 @@ func TestLoginLogic_Password(t *testing.T) {
 				RefreshExpire: 7 * 24 * 3600,
 			}
 
-			logic := NewLoginLogic(context.Background(), svcCtx)
+			logic := New(context.Background(), svcCtx)
 			resp, err := logic.Login(tt.req)
 
 			if tt.wantErr {
@@ -117,12 +117,12 @@ func TestLoginVerifyCodeSharesAttemptLimitWithRegister(t *testing.T) {
 	req := &pb.LoginReq{LoginType: 2, Phone: "13900000000", VerifyCode: "000000"}
 
 	for range verifyCodeMaxAttempts {
-		_, err := NewLoginLogic(context.Background(), svcCtx).Login(req)
+		_, err := New(context.Background(), svcCtx).Login(req)
 		require.Error(t, err)
 		assert.True(t, errx.Is(err, errx.VerifyCodeError))
 	}
 	// 达到共享上限后验证码作废：注册/登录继续尝试均报过期。
-	_, err := NewLoginLogic(context.Background(), svcCtx).Login(req)
+	_, err := New(context.Background(), svcCtx).Login(req)
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.VerifyCodeExpired), "verify code must be revoked, got %v", err)
 }
@@ -136,11 +136,11 @@ func TestLoginPasswordFailureLockout(t *testing.T) {
 	req := &pb.LoginReq{LoginType: 1, Username: "attacker", Password: "wrong"}
 
 	for range loginLockMaxAttempts {
-		_, err := NewLoginLogic(context.Background(), svcCtx).Login(req)
+		_, err := New(context.Background(), svcCtx).Login(req)
 		require.Error(t, err)
 		assert.True(t, errx.Is(err, errx.PasswordError), "allowed failures must return PasswordError, got %v", err)
 	}
-	_, err := NewLoginLogic(context.Background(), svcCtx).Login(req)
+	_, err := New(context.Background(), svcCtx).Login(req)
 	require.Error(t, err)
 	assert.True(t, errx.Is(err, errx.TooManyReq), "password login must lock out after max attempts, got %v", err)
 }
@@ -165,12 +165,12 @@ func TestLoginPasswordLockoutRejectsCorrectPassword(t *testing.T) {
 
 	wrong := &pb.LoginReq{LoginType: 1, Username: username, Password: "wrong"}
 	for range loginLockMaxAttempts {
-		_, loginErr := NewLoginLogic(context.Background(), svcCtx).Login(wrong)
+		_, loginErr := New(context.Background(), svcCtx).Login(wrong)
 		require.Error(t, loginErr)
 		assert.True(t, errx.Is(loginErr, errx.PasswordError))
 	}
 
-	resp, loginErr := NewLoginLogic(context.Background(), svcCtx).Login(&pb.LoginReq{
+	resp, loginErr := New(context.Background(), svcCtx).Login(&pb.LoginReq{
 		LoginType: 1, Username: username, Password: correct,
 	})
 	require.Error(t, loginErr)
@@ -192,11 +192,11 @@ func TestLoginLockUsesResolvedAccountID(t *testing.T) {
 	}
 	s := &svc.ServiceContext{RedisClient: mem, UserProfileModel: profile}
 	for range loginLockMaxAttempts {
-		_, err := NewLoginLogic(context.Background(), s).Login(&pb.LoginReq{Username: "alice", Password: "wrong", LoginType: 1})
+		_, err := New(context.Background(), s).Login(&pb.LoginReq{Username: "alice", Password: "wrong", LoginType: 1})
 		require.True(t, errx.Is(err, errx.PasswordError))
 	}
 	for _, spelling := range []string{"ALICE", "álîce"} {
-		_, err := NewLoginLogic(context.Background(), s).Login(&pb.LoginReq{Username: spelling, Password: "wrong", LoginType: 1})
+		_, err := New(context.Background(), s).Login(&pb.LoginReq{Username: spelling, Password: "wrong", LoginType: 1})
 		require.True(t, errx.Is(err, errx.TooManyReq), "same account spelling %q must remain locked: %v", spelling, err)
 	}
 	require.Equal(t, map[string]string{loginLockKey(1): "5"}, mem.values)
@@ -205,7 +205,7 @@ func TestLoginLockUsesResolvedAccountID(t *testing.T) {
 func TestLoginLockPropagatesAtomicStoreFailure(t *testing.T) {
 	r := &flakyRedis{memoryRedis: &memoryRedis{values: map[string]string{}},
 		onEval: func([]string, ...any) error { return errInjectedRedis }}
-	l := NewLoginLogic(context.Background(), &svc.ServiceContext{RedisClient: r})
+	l := New(context.Background(), &svc.ServiceContext{RedisClient: r})
 	require.ErrorIs(t, l.recordLoginFailure(1), errInjectedRedis)
 	locked, err := l.loginLocked(1)
 	require.ErrorIs(t, err, errInjectedRedis)

@@ -20,7 +20,7 @@ func GetAdAssetHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := ads.NewGetAdAssetLogic(ctx, svcCtx)
+		l := ads.New(ctx, svcCtx)
 		resp, err := l.GetAdAsset(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

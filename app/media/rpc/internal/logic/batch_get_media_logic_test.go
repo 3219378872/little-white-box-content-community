@@ -11,8 +11,8 @@ import (
 	"esx/pkg/errx"
 )
 
-func newBatchLogicWithFake(f *fakeMediaModel) *BatchGetMediaLogic {
-	return NewBatchGetMediaLogic(context.Background(), &svc.ServiceContext{MediaModel: f})
+func newBatchLogicWithFake(f *fakeMediaModel) *Logic {
+	return New(context.Background(), &svc.ServiceContext{MediaModel: f})
 }
 
 func TestBatchGetMedia_RejectsEmptyIds(t *testing.T) {

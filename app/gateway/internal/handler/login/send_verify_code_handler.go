@@ -20,7 +20,7 @@ func SendVerifyCodeHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := login.NewSendVerifyCodeLogic(ctx, svcCtx)
+		l := login.New(ctx, svcCtx)
 		resp, err := l.SendVerifyCode(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

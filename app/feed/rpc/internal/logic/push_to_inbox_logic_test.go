@@ -36,7 +36,7 @@ func TestPushToInboxLogic_Success(t *testing.T) {
 		return len(rows) == 2 && rows[0].UserId == 1 && rows[1].UserId == 2 && rows[0].AuthorId == 9 && rows[0].PostId == 1001
 	})).Return(int64(2), nil).Once()
 
-	logic := NewPushToInboxLogic(context.Background(), &svc.ServiceContext{InboxModel: inbox})
+	logic := New(context.Background(), &svc.ServiceContext{InboxModel: inbox})
 	resp, err := logic.PushToInbox(&pb.PushToInboxReq{AuthorId: 9, PostId: 1001, CreatedAt: 1710000000000, FollowerIds: []int64{1, 2}})
 
 	require.NoError(t, err)
@@ -45,7 +45,7 @@ func TestPushToInboxLogic_Success(t *testing.T) {
 }
 
 func TestPushToInboxLogic_EmptyFollowers(t *testing.T) {
-	logic := NewPushToInboxLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	resp, err := logic.PushToInbox(&pb.PushToInboxReq{AuthorId: 9, PostId: 1001, CreatedAt: 1710000000000})
 
 	require.NoError(t, err)
@@ -53,7 +53,7 @@ func TestPushToInboxLogic_EmptyFollowers(t *testing.T) {
 }
 
 func TestPushToInboxLogic_InvalidInput(t *testing.T) {
-	logic := NewPushToInboxLogic(context.Background(), &svc.ServiceContext{})
+	logic := New(context.Background(), &svc.ServiceContext{})
 	resp, err := logic.PushToInbox(&pb.PushToInboxReq{AuthorId: 0, PostId: 1001, CreatedAt: 1710000000000})
 
 	require.Nil(t, resp)
@@ -65,7 +65,7 @@ func TestPushToInboxLogic_ModelError(t *testing.T) {
 	inbox := new(mockInboxModel)
 	inbox.On("BatchInsertIgnore", mock.Anything, mock.Anything).Return(int64(0), errors.New("db down")).Once()
 
-	logic := NewPushToInboxLogic(context.Background(), &svc.ServiceContext{InboxModel: inbox})
+	logic := New(context.Background(), &svc.ServiceContext{InboxModel: inbox})
 	resp, err := logic.PushToInbox(&pb.PushToInboxReq{AuthorId: 9, PostId: 1001, CreatedAt: 1710000000000, FollowerIds: []int64{1}})
 
 	require.Nil(t, resp)

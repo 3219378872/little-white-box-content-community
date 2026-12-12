@@ -20,7 +20,7 @@ func ListAdPoliciesHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := ads.NewListAdPoliciesLogic(ctx, svcCtx)
+		l := ads.New(ctx, svcCtx)
 		resp, err := l.ListAdPolicies(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

@@ -20,7 +20,7 @@ func MarkConversationReadHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := message.NewMarkConversationReadLogic(ctx, svcCtx)
+		l := message.New(ctx, svcCtx)
 		resp, err := l.MarkConversationRead(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

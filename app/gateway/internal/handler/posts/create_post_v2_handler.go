@@ -20,7 +20,7 @@ func CreatePostV2Handler(svcCtx *svc.ServiceContext) app.HandlerFunc {
 			return
 		}
 
-		l := posts.NewCreatePostV2Logic(ctx, svcCtx)
+		l := posts.New(ctx, svcCtx)
 		resp, err := l.CreatePostV2(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

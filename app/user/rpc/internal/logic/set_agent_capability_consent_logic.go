@@ -1,36 +1,18 @@
 package logic
 
 import (
-	"context"
 	"database/sql"
 	"time"
 
 	"esx/app/user/rpc/internal/model"
-	"esx/app/user/rpc/internal/svc"
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
 
 	"esx/pkg/logging"
 )
 
-// SetAgentCapabilityConsentLogic 承载 SetAgentCapabilityConsent 接口的业务逻辑；每个请求新建一个实例。
-type SetAgentCapabilityConsentLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewSetAgentCapabilityConsentLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewSetAgentCapabilityConsentLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SetAgentCapabilityConsentLogic {
-	return &SetAgentCapabilityConsentLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // 记录或撤销 Agent 能力授权（AGNT-004/006）
-func (l *SetAgentCapabilityConsentLogic) SetAgentCapabilityConsent(in *pb.SetAgentCapabilityConsentReq) (*pb.SetAgentCapabilityConsentResp, error) {
+func (l *Logic) SetAgentCapabilityConsent(in *pb.SetAgentCapabilityConsentReq) (*pb.SetAgentCapabilityConsentResp, error) {
 	if in == nil || in.UserId <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}

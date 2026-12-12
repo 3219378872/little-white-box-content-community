@@ -20,7 +20,7 @@ func AnswerAssistantQuestionsHandler(svcCtx *svc.ServiceContext) app.HandlerFunc
 			return
 		}
 
-		l := assistant.NewAnswerAssistantQuestionsLogic(ctx, svcCtx)
+		l := assistant.New(ctx, svcCtx)
 		resp, err := l.AnswerAssistantQuestions(&req)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)

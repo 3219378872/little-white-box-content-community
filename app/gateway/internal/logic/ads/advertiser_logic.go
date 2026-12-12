@@ -12,39 +12,31 @@ import (
 	"esx/pkg/logging"
 )
 
-// base 是广告主接口 Logic 的公共部分：带请求上下文的日志器与服务依赖。
-type base struct {
+// Logic 为本次请求绑定上下文、服务依赖与日志。
+type Logic struct {
 	logging.Logger
 	ctx    context.Context
 	svcCtx *svc.ServiceContext
 }
 
-// newBase 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func newBase(ctx context.Context, svcCtx *svc.ServiceContext) base {
-	return base{Logger: logging.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
+// New 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
+func New(ctx context.Context, svcCtx *svc.ServiceContext) *Logic {
+	return &Logic{Logger: logging.WithContext(ctx), ctx: ctx, svcCtx: svcCtx}
 }
 
 // userID 读取已认证用户；广告主接口都需要认证（ADS-040）。
-func (b base) userID() (int64, error) {
+func (b *Logic) userID() (int64, error) {
 	return jwtx.GetUserIdFromContext(b.ctx)
 }
 
 // rpcError 记录广告 RPC 失败并映射为客户端可见的错误码。
-func (b base) rpcError(err error, action string) error {
+func (b *Logic) rpcError(err error, action string) error {
 	b.Errorw(action+" RPC failed", logging.Field("err", err.Error()))
 	return errx.FromRPCError(err)
 }
 
-// GetMyAdvertiserLogic 承载 GetMyAdvertiser 接口的业务逻辑；每个请求新建一个实例。
-type GetMyAdvertiserLogic struct{ base }
-
-// NewGetMyAdvertiserLogic 绑定请求上下文与服务依赖。
-func NewGetMyAdvertiserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetMyAdvertiserLogic {
-	return &GetMyAdvertiserLogic{newBase(ctx, svcCtx)}
-}
-
 // GetMyAdvertiser 返回当前用户的广告主资料；未申请时 found=false。
-func (l *GetMyAdvertiserLogic) GetMyAdvertiser(*types.GetMyAdvertiserReq) (*types.AdvertiserResp, error) {
+func (l *Logic) GetMyAdvertiser(*types.GetMyAdvertiserReq) (*types.AdvertiserResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -56,16 +48,8 @@ func (l *GetMyAdvertiserLogic) GetMyAdvertiser(*types.GetMyAdvertiserReq) (*type
 	return advertiserResp(resp), nil
 }
 
-// ApplyAdvertiserLogic 承载 ApplyAdvertiser 接口的业务逻辑；每个请求新建一个实例。
-type ApplyAdvertiserLogic struct{ base }
-
-// NewApplyAdvertiserLogic 绑定请求上下文与服务依赖。
-func NewApplyAdvertiserLogic(ctx context.Context, svcCtx *svc.ServiceContext) *ApplyAdvertiserLogic {
-	return &ApplyAdvertiserLogic{newBase(ctx, svcCtx)}
-}
-
 // ApplyAdvertiser 申请或修改广告主（ADS-001）；修改带 expectedRevision 与幂等键（ADS-013）。
-func (l *ApplyAdvertiserLogic) ApplyAdvertiser(req *types.ApplyAdvertiserReq) (*types.AdvertiserResp, error) {
+func (l *Logic) ApplyAdvertiser(req *types.ApplyAdvertiserReq) (*types.AdvertiserResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err
@@ -80,16 +64,8 @@ func (l *ApplyAdvertiserLogic) ApplyAdvertiser(req *types.ApplyAdvertiserReq) (*
 	return advertiserResp(resp), nil
 }
 
-// AddAdQualificationLogic 承载 AddAdQualification 接口的业务逻辑；每个请求新建一个实例。
-type AddAdQualificationLogic struct{ base }
-
-// NewAddAdQualificationLogic 绑定请求上下文与服务依赖。
-func NewAddAdQualificationLogic(ctx context.Context, svcCtx *svc.ServiceContext) *AddAdQualificationLogic {
-	return &AddAdQualificationLogic{newBase(ctx, svcCtx)}
-}
-
 // AddAdQualification 提交行业资质，随广告主新 revision 送审（ADS-001、ADS-002）。
-func (l *AddAdQualificationLogic) AddAdQualification(req *types.AddQualificationReq) (*types.AdvertiserResp, error) {
+func (l *Logic) AddAdQualification(req *types.AddQualificationReq) (*types.AdvertiserResp, error) {
 	userID, err := l.userID()
 	if err != nil {
 		return nil, err

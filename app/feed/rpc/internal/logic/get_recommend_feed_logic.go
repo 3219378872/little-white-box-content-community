@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"esx/app/feed/rpc/internal/model"
-	"esx/app/feed/rpc/internal/svc"
 	"esx/app/recommend/rpc/recommendservice"
 	pb "esx/kitex_gen/feed"
 	"esx/pkg/errx"
@@ -23,23 +22,9 @@ import (
 
 const defaultRecommendScene = "home"
 
-// GetRecommendFeedLogic 承载 GetRecommendFeed 接口的业务逻辑；每个请求新建一个实例。
-type GetRecommendFeedLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetRecommendFeedLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetRecommendFeedLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetRecommendFeedLogic {
-	return &GetRecommendFeedLogic{
-		ctx: ctx, svcCtx: svcCtx, Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetRecommendFeed 返回推荐流一页：优先调用推荐服务；首屏遇到推荐服务不可用时降级为规则兜底流，
 // 兜底游标的后续页始终走兜底流。
-func (l *GetRecommendFeedLogic) GetRecommendFeed(in *pb.GetRecommendFeedReq) (*pb.GetRecommendFeedResp, error) {
+func (l *Logic) GetRecommendFeed(in *pb.GetRecommendFeedReq) (*pb.GetRecommendFeedResp, error) {
 	if in == nil || l.svcCtx == nil || in.PageSize <= 0 || in.PageSize > maxFeedPageSize || strings.TrimSpace(in.RequestId) == "" || len(strings.TrimSpace(in.RequestId)) > 128 || len(strings.TrimSpace(in.Scene)) > 64 || len(strings.TrimSpace(in.SessionId)) > 128 || len(strings.TrimSpace(in.ExperimentId)) > 128 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}
@@ -98,7 +83,7 @@ func (l *GetRecommendFeedLogic) GetRecommendFeed(in *pb.GetRecommendFeedReq) (*p
 }
 
 // now 返回当前时间，测试可通过 ServiceContext.Now 固定时钟。
-func (l *GetRecommendFeedLogic) now() time.Time {
+func (l *Logic) now() time.Time {
 	if l.svcCtx.Now != nil {
 		return l.svcCtx.Now()
 	}
@@ -125,7 +110,7 @@ func recommendationCanFallback(err error) bool {
 }
 
 // enrichRecommendation 把推荐结果补全为 FeedItem；缺省的位置按返回顺序从 1 编号，实验 ID 回退到请求值。
-func (l *GetRecommendFeedLogic) enrichRecommendation(
+func (l *Logic) enrichRecommendation(
 	in *pb.GetRecommendFeedReq,
 	recommendation *recommendservice.GetRecommendPostsResp,
 ) (*pb.GetRecommendFeedResp, error) {

@@ -15,47 +15,47 @@ func NewContentServiceServer(ctx *svc.ServiceContext) *ContentServiceServer {
 	return &ContentServiceServer{svcCtx: ctx}
 }
 func (s *ContentServiceServer) CreatePost(ctx context.Context, req *pb.CreatePostReq) (*pb.CreatePostResp, error) {
-	return logic.NewCreatePostLogic(ctx, s.svcCtx).CreatePost(req)
+	return logic.New(ctx, s.svcCtx).CreatePost(req)
 }
 func (s *ContentServiceServer) GetPost(ctx context.Context, req *pb.GetPostReq) (*pb.GetPostResp, error) {
-	return logic.NewGetPostLogic(ctx, s.svcCtx).GetPost(req)
+	return logic.New(ctx, s.svcCtx).GetPost(req)
 }
 func (s *ContentServiceServer) UpdatePost(ctx context.Context, req *pb.UpdatePostReq) (*pb.UpdatePostResp, error) {
-	return logic.NewUpdatePostLogic(ctx, s.svcCtx).UpdatePost(req)
+	return logic.New(ctx, s.svcCtx).UpdatePost(req)
 }
 func (s *ContentServiceServer) DeletePost(ctx context.Context, req *pb.DeletePostReq) (*pb.DeletePostResp, error) {
-	return logic.NewDeletePostLogic(ctx, s.svcCtx).DeletePost(req)
+	return logic.New(ctx, s.svcCtx).DeletePost(req)
 }
 func (s *ContentServiceServer) GetPostList(ctx context.Context, req *pb.GetPostListReq) (*pb.GetPostListResp, error) {
-	return logic.NewGetPostListLogic(ctx, s.svcCtx).GetPostList(req)
+	return logic.New(ctx, s.svcCtx).GetPostList(req)
 }
 func (s *ContentServiceServer) GetUserPosts(ctx context.Context, req *pb.GetUserPostsReq) (*pb.GetUserPostsResp, error) {
-	return logic.NewGetUserPostsLogic(ctx, s.svcCtx).GetUserPosts(req)
+	return logic.New(ctx, s.svcCtx).GetUserPosts(req)
 }
 func (s *ContentServiceServer) GetPostsByIds(ctx context.Context, req *pb.GetPostsByIdsReq) (*pb.GetPostsByIdsResp, error) {
-	return logic.NewGetPostsByIdsLogic(ctx, s.svcCtx).GetPostsByIds(req)
+	return logic.New(ctx, s.svcCtx).GetPostsByIds(req)
 }
 func (s *ContentServiceServer) CreateComment(ctx context.Context, req *pb.CreateCommentReq) (*pb.CreateCommentResp, error) {
-	return logic.NewCreateCommentLogic(ctx, s.svcCtx).CreateComment(req)
+	return logic.New(ctx, s.svcCtx).CreateComment(req)
 }
 func (s *ContentServiceServer) DeleteComment(ctx context.Context, req *pb.DeleteCommentReq) (*pb.DeleteCommentResp, error) {
-	return logic.NewDeleteCommentLogic(ctx, s.svcCtx).DeleteComment(req)
+	return logic.New(ctx, s.svcCtx).DeleteComment(req)
 }
 func (s *ContentServiceServer) GetCommentList(ctx context.Context, req *pb.GetCommentListReq) (*pb.GetCommentListResp, error) {
-	return logic.NewGetCommentListLogic(ctx, s.svcCtx).GetCommentList(req)
+	return logic.New(ctx, s.svcCtx).GetCommentList(req)
 }
 func (s *ContentServiceServer) GetCommentReplies(ctx context.Context, req *pb.GetCommentRepliesReq) (*pb.GetCommentRepliesResp, error) {
-	return logic.NewGetCommentRepliesLogic(ctx, s.svcCtx).GetCommentReplies(req)
+	return logic.New(ctx, s.svcCtx).GetCommentReplies(req)
 }
 func (s *ContentServiceServer) GetCommentsByIds(ctx context.Context, req *pb.GetCommentsByIdsReq) (*pb.GetCommentsByIdsResp, error) {
-	return logic.NewGetCommentsByIdsLogic(ctx, s.svcCtx).GetCommentsByIds(req)
+	return logic.New(ctx, s.svcCtx).GetCommentsByIds(req)
 }
 func (s *ContentServiceServer) AssertInteractable(ctx context.Context, req *pb.AssertInteractableReq) (*pb.AssertInteractableResp, error) {
-	return logic.NewAssertInteractableLogic(ctx, s.svcCtx).AssertInteractable(req)
+	return logic.New(ctx, s.svcCtx).AssertInteractable(req)
 }
 func (s *ContentServiceServer) GetTags(ctx context.Context, req *pb.GetTagsReq) (*pb.GetTagsResp, error) {
-	return logic.NewGetTagsLogic(ctx, s.svcCtx).GetTags(req)
+	return logic.New(ctx, s.svcCtx).GetTags(req)
 }
 func (s *ContentServiceServer) GetPostsByTag(ctx context.Context, req *pb.GetPostsByTagReq) (*pb.GetPostsByTagResp, error) {
-	return logic.NewGetPostsByTagLogic(ctx, s.svcCtx).GetPostsByTag(req)
+	return logic.New(ctx, s.svcCtx).GetPostsByTag(req)
 }

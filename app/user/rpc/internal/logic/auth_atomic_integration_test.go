@@ -37,11 +37,11 @@ func TestVerifyCodeConcurrentLoginIntegration(t *testing.T) {
 	ctx := context.Background()
 	const phone = "13800440001"
 	require.NoError(t, testEnv.Redis.SetexCtx(ctx, verifyCodeRedisKey(phone), "123456", 120))
-	_, err := NewRegisterLogic(ctx, testSvcCtx).Register(&pb.RegisterReq{Phone: phone, VerifyCode: "123456"})
+	_, err := New(ctx, testSvcCtx).Register(&pb.RegisterReq{Phone: phone, VerifyCode: "123456"})
 	require.NoError(t, err)
 	require.NoError(t, testEnv.Redis.SetexCtx(ctx, verifyCodeRedisKey(phone), "654321", 120))
 	errs := concurrentAuthCalls(func() error {
-		_, err := NewLoginLogic(ctx, testSvcCtx).Login(&pb.LoginReq{Phone: phone, VerifyCode: "654321", LoginType: 2})
+		_, err := New(ctx, testSvcCtx).Login(&pb.LoginReq{Phone: phone, VerifyCode: "654321", LoginType: 2})
 		return err
 	})
 	winners := 0

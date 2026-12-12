@@ -13,8 +13,8 @@ import (
 	"esx/pkg/errx"
 )
 
-func newGetLogicWithFake(f *fakeMediaModel) *GetMediaLogic {
-	return NewGetMediaLogic(context.Background(), &svc.ServiceContext{MediaModel: f})
+func newGetLogicWithFake(f *fakeMediaModel) *Logic {
+	return New(context.Background(), &svc.ServiceContext{MediaModel: f})
 }
 
 func TestGetMedia_RejectsNonPositiveId(t *testing.T) {

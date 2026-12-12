@@ -41,11 +41,11 @@ def generate(domain):
     parts = [HEADER, 'package server\n\nimport (\n\t"context"\n', f'\tpb "esx/kitex_gen/{domain}"\n', f'\t"esx/app/{domain}/rpc/internal/logic"\n\t"esx/app/{domain}/rpc/internal/svc"\n)\n', f'type {service}Server struct{{svcCtx *svc.ServiceContext}}\n', f'func New{service}Server(ctx *svc.ServiceContext)*{service}Server{{return &{service}Server{{svcCtx:ctx}}}}\n']
     for name, cs, req, ss, resp in methods:
         if cs:
-            parts += [f'func(s *{service}Server){name}(stream pb.{service}_{name}Server)error{{return logic.New{name}Logic(stream.Context(),s.svcCtx).{name}(stream)}}\n']
+            parts += [f'func(s *{service}Server){name}(stream pb.{service}_{name}Server)error{{return logic.New(stream.Context(),s.svcCtx).{name}(stream)}}\n']
         elif ss:
-            parts += [f'func(s *{service}Server){name}(req *pb.{req},stream pb.{service}_{name}Server)error{{return logic.New{name}Logic(stream.Context(),s.svcCtx).{name}(req,stream)}}\n']
+            parts += [f'func(s *{service}Server){name}(req *pb.{req},stream pb.{service}_{name}Server)error{{return logic.New(stream.Context(),s.svcCtx).{name}(req,stream)}}\n']
         else:
-            parts += [f'func(s *{service}Server){name}(ctx context.Context,req *pb.{req})(*pb.{resp},error){{return logic.New{name}Logic(ctx,s.svcCtx).{name}(req)}}\n']
+            parts += [f'func(s *{service}Server){name}(ctx context.Context,req *pb.{req})(*pb.{resp},error){{return logic.New(ctx,s.svcCtx).{name}(req)}}\n']
     closefile = ROOT / f'kitex_gen/{domain}/{pkg}/lifecycle.go'
     closefile.write_text(HEADER + f'package {pkg}\nfunc(c *k{service}Client)Close()error{{return c.kClient.c.(interface{{Close()error}}).Close()}}\n')
     subprocess.run(['gofmt','-w',str(closefile)],check=True)

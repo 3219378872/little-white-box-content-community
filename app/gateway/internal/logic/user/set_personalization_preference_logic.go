@@ -1,9 +1,6 @@
 package user
 
 import (
-	"context"
-
-	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
 	"esx/app/user/rpc/userservice"
 	"esx/pkg/errx"
@@ -12,24 +9,8 @@ import (
 	"esx/pkg/logging"
 )
 
-// SetPersonalizationPreferenceLogic 承载 SetPersonalizationPreference 接口的业务逻辑；每个请求新建一个实例。
-type SetPersonalizationPreferenceLogic struct {
-	logging.Logger
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-}
-
-// 设置个性化偏好
-func NewSetPersonalizationPreferenceLogic(ctx context.Context, svcCtx *svc.ServiceContext) *SetPersonalizationPreferenceLogic {
-	return &SetPersonalizationPreferenceLogic{
-		Logger: logging.WithContext(ctx),
-		ctx:    ctx,
-		svcCtx: svcCtx,
-	}
-}
-
 // SetPersonalizationPreference 开启或关闭当前用户的个性化推荐。
-func (l *SetPersonalizationPreferenceLogic) SetPersonalizationPreference(req *types.SetPersonalizationPreferenceReq) (resp *types.SetPersonalizationPreferenceResp, err error) {
+func (l *Logic) SetPersonalizationPreference(req *types.SetPersonalizationPreferenceReq) (resp *types.SetPersonalizationPreferenceResp, err error) {
 	userID, err := jwtx.GetUserIdFromContext(l.ctx)
 	if err != nil {
 		return nil, err

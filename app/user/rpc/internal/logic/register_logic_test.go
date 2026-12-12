@@ -77,7 +77,7 @@ func TestRegisterLogic_ByUsername(t *testing.T) {
 				RefreshExpire: 7 * 24 * 3600,
 			}
 
-			logic := NewRegisterLogic(context.Background(), svcCtx)
+			logic := New(context.Background(), svcCtx)
 			resp, err := logic.Register(tt.req)
 
 			if tt.wantErr {
@@ -104,7 +104,7 @@ func TestRegisterByPhonePasswordStrength(t *testing.T) {
 			Return(nil, model.ErrNotFound).Maybe()
 		svcCtx := &svc.ServiceContext{RedisClient: &memoryRedis{values: map[string]string{}}, UserProfileModel: profile}
 		req := &pb.RegisterReq{Phone: "13800000003", VerifyCode: "123456", Password: "123"}
-		_, err := NewRegisterLogic(context.Background(), svcCtx).Register(req)
+		_, err := New(context.Background(), svcCtx).Register(req)
 		require.Error(t, err)
 		assert.Equal(t, errx.ParamError, errx.GetCode(err))
 	})
@@ -117,7 +117,7 @@ func TestRegisterByPhonePasswordStrength(t *testing.T) {
 				Return(nil, model.ErrNotFound).Once()
 			svcCtx := &svc.ServiceContext{RedisClient: mem, UserProfileModel: profile}
 			req := &pb.RegisterReq{Phone: "13800000004", VerifyCode: "123456", Password: password}
-			_, err := NewRegisterLogic(context.Background(), svcCtx).Register(req)
+			_, err := New(context.Background(), svcCtx).Register(req)
 			require.Error(t, err)
 			assert.True(t, errx.Is(err, errx.VerifyCodeExpired),
 				"password %q must pass strength check and reach verify-code validation, got %v", password, err)
@@ -130,7 +130,7 @@ func TestRegisterByPhoneVerifyCodeCooldownAndAttemptLimit(t *testing.T) {
 	t.Run("未消费验证码的连续重发被冷却拦截", func(t *testing.T) {
 		mem := &memoryRedis{values: map[string]string{}}
 		svcCtx := &svc.ServiceContext{RedisClient: mem}
-		logic := NewSendVerifyCodeLogic(context.Background(), svcCtx)
+		logic := New(context.Background(), svcCtx)
 		// 首次发送：无未消费验证码，放行并设置验证码。
 		resp, err := logic.SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800000000"})
 		require.NoError(t, err)
@@ -147,7 +147,7 @@ func TestRegisterByPhoneVerifyCodeCooldownAndAttemptLimit(t *testing.T) {
 	t.Run("验证码消费后允许立即重发", func(t *testing.T) {
 		mem := &memoryRedis{values: map[string]string{}}
 		svcCtx := &svc.ServiceContext{RedisClient: mem}
-		logic := NewSendVerifyCodeLogic(context.Background(), svcCtx)
+		logic := New(context.Background(), svcCtx)
 		_, err := logic.SendVerifyCode(&pb.SendVerifyCodeReq{Phone: "13800000002"})
 		require.NoError(t, err)
 		// 模拟验证码被成功消费（注册/登录删除）。
@@ -169,12 +169,12 @@ func TestRegisterByPhoneVerifyCodeCooldownAndAttemptLimit(t *testing.T) {
 			Username: "u1", Password: "Passw0rd!",
 		}
 		for range verifyCodeMaxAttempts {
-			_, err := NewRegisterLogic(context.Background(), svcCtx).Register(req)
+			_, err := New(context.Background(), svcCtx).Register(req)
 			require.Error(t, err, "wrong code must fail")
 			assert.True(t, errx.Is(err, errx.VerifyCodeError))
 		}
 		// 达到上限：验证码键已被删除，继续尝试应报过期而非错误码。
-		_, err := NewRegisterLogic(context.Background(), svcCtx).Register(req)
+		_, err := New(context.Background(), svcCtx).Register(req)
 		require.Error(t, err)
 		assert.True(t, errx.Is(err, errx.VerifyCodeExpired), "verify code must be revoked after max attempts, got %v", err)
 	})

@@ -28,7 +28,7 @@ func TestUploadAssetStoresPrivatelyAndRecords(t *testing.T) {
 	svcCtx, objects, _ := newSvcCtx(fs)
 	content := pngBytes(t)
 
-	resp, err := NewUploadAssetLogic(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
+	resp, err := New(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
 		UserId: 1, Kind: store.AssetCreative, Content: content,
 	})
 	require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestUploadAssetFailures(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(fs, objects)
 			}
-			_, err := NewUploadAssetLogic(context.Background(), svcCtx).UploadAsset(tc.req)
+			_, err := New(context.Background(), svcCtx).UploadAsset(tc.req)
 			requireCode(t, err, tc.code)
 		})
 	}
@@ -77,7 +77,7 @@ func TestUploadAssetRollsBackUnrecordedObjects(t *testing.T) {
 		t.Helper()
 		svcCtx, _, _ := newSvcCtx(fs)
 		svcCtx.Assets = objects
-		_, err := NewUploadAssetLogic(ctx, svcCtx).UploadAsset(&pb.UploadAssetReq{
+		_, err := New(ctx, svcCtx).UploadAsset(&pb.UploadAssetReq{
 			UserId: 1, Kind: store.AssetCreative, Content: content,
 		})
 		return err
@@ -127,7 +127,7 @@ func TestUploadAssetReplayDeletesTheDuplicateObject(t *testing.T) {
 	svcCtx, objects, _ := newSvcCtx(fs)
 	objects.objects = map[string][]byte{first.ObjectKey: []byte("original")}
 
-	resp, err := NewUploadAssetLogic(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
+	resp, err := New(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
 		UserId: 1, Kind: store.AssetCreative, Content: pngBytes(t), IdempotencyKey: "k",
 	})
 	require.NoError(t, err)
@@ -136,7 +136,7 @@ func TestUploadAssetReplayDeletesTheDuplicateObject(t *testing.T) {
 	require.Equal(t, []byte("original"), objects.objects[first.ObjectKey])
 
 	objects.deleteErr = errBoom
-	_, err = NewUploadAssetLogic(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
+	_, err = New(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
 		UserId: 1, Kind: store.AssetCreative, Content: pngBytes(t), IdempotencyKey: "k",
 	})
 	require.NoError(t, err, "a failed cleanup does not fail an idempotent replay")
@@ -145,7 +145,7 @@ func TestUploadAssetReplayDeletesTheDuplicateObject(t *testing.T) {
 func TestUploadAssetKeepsRecordedObjects(t *testing.T) {
 	fs := &fakeStore{assetID: 77}
 	svcCtx, objects, _ := newSvcCtx(fs)
-	_, err := NewUploadAssetLogic(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
+	_, err := New(context.Background(), svcCtx).UploadAsset(&pb.UploadAssetReq{
 		UserId: 1, Kind: store.AssetCreative, Content: pngBytes(t),
 	})
 	require.NoError(t, err)
@@ -160,23 +160,23 @@ func TestReadAssetOnlyForOwnerOrAuthorizedReviewer(t *testing.T) {
 	svcCtx, objects, _ := newSvcCtx(fs)
 	objects.objects = map[string][]byte{"assets/5": []byte("bytes")}
 
-	resp, err := NewReadAssetLogic(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 1, AssetId: 5})
+	resp, err := New(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 1, AssetId: 5})
 	require.NoError(t, err)
 	require.Equal(t, []byte("bytes"), resp.Content)
 	require.Equal(t, "image/png", resp.MimeType)
 
-	_, err = NewReadAssetLogic(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 2, AssetId: 5})
+	_, err = New(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 2, AssetId: 5})
 	requireCode(t, err, errx.NotFound)
 
-	resp, err = NewReadAssetLogic(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 2, AssetId: 5, ReviewerAuthorized: true})
+	resp, err = New(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 2, AssetId: 5, ReviewerAuthorized: true})
 	require.NoError(t, err)
 	require.Equal(t, []byte("bytes"), resp.Content)
 
 	objects.getErr = errBoom
-	_, err = NewReadAssetLogic(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 1, AssetId: 5})
+	_, err = New(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 1, AssetId: 5})
 	requireCode(t, err, errx.SystemError)
 
 	svcCtx, _, _ = newSvcCtx(&fakeStore{err: store.ErrNotFound})
-	_, err = NewReadAssetLogic(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 1, AssetId: 5})
+	_, err = New(ctx, svcCtx).ReadAsset(&pb.ReadAssetReq{UserId: 1, AssetId: 5})
 	requireCode(t, err, errx.NotFound)
 }

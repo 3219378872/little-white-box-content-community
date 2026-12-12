@@ -24,7 +24,7 @@ func TestBatchGetUsersDeduplicatesAndPreservesRequestOrder(t *testing.T) {
 		sampleUser(2, "bob"),
 	}, nil).Once()
 
-	response, err := NewBatchGetUsersLogic(ctx, newUnitSvcCtx(profiles, nil)).BatchGetUsers(
+	response, err := New(ctx, newUnitSvcCtx(profiles, nil)).BatchGetUsers(
 		&pb.BatchGetUsersReq{UserIds: []int64{2, 1, 2}},
 	)
 	require.NoError(t, err)
@@ -35,7 +35,7 @@ func TestBatchGetUsersDeduplicatesAndPreservesRequestOrder(t *testing.T) {
 
 func TestBatchGetUsersRejectsInvalidRequests(t *testing.T) {
 	profiles := new(MockUserProfileModel)
-	logic := NewBatchGetUsersLogic(context.Background(), newUnitSvcCtx(profiles, nil))
+	logic := New(context.Background(), newUnitSvcCtx(profiles, nil))
 	requests := []*pb.BatchGetUsersReq{
 		nil,
 		{},
@@ -57,7 +57,7 @@ func TestBatchGetUsersMapsStoreFailure(t *testing.T) {
 		([]*model.UserProfile)(nil), errors.New("database unavailable"),
 	).Once()
 
-	response, err := NewBatchGetUsersLogic(context.Background(), newUnitSvcCtx(profiles, nil)).BatchGetUsers(
+	response, err := New(context.Background(), newUnitSvcCtx(profiles, nil)).BatchGetUsers(
 		&pb.BatchGetUsersReq{UserIds: []int64{1}},
 	)
 	require.Error(t, err)

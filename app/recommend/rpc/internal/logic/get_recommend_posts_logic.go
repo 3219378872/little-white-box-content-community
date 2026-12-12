@@ -1,17 +1,16 @@
 package logic
 
 import (
-	"context"
 	"errors"
-	"esx/app/recommend/featurekey"
-	"esx/app/recommend/rpc/internal/cursor"
-	"esx/app/recommend/rpc/internal/model"
-	"esx/app/recommend/rpc/internal/svc"
-	pb "esx/kitex_gen/recommend"
-	"esx/pkg/errx"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"esx/app/recommend/featurekey"
+	"esx/app/recommend/rpc/internal/cursor"
+	"esx/app/recommend/rpc/internal/model"
+	pb "esx/kitex_gen/recommend"
+	"esx/pkg/errx"
 
 	"esx/pkg/logging"
 )
@@ -22,25 +21,9 @@ const (
 	recommendPersonalizationChangedMessage = "个性化推荐设置已变更，请刷新推荐列表"
 )
 
-// GetRecommendPostsLogic 承载 GetRecommendPosts 接口的业务逻辑；每个请求新建一个实例。
-type GetRecommendPostsLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetRecommendPostsLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetRecommendPostsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetRecommendPostsLogic {
-	return &GetRecommendPostsLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetRecommendPosts 返回推荐帖子一页。首屏走完整管线：召回 → 特征补全与过滤 → 推理排序与重排 →
 // 可见性校验 → 冻结为快照；翻页只从快照读取，保证同一次推荐内顺序稳定、不重复。
-func (l *GetRecommendPostsLogic) GetRecommendPosts(in *pb.GetRecommendPostsReq) (*pb.GetRecommendPostsResp, error) {
+func (l *Logic) GetRecommendPosts(in *pb.GetRecommendPostsReq) (*pb.GetRecommendPostsResp, error) {
 	if in == nil || l.svcCtx == nil || !validIdentity(in.GetUserId(), in.GetAnonymousId()) ||
 		!validRequestMetadata(in.GetRequestId(), in.GetScene(), in.GetSessionId(), in.GetExperimentId()) {
 		return nil, errx.NewWithCode(errx.ParamError)
@@ -126,7 +109,7 @@ func recommendationBinding(in *pb.GetRecommendPostsReq, identity string, pageSiz
 
 // recallCandidates 并行调用召回来源并合并去重。部分来源失败时继续用其余来源（标记降级），
 // 但若失败后一个候选都没有，则返回错误而不是空推荐。
-func (l *GetRecommendPostsLogic) recallCandidates(req model.RecallRequest, ruleOnly bool) ([]model.PostCandidate, bool, error) {
+func (l *Logic) recallCandidates(req model.RecallRequest, ruleOnly bool) ([]model.PostCandidate, bool, error) {
 	sources := l.svcCtx.PostRecallSources
 	// DISC-031：匿名用户只使用热门/最新/标签等非持久化冷启动来源。
 	if ruleOnly {
@@ -167,7 +150,7 @@ func rankedPosts(candidates []model.PostCandidate, experimentID string) []model.
 
 // personalizationOptedOut 返回认证用户是否关闭了个性化（REL-023）。
 // 偏好无法读取时 fail-closed，只走规则冷启动，避免继续个性化。
-func (l *GetRecommendPostsLogic) personalizationOptedOut(userID int64) bool {
+func (l *Logic) personalizationOptedOut(userID int64) bool {
 	if userID <= 0 {
 		return false
 	}
@@ -183,7 +166,7 @@ func (l *GetRecommendPostsLogic) personalizationOptedOut(userID int64) bool {
 }
 
 // firstPage 返回首屏，并在还有更多结果时把完整排序结果存为快照、生成指向快照的游标。
-func (l *GetRecommendPostsLogic) firstPage(posts []model.RankedPost, pageSize int, binding cursor.Binding, ruleOnly bool) (*pb.GetRecommendPostsResp, error) {
+func (l *Logic) firstPage(posts []model.RankedPost, pageSize int, binding cursor.Binding, ruleOnly bool) (*pb.GetRecommendPostsResp, error) {
 	posts, err := filterPublishedRankedPosts(l.ctx, l.svcCtx.ContentService, posts)
 	if err != nil {
 		return nil, recommendationRPCError(err)
@@ -205,7 +188,7 @@ func (l *GetRecommendPostsLogic) firstPage(posts []model.RankedPost, pageSize in
 }
 
 // saveSnapshotCursor 保存排序快照并编码从 offset 开始的游标；快照与游标使用同一过期时间。
-func (l *GetRecommendPostsLogic) saveSnapshotCursor(posts []model.RankedPost, offset int, binding cursor.Binding, ruleOnly bool) (string, error) {
+func (l *Logic) saveSnapshotCursor(posts []model.RankedPost, offset int, binding cursor.Binding, ruleOnly bool) (string, error) {
 	if l.svcCtx.SnapshotStore == nil || l.svcCtx.CursorCodec == nil || l.svcCtx.NewSnapshotID == nil {
 		return "", errx.NewWithCode(errx.ServiceUnavailable)
 	}
@@ -240,7 +223,7 @@ func (l *GetRecommendPostsLogic) saveSnapshotCursor(posts []model.RankedPost, of
 }
 
 // pageFromCursor 从快照读取后续页：快照冻结排序，但每页仍重新校验可见性与最新的负反馈。
-func (l *GetRecommendPostsLogic) pageFromCursor(token string, pageSize int, binding cursor.Binding, identity string) (*pb.GetRecommendPostsResp, error) {
+func (l *Logic) pageFromCursor(token string, pageSize int, binding cursor.Binding, identity string) (*pb.GetRecommendPostsResp, error) {
 	payload, snapshot, err := l.loadBoundSnapshot(token, binding)
 	if err != nil {
 		return nil, err
@@ -282,7 +265,7 @@ func (l *GetRecommendPostsLogic) pageFromCursor(token string, pageSize int, bind
 }
 
 // loadBoundSnapshot 解码游标并加载快照，要求快照仍与本次请求的身份、场景、会话、实验与过期时间一致。
-func (l *GetRecommendPostsLogic) loadBoundSnapshot(token string, binding cursor.Binding) (cursor.Payload, model.PostSnapshot, error) {
+func (l *Logic) loadBoundSnapshot(token string, binding cursor.Binding) (cursor.Payload, model.PostSnapshot, error) {
 	if l.svcCtx.CursorCodec == nil || l.svcCtx.SnapshotStore == nil {
 		return cursor.Payload{}, model.PostSnapshot{}, errx.NewWithCode(errx.ServiceUnavailable)
 	}
@@ -308,7 +291,7 @@ func (l *GetRecommendPostsLogic) loadBoundSnapshot(token string, binding cursor.
 // dropHiddenPosts 去掉登录用户在首屏之后才负反馈的帖子。
 // A snapshot freezes ranking, not explicit feedback. Another tab can hide
 // a remaining candidate after the first page was returned (DISC-035).
-func (l *GetRecommendPostsLogic) dropHiddenPosts(identity string, visible []model.RankedPost) ([]model.RankedPost, error) {
+func (l *Logic) dropHiddenPosts(identity string, visible []model.RankedPost) ([]model.RankedPost, error) {
 	if !strings.HasPrefix(identity, featurekey.UserIdentityPrefix) {
 		return visible, nil
 	}
@@ -360,7 +343,7 @@ func recommendPostsToPB(posts []model.RankedPost) []*pb.RecommendPost {
 
 // rankVisiblePosts 依次执行在线推理打分、探索重排、作者配额与可见性过滤；
 // 推理降级时沿用规则分，不中断推荐。
-func (l *GetRecommendPostsLogic) rankVisiblePosts(candidates []model.PostCandidate, binding cursor.Binding, identity string) ([]model.PostCandidate, error) {
+func (l *Logic) rankVisiblePosts(candidates []model.PostCandidate, binding cursor.Binding, identity string) ([]model.PostCandidate, error) {
 	candidates, inferenceDegradation, err := applyInference(
 		l.ctx, l.svcCtx.Config, l.svcCtx.InferenceRanker, "posts", binding.RequestID, candidates,
 	)

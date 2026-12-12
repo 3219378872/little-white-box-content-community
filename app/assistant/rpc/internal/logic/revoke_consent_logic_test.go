@@ -14,7 +14,7 @@ func TestRevokeConsentCancelsAllRuns(t *testing.T) {
 	mem := store.NewMemoryStore()
 	userRun, _ := mem.InsertRun(ctx, store.Run{UserID: 5, Status: store.StatusQueued, Source: store.SourceUser})
 	reviewRun, _ := mem.InsertRun(ctx, store.Run{UserID: 5, Status: store.StatusRunning, Source: store.SourceMemoryReview})
-	logic := NewRevokeConsentLogic(ctx, &svc.ServiceContext{Store: mem})
+	logic := New(ctx, &svc.ServiceContext{Store: mem})
 	if _, err := logic.RevokeConsent(&pb.RevokeConsentReq{UserId: 5}); err != nil {
 		t.Fatal(err)
 	}

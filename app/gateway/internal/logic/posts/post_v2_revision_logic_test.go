@@ -22,7 +22,7 @@ import (
 
 // CORE-013：v2 写接口强制乐观锁，缺失或为 0 的 expectedRevision 必须被拒绝。
 func TestUpdatePostV2RejectsMissingOrZeroRevision(t *testing.T) {
-	l := NewUpdatePostV2Logic(context.Background(), &svc.ServiceContext{})
+	l := New(context.Background(), &svc.ServiceContext{})
 	for name, req := range map[string]*types.UpdatePostV2Req{
 		"missing": {PostId: 11},
 		"zero":    {PostId: 11, ExpectedRevision: 0},
@@ -60,7 +60,7 @@ func TestUpdatePostV2PreservesOptionalImagePresence(t *testing.T) {
 			input.PostId = 1
 			content := new(capturePostUpdate)
 			ctx := jwtx.WithClaimsContext(context.Background(), &jwtx.Claims{UserId: 1})
-			_, err := NewUpdatePostV2Logic(ctx, &svc.ServiceContext{ContentService: content}).UpdatePostV2(&input)
+			_, err := New(ctx, &svc.ServiceContext{ContentService: content}).UpdatePostV2(&input)
 			require.NoError(t, err)
 			assert.Equal(t, test.present, content.request.ImagesProvided)
 			assert.Equal(t, test.present, content.request.MediaIdsProvided)
@@ -69,7 +69,7 @@ func TestUpdatePostV2PreservesOptionalImagePresence(t *testing.T) {
 }
 
 func TestDeletePostV2RejectsMissingOrZeroRevision(t *testing.T) {
-	l := NewDeletePostV2Logic(context.Background(), &svc.ServiceContext{})
+	l := New(context.Background(), &svc.ServiceContext{})
 	for name, req := range map[string]*types.DeletePostV2Req{
 		"missing": {PostId: 11},
 		"zero":    {PostId: 11, ExpectedRevision: 0},

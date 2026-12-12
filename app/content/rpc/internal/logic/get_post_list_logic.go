@@ -1,33 +1,15 @@
 package logic
 
 import (
-	"context"
 	"esx/app/content/rpc/internal/model"
-	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 
 	"esx/pkg/logging"
 )
 
-// GetPostListLogic 承载 GetPostList 接口的业务逻辑；每个请求新建一个实例。
-type GetPostListLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetPostListLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetPostListLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetPostListLogic {
-	return &GetPostListLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetPostList 获取帖子列表（keyset 游标分页，无 count(*)）
-func (l *GetPostListLogic) GetPostList(in *pb.GetPostListReq) (*pb.GetPostListResp, error) {
+func (l *Logic) GetPostList(in *pb.GetPostListReq) (*pb.GetPostListResp, error) {
 	pageSize := normalizePageSize(int(in.PageSize))
 	sortBy := normalizeSortBy(int(in.SortBy), true)
 

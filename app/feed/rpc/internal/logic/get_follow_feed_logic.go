@@ -1,12 +1,10 @@
 package logic
 
 import (
-	"context"
 	"math"
 	"sort"
 
 	"esx/app/feed/rpc/internal/model"
-	"esx/app/feed/rpc/internal/svc"
 	"esx/app/user/rpc/userservice"
 	pb "esx/kitex_gen/feed"
 	"esx/pkg/errx"
@@ -21,25 +19,9 @@ const (
 	maxFollowingLookupPages = 100
 )
 
-// GetFollowFeedLogic 承载 GetFollowFeed 接口的业务逻辑；每个请求新建一个实例。
-type GetFollowFeedLogic struct {
-	ctx    context.Context
-	svcCtx *svc.ServiceContext
-	logging.Logger
-}
-
-// NewGetFollowFeedLogic 绑定请求上下文与服务依赖，日志自动携带请求追踪信息。
-func NewGetFollowFeedLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetFollowFeedLogic {
-	return &GetFollowFeedLogic{
-		ctx:    ctx,
-		svcCtx: svcCtx,
-		Logger: logging.WithContext(ctx),
-	}
-}
-
 // GetFollowFeed 返回关注流一页：推模式 inbox 与拉模式 outbox 合并，只保留当前仍关注的作者，
 // 按 (created_at, post_id) 降序分页；不可见的帖子被跳过但仍推进游标。
-func (l *GetFollowFeedLogic) GetFollowFeed(in *pb.GetFollowFeedReq) (*pb.GetFollowFeedResp, error) {
+func (l *Logic) GetFollowFeed(in *pb.GetFollowFeedReq) (*pb.GetFollowFeedResp, error) {
 	if in == nil || in.UserId <= 0 || in.PageSize <= 0 || in.PageSize > maxFeedPageSize {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}
@@ -186,7 +168,7 @@ func oldestScannedRow(inboxRows []*model.FeedInbox, outboxRows []*model.FeedOutb
 
 // currentFollowingAuthorIDs 分页拉取完整关注列表并去重；超过页数上限视为异常而不是截断，
 // 截断会让部分作者的帖子静默消失。
-func (l *GetFollowFeedLogic) currentFollowingAuthorIDs(userID int64) ([]int64, map[int64]struct{}, error) {
+func (l *Logic) currentFollowingAuthorIDs(userID int64) ([]int64, map[int64]struct{}, error) {
 	authorIDs := make([]int64, 0)
 	seen := make(map[int64]struct{})
 	for page := int32(1); page <= maxFollowingLookupPages; page++ {
@@ -225,7 +207,7 @@ func (l *GetFollowFeedLogic) currentFollowingAuthorIDs(userID int64) ([]int64, m
 }
 
 // outboxRowsForAuthors 按批查询作者 outbox 并合并降序；任一批次取满 limit 即说明可能还有更多。
-func (l *GetFollowFeedLogic) outboxRowsForAuthors(authorIDs []int64, cursorCreatedAt, cursorPostID, limit int64) ([]*model.FeedOutbox, bool, error) {
+func (l *Logic) outboxRowsForAuthors(authorIDs []int64, cursorCreatedAt, cursorPostID, limit int64) ([]*model.FeedOutbox, bool, error) {
 	merged := make([]*model.FeedOutbox, 0)
 	hasMore := false
 	for start := 0; start < len(authorIDs); start += outboxAuthorBatchSize {

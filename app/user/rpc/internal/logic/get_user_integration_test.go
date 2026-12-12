@@ -23,7 +23,7 @@ func TestGetUserReadsCurrentViewerRelationIntegration(t *testing.T) {
 	follows := model.NewUserFollowModel(testSvcCtx.DB)
 	read := func(viewer int64, want bool) {
 		t.Helper()
-		response, err := NewGetUserLogic(ctx, testSvcCtx).GetUser(&pb.GetUserReq{UserId: 2, ViewerId: viewer})
+		response, err := New(ctx, testSvcCtx).GetUser(&pb.GetUserReq{UserId: 2, ViewerId: viewer})
 		require.NoError(t, err)
 		require.Equal(t, want, response.IsFollowing)
 	}
