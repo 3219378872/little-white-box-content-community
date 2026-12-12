@@ -52,9 +52,6 @@ func (*modelResultSQLContract) QueryRowsCtx(context.Context, any, string, ...any
 func (*modelResultSQLContract) ExecCtx(context.Context, string, ...any) (sql.Result, error) {
 	return nil, errors.New("unexpected write")
 }
-func (*modelResultSQLContract) PrepareCtx(context.Context, string) (sqlx.StmtSession, error) {
-	return nil, errors.New("unexpected prepare")
-}
 func (*modelResultSQLContract) RawDB() (*sql.DB, error) {
 	return nil, errors.New("SQL interface fixture has no server")
 }

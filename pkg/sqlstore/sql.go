@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"esx/pkg/lifecycle"
@@ -35,7 +34,6 @@ type Session interface {
 	ExecCtx(context.Context, string, ...any) (sql.Result, error)
 	QueryRowCtx(context.Context, any, string, ...any) error
 	QueryRowsCtx(context.Context, any, string, ...any) error
-	PrepareCtx(context.Context, string) (StmtSession, error)
 }
 
 // SqlConn is a pooled connection that can also run transactions.
@@ -45,14 +43,6 @@ type SqlConn interface {
 	TransactCtx(context.Context, func(context.Context, Session) error) error
 }
 
-// StmtSession is a prepared statement.
-type StmtSession interface {
-	Close() error
-	ExecCtx(context.Context, ...any) (sql.Result, error)
-	QueryRowCtx(context.Context, any, ...any) error
-	QueryRowsCtx(context.Context, any, ...any) error
-}
-
 // conn implements SqlConn on sqlx; inside TransactCtx ext is the transaction.
 type conn struct {
 	db  *x.DB
@@ -60,9 +50,6 @@ type conn struct {
 	// afterCommit collects hooks registered inside TransactCtx; nil outside a transaction.
 	afterCommit *[]func()
 }
-
-// statement implements StmtSession.
-type statement struct{ s *x.Stmt }
 
 // NewConn opens a pool with bounded open/idle connections and lifetime, closed at shutdown.
 func NewConn(c SqlConf) (SqlConn, error) {
@@ -107,19 +94,6 @@ func (c *conn) QueryRowsCtx(ctx context.Context, v any, q string, args ...any) e
 	return x.SelectContext(ctx, c.ext, v, q, args...)
 }
 
-// PrepareCtx prepares a statement on the pool or transaction.
-func (c *conn) PrepareCtx(ctx context.Context, q string) (StmtSession, error) {
-	p, ok := c.ext.(x.PreparerContext)
-	if !ok {
-		return nil, fmt.Errorf("SQL session cannot prepare statements")
-	}
-	s, err := x.PreparexContext(ctx, p, q)
-	if err != nil {
-		return nil, err
-	}
-	return &statement{s: s}, nil
-}
-
 // TransactCtx commits when fn succeeds and rolls back otherwise; AfterCommit hooks run only after commit.
 func (c *conn) TransactCtx(ctx context.Context, fn func(context.Context, Session) error) error {
 	tx, err := c.db.BeginTxx(ctx, nil)
@@ -150,22 +124,4 @@ func AfterCommit(session Session, fn func()) bool {
 	}
 	*c.afterCommit = append(*c.afterCommit, fn)
 	return true
-}
-
-// Close and the query methods delegate to the prepared statement.
-func (s *statement) Close() error { return s.s.Close() }
-
-// ExecCtx executes the prepared statement.
-func (s *statement) ExecCtx(ctx context.Context, args ...any) (sql.Result, error) {
-	return s.s.ExecContext(ctx, args...)
-}
-
-// QueryRowCtx scans one row from the prepared statement.
-func (s *statement) QueryRowCtx(ctx context.Context, v any, args ...any) error {
-	return s.s.GetContext(ctx, v, args...)
-}
-
-// QueryRowsCtx scans all rows from the prepared statement.
-func (s *statement) QueryRowsCtx(ctx context.Context, v any, args ...any) error {
-	return s.s.SelectContext(ctx, v, args...)
 }

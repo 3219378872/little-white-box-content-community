@@ -123,22 +123,6 @@ func (s *SQLStore) Enqueue(ctx context.Context, session sqlx.Session, event Even
 	return nil
 }
 
-// EnqueueTx is Enqueue for callers that manage a database/sql transaction themselves.
-func (s *SQLStore) EnqueueTx(ctx context.Context, tx *sql.Tx, event Event) error {
-	if tx == nil {
-		return fmt.Errorf("outboxx: nil sql transaction")
-	}
-	if err := event.Validate(); err != nil {
-		return err
-	}
-	now := time.Now().UnixMilli()
-	_, err := tx.ExecContext(ctx, enqueueSQL,
-		event.ID, event.Topic, event.Tag, event.Key, event.Payload,
-		StatusPending, now, now, now,
-	)
-	return err
-}
-
 const enqueueSQL = `INSERT INTO event_outbox
     (id, topic, tag, message_key, payload, status, next_attempt_at, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`

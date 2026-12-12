@@ -42,9 +42,6 @@ func NewConn(conn sqlstore.SqlConn, c modelcache.CacheConf, opts ...modelcache.O
 	return CachedConn{conn: conn, redis: redis, options: options}
 }
 
-// RawDB and the NoCache variants bypass the cache for queries that must read current rows.
-func (c CachedConn) RawDB() (*sql.DB, error) { return c.conn.RawDB() }
-
 // QueryRowNoCacheCtx reads one row directly from SQL.
 func (c CachedConn) QueryRowNoCacheCtx(ctx context.Context, v any, q string, args ...any) error {
 	return c.conn.QueryRowCtx(ctx, v, q, args...)
@@ -58,11 +55,6 @@ func (c CachedConn) QueryRowsNoCacheCtx(ctx context.Context, v any, q string, ar
 // ExecNoCacheCtx writes without invalidating; the caller owns invalidation.
 func (c CachedConn) ExecNoCacheCtx(ctx context.Context, q string, args ...any) (sql.Result, error) {
 	return c.conn.ExecCtx(ctx, q, args...)
-}
-
-// TransactCtx runs fn in a SQL transaction; callers invalidate cache keys after it commits.
-func (c CachedConn) TransactCtx(ctx context.Context, fn func(context.Context, sqlstore.Session) error) error {
-	return c.conn.TransactCtx(ctx, fn)
 }
 
 // DelCacheCtx invalidates keys one by one and keeps going after a failure, returning all errors.

@@ -60,7 +60,7 @@ func TestIndexInvalidationTransactionsAndCacheFailure(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "after", value.Value)
 	rollback := errors.New("rollback requested")
-	err = c.TransactCtx(ctx, func(ctx context.Context, s sqlstore.Session) error {
+	err = conn.TransactCtx(ctx, func(ctx context.Context, s sqlstore.Session) error {
 		_, err := s.ExecCtx(ctx, "UPDATE cache_probe SET value='rolled back'")
 		require.NoError(t, err)
 		return rollback

@@ -65,10 +65,6 @@ func (f *fakeCountConn) QueryRowsCtx(context.Context, any, string, ...any) error
 	return errors.New("not supported")
 }
 
-func (f *fakeCountConn) PrepareCtx(context.Context, string) (sqlx.StmtSession, error) {
-	return nil, errors.New("not supported")
-}
-
 func (f *fakeCountConn) TransactCtx(ctx context.Context, fn func(context.Context, sqlx.Session) error) error {
 	before := len(f.execs)
 	if err := fn(ctx, f); err != nil {

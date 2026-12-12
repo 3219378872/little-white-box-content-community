@@ -38,7 +38,7 @@ func setupOutboxMySQL(t *testing.T) (*sql.DB, *SQLStore) {
 	require.NoError(t, err)
 	require.NoError(t, db.PingContext(ctx))
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	return db, NewSQLStore(sqlx.NewMysql(dsn))
+	return db, NewSQLStore(sqlx.NewSqlConnFromDB(db))
 }
 
 func outboxEvent(id int64) Event {
@@ -50,21 +50,21 @@ func TestSQLStoreTransactionRollbackLeaseRecoveryAndDuplicateDelivery(t *testing
 	ctx := context.Background()
 
 	t.Run("transaction rollback removes event", func(t *testing.T) {
-		tx, err := db.BeginTx(ctx, nil)
-		require.NoError(t, err)
-		require.NoError(t, store.EnqueueTx(ctx, tx, outboxEvent(1)))
-		require.NoError(t, tx.Rollback())
-
+		rollback := fmt.Errorf("business failure")
+		err := store.conn.TransactCtx(ctx, func(ctx context.Context, tx sqlx.Session) error {
+			if err := store.Enqueue(ctx, tx, outboxEvent(1)); err != nil {
+				return err
+			}
+			return rollback
+		})
+		require.ErrorIs(t, err, rollback)
 		var count int
 		require.NoError(t, db.QueryRowContext(ctx, "SELECT count(*) FROM event_outbox WHERE id = 1").Scan(&count))
 		assert.Zero(t, count)
 	})
 
 	t.Run("expired lease can be recovered", func(t *testing.T) {
-		tx, err := db.BeginTx(ctx, nil)
-		require.NoError(t, err)
-		require.NoError(t, store.EnqueueTx(ctx, tx, outboxEvent(2)))
-		require.NoError(t, tx.Commit())
+		enqueueCommitted(t, store, 2)
 
 		now := time.Now().Add(time.Second)
 		first, err := store.Claim(ctx, "relay-a", 1, now, time.Second)
@@ -84,10 +84,7 @@ func TestSQLStoreTransactionRollbackLeaseRecoveryAndDuplicateDelivery(t *testing
 	})
 
 	t.Run("broker ack before crash is delivered again after lease", func(t *testing.T) {
-		tx, err := db.BeginTx(ctx, nil)
-		require.NoError(t, err)
-		require.NoError(t, store.EnqueueTx(ctx, tx, outboxEvent(3)))
-		require.NoError(t, tx.Commit())
+		enqueueCommitted(t, store, 3)
 
 		base := time.Now().Add(5 * time.Second)
 		var publishes atomic.Int32
@@ -131,14 +128,17 @@ func TestRelayDrainsOldBacklogAcrossMultipleBatches(t *testing.T) {
 	db, store := setupOutboxMySQL(t)
 	ctx := context.Background()
 	const eventCount = 205
-	tx, err := db.BeginTx(ctx, nil)
+	err := store.conn.TransactCtx(ctx, func(ctx context.Context, tx sqlx.Session) error {
+		for index := int64(1); index <= eventCount; index++ {
+			event := outboxEvent(10_000 + index)
+			event.Key = "backlog-" + fmt.Sprint(index)
+			if err := store.Enqueue(ctx, tx, event); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	require.NoError(t, err)
-	for index := int64(1); index <= eventCount; index++ {
-		event := outboxEvent(10_000 + index)
-		event.Key = "backlog-" + fmt.Sprint(index)
-		require.NoError(t, store.EnqueueTx(ctx, tx, event))
-	}
-	require.NoError(t, tx.Commit())
 	oldest := time.Now().Add(-2 * time.Hour).Truncate(time.Millisecond)
 	_, err = db.ExecContext(ctx, "UPDATE event_outbox SET created_at = ?", oldest.UnixMilli())
 	require.NoError(t, err)
@@ -172,14 +172,17 @@ func TestRelayDrainsOldBacklogAcrossMultipleBatches(t *testing.T) {
 	assert.Zero(t, backlog.OldestCreatedAt)
 }
 
-func enqueueCommitted(t *testing.T, db *sql.DB, store *SQLStore, ids ...int64) {
+func enqueueCommitted(t *testing.T, store *SQLStore, ids ...int64) {
 	t.Helper()
-	tx, err := db.BeginTx(context.Background(), nil)
+	err := store.conn.TransactCtx(t.Context(), func(ctx context.Context, tx sqlx.Session) error {
+		for _, id := range ids {
+			if err := store.Enqueue(ctx, tx, outboxEvent(id)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	require.NoError(t, err)
-	for _, id := range ids {
-		require.NoError(t, store.EnqueueTx(context.Background(), tx, outboxEvent(id)))
-	}
-	require.NoError(t, tx.Commit())
 }
 
 func recordIDs(records []Record) []int64 {
@@ -238,7 +241,7 @@ func TestSQLStoreEnqueueWakesRelayOnlyAfterCommit(t *testing.T) {
 func TestSQLStoreClaimSkipsLockedRowsWithoutBlocking(t *testing.T) {
 	db, store := setupOutboxMySQL(t)
 	ctx := context.Background()
-	enqueueCommitted(t, db, store, 1, 2, 3)
+	enqueueCommitted(t, store, 1, 2, 3)
 
 	// Another relay is mid-claim on row 1.
 	holder, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
@@ -248,20 +251,19 @@ func TestSQLStoreClaimSkipsLockedRowsWithoutBlocking(t *testing.T) {
 	require.NoError(t, holder.QueryRowContext(ctx, "SELECT id FROM event_outbox WHERE id = 1 FOR UPDATE").Scan(&locked))
 
 	// A business transaction has enqueued row 4 but not committed yet.
-	business, err := db.BeginTx(ctx, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = business.Rollback() })
-	require.NoError(t, store.EnqueueTx(ctx, business, outboxEvent(4)))
-
-	claimCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	claimed, err := store.Claim(claimCtx, "relay-b", 10, time.Now().Add(time.Second), time.Minute)
+	err = store.conn.TransactCtx(ctx, func(ctx context.Context, business sqlx.Session) error {
+		if err := store.Enqueue(ctx, business, outboxEvent(4)); err != nil {
+			return err
+		}
+		claimCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		claimed, err := store.Claim(claimCtx, "relay-b", 10, time.Now().Add(time.Second), time.Minute)
+		assert.Equal(t, []int64{2, 3}, recordIDs(claimed))
+		return err
+	})
 	require.NoError(t, err, "claim must skip locked rows instead of waiting on them")
-	assert.Equal(t, []int64{2, 3}, recordIDs(claimed))
-
 	require.NoError(t, holder.Rollback())
-	require.NoError(t, business.Commit())
-	claimed, err = store.Claim(ctx, "relay-b", 10, time.Now().Add(time.Second), time.Minute)
+	claimed, err := store.Claim(ctx, "relay-b", 10, time.Now().Add(time.Second), time.Minute)
 	require.NoError(t, err)
 	assert.Equal(t, []int64{1, 4}, recordIDs(claimed))
 }
@@ -269,7 +271,7 @@ func TestSQLStoreClaimSkipsLockedRowsWithoutBlocking(t *testing.T) {
 func TestSQLStoreClaimDoesNotBlockConcurrentEnqueue(t *testing.T) {
 	db, store := setupOutboxMySQL(t)
 	ctx := context.Background()
-	enqueueCommitted(t, db, store, 1)
+	enqueueCommitted(t, store, 1)
 
 	// Reproduce the claim's locking reads inside an open transaction, then
 	// require a business insert into the same index range to proceed.
@@ -282,16 +284,16 @@ func TestSQLStoreClaimDoesNotBlockConcurrentEnqueue(t *testing.T) {
 
 	insertCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	tx, err := db.BeginTx(insertCtx, nil)
-	require.NoError(t, err)
-	require.NoError(t, store.EnqueueTx(insertCtx, tx, outboxEvent(2)), "claim locks must not block business inserts")
-	require.NoError(t, tx.Commit())
+	err = store.conn.TransactCtx(insertCtx, func(ctx context.Context, tx sqlx.Session) error {
+		return store.Enqueue(ctx, tx, outboxEvent(2))
+	})
+	require.NoError(t, err, "claim locks must not block business inserts")
 }
 
 func TestSQLStoreClaimServesExpiredLeasesAndRetriesBeforeFreshEvents(t *testing.T) {
 	db, store := setupOutboxMySQL(t)
 	ctx := context.Background()
-	enqueueCommitted(t, db, store, 1, 2, 3, 4)
+	enqueueCommitted(t, store, 1, 2, 3, 4)
 	now := time.Now().Add(time.Second)
 	nowMillis := now.UnixMilli()
 	_, err := db.ExecContext(ctx, `UPDATE event_outbox SET status = ?, locked_by = 'dead', locked_until = ? WHERE id = 3`,
@@ -318,7 +320,7 @@ func TestSQLStoreClaimServesExpiredLeasesAndRetriesBeforeFreshEvents(t *testing.
 func TestSQLStorePurgeDeletesOnlyOldSentEvents(t *testing.T) {
 	db, store := setupOutboxMySQL(t)
 	ctx := context.Background()
-	enqueueCommitted(t, db, store, 1, 2, 3, 4, 5, 6)
+	enqueueCommitted(t, store, 1, 2, 3, 4, 5, 6)
 	cutoff := time.Now().Add(-24 * time.Hour)
 	old, recent := cutoff.Add(-time.Hour).UnixMilli(), cutoff.Add(time.Hour).UnixMilli()
 	for id, row := range map[int64]struct {

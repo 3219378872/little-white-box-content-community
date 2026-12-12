@@ -24,9 +24,6 @@ func (r identitySQLResult) RowsAffected() (int64, error) { return 1, nil }
 func (d *identitySQLDB) RawDB() (*sql.DB, error) {
 	return nil, fmt.Errorf("synthetic SQL interface, no server")
 }
-func (d *identitySQLDB) PrepareCtx(context.Context, string) (sqlx.StmtSession, error) {
-	return nil, fmt.Errorf("unexpected prepare")
-}
 func (d *identitySQLDB) TransactCtx(ctx context.Context, f func(context.Context, sqlx.Session) error) error {
 	return f(ctx, d)
 }

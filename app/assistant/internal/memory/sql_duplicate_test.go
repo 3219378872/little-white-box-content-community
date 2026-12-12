@@ -6,8 +6,6 @@ import (
 	"errors"
 	"testing"
 
-	sqlx "esx/pkg/sqlstore"
-
 	"github.com/go-sql-driver/mysql"
 )
 
@@ -32,9 +30,6 @@ func (s *changeInsertSession) QueryRowCtx(context.Context, any, string, ...any) 
 func (s *changeInsertSession) QueryRowsCtx(context.Context, any, string, ...any) error { return nil }
 
 // PrepareCtx 不在被测路径上。
-func (s *changeInsertSession) PrepareCtx(context.Context, string) (sqlx.StmtSession, error) {
-	return nil, errors.New("unused")
-}
 
 func TestInsertChangeOnlyReusesRowOnDuplicateKey(t *testing.T) {
 	ctx := context.Background()
