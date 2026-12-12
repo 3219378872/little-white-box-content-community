@@ -22,7 +22,7 @@ func TestBehaviorAcceptedMiddleware_StatusMapping(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := performHertz(NewBehaviorAcceptedMiddleware().Hertz, func(_ context.Context, c *app.RequestContext) {
+			rec := performHertz(BehaviorAccepted, func(_ context.Context, c *app.RequestContext) {
 				c.Status(tt.nextStatus)
 			}, http.MethodPost, "/api/v2/behavior/events")
 
@@ -35,7 +35,7 @@ func TestBehaviorAcceptedMiddleware_StatusMapping(t *testing.T) {
 
 func TestBehaviorAcceptedMiddleware_InjectsRequestMetadata(t *testing.T) {
 	var metadata BehaviorRequestMetadata
-	rec := performHertz(NewBehaviorAcceptedMiddleware().Hertz, func(ctx context.Context, c *app.RequestContext) {
+	rec := performHertz(BehaviorAccepted, func(ctx context.Context, c *app.RequestContext) {
 		metadata = BehaviorRequestMetadataFromContext(ctx)
 		c.String(http.StatusOK, "ok")
 	}, http.MethodPost, "/api/v2/behavior/events",
@@ -59,7 +59,7 @@ func TestBehaviorAcceptedMiddleware_InjectsRequestMetadata(t *testing.T) {
 
 func TestBehaviorAcceptedMiddleware_TraceIDDefaultsToRequestID(t *testing.T) {
 	var metadata BehaviorRequestMetadata
-	performHertz(NewBehaviorAcceptedMiddleware().Hertz, func(ctx context.Context, _ *app.RequestContext) {
+	performHertz(BehaviorAccepted, func(ctx context.Context, _ *app.RequestContext) {
 		metadata = BehaviorRequestMetadataFromContext(ctx)
 	}, http.MethodPost, "/api/v2/behavior/events", ut.Header{Key: "X-Request-ID", Value: "request-2"})
 

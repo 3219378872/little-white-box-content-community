@@ -39,7 +39,7 @@ func newGateway(c config.Config, ctx *svc.ServiceContext) *server.Hertz {
 	h := server.New(server.WithHostPorts(net.JoinHostPort(c.RestConf.Host, fmt.Sprint(c.RestConf.Port))), server.WithStreamBody(true), server.WithDisablePreParseMultipartForm(true), server.WithMaxRequestBodySize(101<<20), server.WithSenseClientDisconnection(true))
 	cors := middleware.DefaultCORSConfig
 	cors.AllowOrigins = corsOrigins()
-	h.Use(gatewaymiddleware.NewTraceMiddleware().Hertz, gatewaymiddleware.NewSafeAccessLogMiddleware().Hertz, gatewaymiddleware.Recovery, middleware.HertzCORS(cors))
+	h.Use(gatewaymiddleware.Trace, gatewaymiddleware.SafeAccessLog, gatewaymiddleware.Recovery, middleware.HertzCORS(cors))
 	handler.RegisterHandlers(h, ctx)
 	return h
 }

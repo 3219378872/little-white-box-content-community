@@ -75,9 +75,9 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	ctx.ReviewService = reviewservice.NewReviewService(connect("review", c.ReviewRpc, true))
 
 	auth := jwtx.JwtConfig{AccessSecret: c.Auth.AccessSecret, AccessExpire: c.Auth.AccessExpire}
-	ctx.OptionalAuth = middleware.NewOptionalAuthMiddleware(auth).Hertz
-	ctx.RequiredAuth = middleware.NewRequiredAuthMiddleware(auth).Hertz
-	ctx.BehaviorAccepted = gatewaymiddleware.NewBehaviorAcceptedMiddleware().Hertz
+	ctx.OptionalAuth = middleware.OptionalAuth(auth)
+	ctx.RequiredAuth = middleware.RequiredAuth(auth)
+	ctx.BehaviorAccepted = gatewaymiddleware.BehaviorAccepted
 	return ctx
 }
 

@@ -20,24 +20,13 @@ func WithClaimsContext(ctx context.Context, claims *Claims) context.Context {
 		return ctx
 	}
 
-	ctx = context.WithValue(
-		ctx,
-		ctxUserIDKey,
-		json.Number(strconv.FormatInt(claims.UserId, 10)),
-	)
-	ctx = context.WithValue(ctx, ctxUsernameKey, claims.Username)
-
-	return ctx
+	ctx = WithUserIdContext(ctx, claims.UserId)
+	return context.WithValue(ctx, ctxUsernameKey, claims.Username)
 }
 
 // WithUserIdContext 将用户 ID 注入 context（非 JWT 场景，如中间件直接写入）
 func WithUserIdContext(ctx context.Context, userId int64) context.Context {
 	return context.WithValue(ctx, ctxUserIDKey, json.Number(strconv.FormatInt(userId, 10)))
-}
-
-// WithUsernameContext 将用户名注入 context（非 JWT 场景）
-func WithUsernameContext(ctx context.Context, username string) context.Context {
-	return context.WithValue(ctx, ctxUsernameKey, username)
 }
 
 // GetOptionalUserIdFromContext 读取可选的登录用户；上下文中没有可解析的用户 ID 时返回 false，供匿名也可访问的接口使用。

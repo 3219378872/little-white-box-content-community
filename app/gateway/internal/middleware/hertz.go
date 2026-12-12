@@ -15,18 +15,18 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// Hertz 透传或生成追踪 ID，并把客户端 IP 放入 ctx 供下游频控使用（REL-052）。
-func (m *TraceMiddleware) Hertz(ctx context.Context, c *app.RequestContext) {
-	id := strings.TrimSpace(string(c.GetHeader("X-Trace-ID")))
+// Trace 透传或生成追踪 ID，并把客户端 IP 放入 ctx 供下游频控使用（REL-052）。
+func Trace(ctx context.Context, c *app.RequestContext) {
+	id := strings.TrimSpace(string(c.GetHeader(traceIDHeader)))
 	if id == "" {
-		id = strings.TrimSpace(string(c.GetHeader("X-Request-ID")))
+		id = strings.TrimSpace(string(c.GetHeader(requestIDHeader)))
 	}
 	if id == "" {
-		id = newTraceID()
+		id = randomID("gateway-trace")
 	}
 	ctx = rpcx.WithTraceID(ctx, id)
 	ctx = context.WithValue(ctx, clientIPKey{}, hertzClientIP(c))
-	c.Header("X-Trace-ID", id)
+	c.Header(traceIDHeader, id)
 	c.Next(ctx)
 }
 
@@ -54,8 +54,8 @@ var httpDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace
 // init 在进程启动时注册网关指标。
 func init() { prometheus.MustRegister(httpRequests, httpDuration) }
 
-// Hertz 在响应结束后记录指标与访问日志；只记录方法、路由模板与状态，不记录查询串和请求体。
-func (m *SafeAccessLogMiddleware) Hertz(ctx context.Context, c *app.RequestContext) {
+// SafeAccessLog 在响应结束后记录指标与访问日志；只记录方法、路由模板与状态，不记录查询串和请求体。
+func SafeAccessLog(ctx context.Context, c *app.RequestContext) {
 	started := time.Now()
 	c.Next(ctx)
 	method, route := string(c.Method()), c.FullPath()
@@ -68,11 +68,11 @@ func (m *SafeAccessLogMiddleware) Hertz(ctx context.Context, c *app.RequestConte
 	logging.WithContext(ctx).Infow("gateway request completed", logging.Field("method", method), logging.Field("path", route), logging.Field("status", c.Response.StatusCode()), logging.Field("duration_ms", time.Since(started).Milliseconds()))
 }
 
-// Hertz 补齐行为请求元数据并回写请求 ID；下游成功时把 200 改写为 202。
-func (m *BehaviorAcceptedMiddleware) Hertz(ctx context.Context, c *app.RequestContext) {
+// BehaviorAccepted 补齐行为请求元数据并回写请求 ID；下游成功时把 200 改写为 202。
+func BehaviorAccepted(ctx context.Context, c *app.RequestContext) {
 	requestID := strings.TrimSpace(string(c.GetHeader(requestIDHeader)))
 	if requestID == "" {
-		requestID = newRequestID()
+		requestID = randomID("gateway-request")
 	}
 	traceID := strings.TrimSpace(string(c.GetHeader(traceIDHeader)))
 	if traceID == "" {

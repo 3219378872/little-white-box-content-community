@@ -72,18 +72,6 @@ func Wrap(err error, code int) error {
 	}
 }
 
-// WrapMsg 包装错误并自定义消息，保留原始错误用于 errors.Is / errors.As 穿透
-func WrapMsg(err error, message string) error {
-	if err == nil {
-		return nil
-	}
-	return &BizError{
-		Code:    UnknownError,
-		Message: message, // 不再拼接 err.Error()，防止内部信息泄漏
-		cause:   err,
-	}
-}
-
 // HTTPStatus maps business error codes to HTTP status codes.
 func (e *BizError) HTTPStatus() int {
 	switch e.Code {

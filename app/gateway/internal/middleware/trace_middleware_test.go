@@ -24,7 +24,7 @@ func performHertz(middleware, handler app.HandlerFunc, method, url string, heade
 
 func TestTraceMiddlewareSetsContextAndHeader(t *testing.T) {
 	var traceFromContext string
-	rec := performHertz(NewTraceMiddleware().Hertz, func(ctx context.Context, c *app.RequestContext) {
+	rec := performHertz(Trace, func(ctx context.Context, c *app.RequestContext) {
 		traceFromContext = rpcx.TraceID(ctx)
 		c.Status(http.StatusOK)
 	}, http.MethodGet, "/health")
@@ -39,7 +39,7 @@ func TestTraceMiddlewareSetsContextAndHeader(t *testing.T) {
 
 func TestTraceMiddlewarePreservesIncomingTrace(t *testing.T) {
 	var traceFromContext string
-	rec := performHertz(NewTraceMiddleware().Hertz, func(ctx context.Context, c *app.RequestContext) {
+	rec := performHertz(Trace, func(ctx context.Context, c *app.RequestContext) {
 		traceFromContext = rpcx.TraceID(ctx)
 	}, http.MethodGet, "/health", ut.Header{Key: "X-Trace-ID", Value: "incoming-trace"})
 
@@ -53,7 +53,7 @@ func TestTraceMiddlewarePreservesIncomingTrace(t *testing.T) {
 
 func TestTraceMiddlewareFallsBackToRequestIDAndRecordsClientIP(t *testing.T) {
 	var traceFromContext, ipFromContext string
-	performHertz(NewTraceMiddleware().Hertz, func(ctx context.Context, c *app.RequestContext) {
+	performHertz(Trace, func(ctx context.Context, c *app.RequestContext) {
 		traceFromContext = rpcx.TraceID(ctx)
 		ipFromContext = ClientIPFromContext(ctx)
 	}, http.MethodGet, "/health",

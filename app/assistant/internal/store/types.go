@@ -354,15 +354,3 @@ func Preview(text string, maxRunes int) string {
 func IsTerminalStatus(status string) bool {
 	return status == StatusDone || status == StatusError || status == StatusCancelled
 }
-
-// PriorityForSource maps a run source to its claim priority; unknown sources go last.
-func PriorityForSource(source string) int {
-	switch source {
-	case SourceUser:
-		return PriorityUser
-	case SourceMemoryReview:
-		return PriorityMemoryReview
-	default:
-		return 100
-	}
-}

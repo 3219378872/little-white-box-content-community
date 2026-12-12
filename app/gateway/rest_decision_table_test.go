@@ -502,9 +502,9 @@ func startConfiguredContractServer(t *testing.T, assistant assistantservice.Assi
 		RestConf: config.HTTPConfig{Host: "127.0.0.1", Port: port, Timeout: timeout, MaxBytes: maxBytes}}
 	cfg.Auth.AccessSecret = contractSecret
 	cfg.Auth.AccessExpire = 3600
-	optionalAuth := middleware.NewOptionalAuthMiddleware(jwtx.JwtConfig{AccessSecret: contractSecret, AccessExpire: 3600})
-	requiredAuth := middleware.NewRequiredAuthMiddleware(jwtx.JwtConfig{AccessSecret: contractSecret, AccessExpire: 3600})
-	behaviorAccepted := gatewaymiddleware.NewBehaviorAcceptedMiddleware()
+	optionalAuth := middleware.OptionalAuth(jwtx.JwtConfig{AccessSecret: contractSecret, AccessExpire: 3600})
+	requiredAuth := middleware.RequiredAuth(jwtx.JwtConfig{AccessSecret: contractSecret, AccessExpire: 3600})
+	behaviorAccepted := gatewaymiddleware.BehaviorAccepted
 	ctx := &svc.ServiceContext{
 		Config:             cfg,
 		UserService:        contractUserService{},
@@ -518,9 +518,9 @@ func startConfiguredContractServer(t *testing.T, assistant assistantservice.Assi
 		AssistantService:   assistant,
 		AdService:          contractAdService{},
 		ReviewService:      contractReviewService{},
-		OptionalAuth:       optionalAuth.Hertz,
-		RequiredAuth:       requiredAuth.Hertz,
-		BehaviorAccepted:   behaviorAccepted.Hertz,
+		OptionalAuth:       optionalAuth,
+		RequiredAuth:       requiredAuth,
+		BehaviorAccepted:   behaviorAccepted,
 	}
 
 	server := newGateway(cfg, ctx)

@@ -9,7 +9,7 @@ import (
 )
 
 func TestSafeAccessLogPreservesStatusAndBody(t *testing.T) {
-	rec := performHertz(NewSafeAccessLogMiddleware().Hertz, func(_ context.Context, c *app.RequestContext) {
+	rec := performHertz(SafeAccessLog, func(_ context.Context, c *app.RequestContext) {
 		c.String(http.StatusTeapot, "response")
 	}, http.MethodPost, "/private?token=hidden")
 

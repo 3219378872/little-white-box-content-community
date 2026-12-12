@@ -14,59 +14,64 @@ import (
 	"github.com/cloudwego/hertz/pkg/app"
 )
 
-// Hertz 是必需登录的 Hertz 版本：缺少或无效的 Bearer 令牌直接返回未登录，并在响应头标明原因。
-func (m *RequiredAuthMiddleware) Hertz(ctx context.Context, c *app.RequestContext) {
-	parts := strings.Fields(strings.TrimSpace(string(c.GetHeader("Authorization"))))
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		rejectAuth(ctx, c, AuthStateInvalid)
-		return
-	}
-	claims, err := jwtx.ParseToken(parts[1], m.config)
-	if err != nil {
-		state := AuthStateInvalid
-		if errors.Is(err, jwtx.ErrTokenExpired) {
-			state = AuthStateExpired
-		}
-		rejectAuth(ctx, c, state)
-		return
-	}
-	c.Header(AuthStateHeader, AuthStateAuthenticated)
-	c.Next(jwtx.WithClaimsContext(ctx, claims))
+const (
+	AuthStateHeader        = "X-Auth-State"
+	AuthStateAnonymous     = "anonymous"
+	AuthStateAuthenticated = "authenticated"
+	AuthStateExpired       = "expired"
+	AuthStateInvalid       = "invalid"
+)
+
+// RequiredAuth 在认证失败时中止请求，不记录可能包含凭证的请求内容。
+func RequiredAuth(config jwtx.JwtConfig) app.HandlerFunc {
+	return authenticate(config, true)
 }
 
-// rejectAuth 写入认证状态头并以 LoginRequired 结束请求。
-func rejectAuth(ctx context.Context, c *app.RequestContext, state string) {
-	c.Header(AuthStateHeader, state)
-	httpx.ErrorCtx(ctx, c, errx.NewWithCode(errx.LoginRequired))
-	c.Abort()
+// OptionalAuth 允许匿名访问，响应头仍区分未提供、无效和过期的令牌。
+func OptionalAuth(config jwtx.JwtConfig) app.HandlerFunc {
+	return authenticate(config, false)
 }
 
-// Hertz 是可选登录的 Hertz 版本：令牌缺失或无效时按匿名继续，只通过响应头告知认证状态。
-func (m *OptionalAuthMiddleware) Hertz(ctx context.Context, c *app.RequestContext) {
-	header := string(c.GetHeader("Authorization"))
-	if header == "" {
-		c.Header(AuthStateHeader, AuthStateAnonymous)
-		c.Next(ctx)
-		return
-	}
-	parts := strings.SplitN(header, " ", 2)
-	if len(parts) != 2 || parts[0] != "Bearer" {
-		c.Header(AuthStateHeader, AuthStateInvalid)
-		c.Next(ctx)
-		return
-	}
-	claims, err := jwtx.ParseToken(parts[1], m.config)
-	if err != nil {
-		state := AuthStateInvalid
-		if errors.Is(err, jwtx.ErrTokenExpired) {
-			state = AuthStateExpired
-		}
+func authenticate(config jwtx.JwtConfig, required bool) app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
+		claims, state := readIdentity(string(c.GetHeader("Authorization")), config, required)
 		c.Header(AuthStateHeader, state)
-		c.Next(ctx)
-		return
+		if required && claims == nil {
+			httpx.ErrorCtx(ctx, c, errx.NewWithCode(errx.LoginRequired))
+			c.Abort()
+			return
+		}
+		c.Next(jwtx.WithClaimsContext(ctx, claims))
 	}
-	c.Header(AuthStateHeader, AuthStateAuthenticated)
-	c.Next(jwtx.WithClaimsContext(ctx, claims))
+}
+
+// 保护路由兼容大小写和多余空格。可选认证沿用精确的 Bearer 前缀。
+func readIdentity(header string, config jwtx.JwtConfig, required bool) (*jwtx.Claims, string) {
+	var token string
+	if required {
+		parts := strings.Fields(header)
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+			return nil, AuthStateInvalid
+		}
+		token = parts[1]
+	} else {
+		if header == "" {
+			return nil, AuthStateAnonymous
+		}
+		var ok bool
+		token, ok = strings.CutPrefix(header, "Bearer ")
+		if !ok {
+			return nil, AuthStateInvalid
+		}
+	}
+	claims, err := jwtx.ParseToken(token, config)
+	if errors.Is(err, jwtx.ErrTokenExpired) {
+		return nil, AuthStateExpired
+	}
+	if err != nil {
+		return nil, AuthStateInvalid
+	}
+	return claims, AuthStateAuthenticated
 }
 
 // HertzCORS 为白名单来源（或未启用凭证时的通配）回写 CORS 头，并直接应答预检请求。
