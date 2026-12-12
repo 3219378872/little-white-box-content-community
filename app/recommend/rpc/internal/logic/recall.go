@@ -9,110 +9,75 @@ import (
 	"sync"
 )
 
-// recallPosts 并行执行所有召回来源；部分来源失败时返回其余结果并标记降级，全部失败才返回错误。
+// recallPosts 在来源未明确指定候选出处时补上来源名。
 func recallPosts(ctx context.Context, sources []model.PostRecallSource, req model.RecallRequest) ([][]model.PostCandidate, bool, error) {
-	if len(sources) == 0 {
-		return nil, false, fmt.Errorf("no post recall sources configured")
-	}
-	results := make(chan postRecallResult, len(sources))
-	var group sync.WaitGroup
-	for index, source := range sources {
-		if source == nil {
-			continue
+	return recallAll(ctx, "post", sources, req, func(candidate *model.PostCandidate, source model.PostRecallSource) {
+		if candidate.RecallSource == "" {
+			candidate.RecallSource = source.Name()
 		}
-		group.Add(1)
-		go func(index int, source model.PostRecallSource) {
-			defer group.Done()
-			candidates, err := source.Recall(ctx, req)
-			for candidateIndex := range candidates {
-				if candidates[candidateIndex].RecallSource == "" {
-					candidates[candidateIndex].RecallSource = source.Name()
-				}
-			}
-			results <- postRecallResult{index: index, candidates: candidates, err: err}
-		}(index, source)
-	}
-	go func() {
-		group.Wait()
-		close(results)
-	}()
-
-	batches := make([][]model.PostCandidate, len(sources))
-	var failures []error
-	successes := 0
-	for result := range results {
-		if result.err != nil {
-			if !errors.Is(result.err, model.ErrNotApplicable) {
-				failures = append(failures, result.err)
-			}
-			continue
-		}
-		successes++
-		batches[result.index] = result.candidates
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, false, err
-	}
-	if successes == 0 {
-		if len(failures) == 0 {
-			return nil, false, fmt.Errorf("no applicable post recall sources")
-		}
-		return nil, false, errors.Join(failures...)
-	}
-	return batches, len(failures) > 0, nil
+	})
 }
 
-// recallUsers 并行执行所有用户召回来源；部分失败时降级，全部失败才返回错误。
 func recallUsers(ctx context.Context, sources []model.UserRecallSource, req model.RecallRequest) ([][]model.UserCandidate, bool, error) {
+	return recallAll(ctx, "user", sources, req, func(candidate *model.UserCandidate, source model.UserRecallSource) {
+		if candidate.RecallSource == "" {
+			candidate.RecallSource = source.Name()
+		}
+	})
+}
+
+// recallAll 并行召回，每个来源只写自己的位置，按配置顺序交给融合阶段。
+// 不适用的来源不触发降级。部分失败保留成功结果，全部失败才返回错误。
+func recallAll[T any](
+	ctx context.Context, kind string, sources []model.RecallSource[T], req model.RecallRequest,
+	fillSource func(*T, model.RecallSource[T]),
+) ([][]T, bool, error) {
 	if len(sources) == 0 {
-		return nil, false, fmt.Errorf("no user recall sources configured")
+		return nil, false, fmt.Errorf("no %s recall sources configured", kind)
 	}
-	results := make(chan userRecallResult, len(sources))
+	batches := make([][]T, len(sources))
+	errs := make([]error, len(sources))
 	var group sync.WaitGroup
-	for index, source := range sources {
+	for i, source := range sources {
 		if source == nil {
 			continue
 		}
-		group.Add(1)
-		go func(index int, source model.UserRecallSource) {
-			defer group.Done()
-			candidates, err := source.Recall(ctx, req)
-			for candidateIndex := range candidates {
-				if candidates[candidateIndex].RecallSource == "" {
-					candidates[candidateIndex].RecallSource = source.Name()
-				}
+		group.Go(func() {
+			items, err := source.Recall(ctx, req)
+			if err != nil {
+				errs[i] = err
+				return
 			}
-			results <- userRecallResult{index: index, candidates: candidates, err: err}
-		}(index, source)
-	}
-	go func() {
-		group.Wait()
-		close(results)
-	}()
-
-	batches := make([][]model.UserCandidate, len(sources))
-	var failures []error
-	successes := 0
-	for result := range results {
-		if result.err != nil {
-			if !errors.Is(result.err, model.ErrNotApplicable) {
-				failures = append(failures, result.err)
+			for j := range items {
+				fillSource(&items[j], source)
 			}
-			continue
-		}
-		successes++
-		batches[result.index] = result.candidates
+			batches[i] = items
+		})
 	}
+	group.Wait()
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	if successes == 0 {
-		if len(failures) == 0 {
-			return nil, false, fmt.Errorf("no applicable user recall sources")
+
+	var failures []error
+	succeeded := false
+	for i, err := range errs {
+		if sources[i] == nil || errors.Is(err, model.ErrNotApplicable) {
+			continue
 		}
-		return nil, false, errors.Join(failures...)
+		if err == nil {
+			succeeded = true
+		} else {
+			failures = append(failures, err)
+		}
 	}
-	return batches, len(failures) > 0, nil
+	if succeeded {
+		return batches, len(failures) > 0, nil
+	}
+	if len(failures) == 0 {
+		return nil, false, fmt.Errorf("no applicable %s recall sources", kind)
+	}
+	return nil, false, errors.Join(failures...)
 }
 
 // mergePostCandidates 用 RRF 融合多路召回：按各路排名累加贡献分，同一帖子合并来源，取前 limit 个。

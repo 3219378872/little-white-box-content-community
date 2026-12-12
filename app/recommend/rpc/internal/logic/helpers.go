@@ -23,20 +23,6 @@ const (
 	rrfConstant              = 60.0
 )
 
-// postRecallResult 是一路帖子召回的结果，index 用于按来源顺序合并。
-type postRecallResult struct {
-	index      int
-	candidates []model.PostCandidate
-	err        error
-}
-
-// userRecallResult 是一路用户召回的结果，index 用于按来源顺序合并。
-type userRecallResult struct {
-	index      int
-	candidates []model.UserCandidate
-	err        error
-}
-
 // markPostDegradation 在模型版本上标记降级原因，便于离线评估区分结果来源。
 func markPostDegradation(candidates []model.PostCandidate, degradation string) {
 	if degradation == "" {

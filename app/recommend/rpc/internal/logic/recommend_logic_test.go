@@ -620,3 +620,26 @@ func TestGetRecommendPostsTreatsOptOutReadFailureAsDisabled(t *testing.T) {
 		t.Fatalf("opt-out failure was not marked: %+v", resp.Posts)
 	}
 }
+
+func TestRecallUsersSkipsInactiveSourcesAndKeepsSourceOrder(t *testing.T) {
+	sources := []model.UserRecallSource{
+		nil,
+		fakeUserSource{"inactive", func(context.Context, model.RecallRequest) ([]model.UserCandidate, error) {
+			return nil, model.ErrNotApplicable
+		}},
+		fakeUserSource{"social", func(context.Context, model.RecallRequest) ([]model.UserCandidate, error) {
+			return []model.UserCandidate{{UserID: 1}, {UserID: 2, RecallSource: "explicit"}}, nil
+		}},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	batches, degraded, err := recallUsers(ctx, sources, model.RecallRequest{})
+	if err != nil || degraded || len(batches) != 3 || len(batches[2]) != 2 ||
+		batches[2][0].RecallSource != "social" || batches[2][1].RecallSource != "explicit" {
+		t.Fatalf("unexpected recall batches=%+v degraded=%v err=%v", batches, degraded, err)
+	}
+	cancel()
+	if _, _, err := recallUsers(ctx, sources, model.RecallRequest{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation to supersede results, got %v", err)
+	}
+}

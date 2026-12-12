@@ -110,17 +110,14 @@ type InferenceResult struct {
 	ModelVersion string
 }
 
-// PostRecallSource 是一路帖子召回。
-type PostRecallSource interface {
+// RecallSource 按类型返回一路候选，保留各自的来源名。
+type RecallSource[T any] interface {
 	Name() string
-	Recall(ctx context.Context, req RecallRequest) ([]PostCandidate, error)
+	Recall(ctx context.Context, req RecallRequest) ([]T, error)
 }
 
-// UserRecallSource 是一路用户召回。
-type UserRecallSource interface {
-	Name() string
-	Recall(ctx context.Context, req RecallRequest) ([]UserCandidate, error)
-}
+type PostRecallSource = RecallSource[PostCandidate]
+type UserRecallSource = RecallSource[UserCandidate]
 
 // FeatureRepository 读取观看者、帖子与用户特征以及个性化开关。
 type FeatureRepository interface {
