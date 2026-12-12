@@ -1,4 +1,4 @@
-package logic
+package fanout
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/cloudwego/kitex/client/callopt"
 
-	"esx/app/feed/mq/internal/model"
+	"esx/app/feed/internal/model"
 	"esx/app/user/rpc/userservice"
 
 	"github.com/stretchr/testify/mock"
@@ -140,4 +140,22 @@ func TestFanout_OutboxInsertFailure_ReturnsError(t *testing.T) {
 	_, err := HandlePostPublished(context.Background(), outbox, inbox, userSvc, 10000, 500, event)
 
 	require.Error(t, err)
+}
+
+func TestFanout_NilUserReturnsErrorAfterOutbox(t *testing.T) {
+	inbox := new(mockInboxModel)
+	outbox := new(mockOutboxModel)
+	userSvc := new(mockUserService)
+	event := PostPublished{PostId: 1001, AuthorId: 9, CreatedAt: 1710000000000}
+	userSvc.On("GetUser", mock.Anything, &userservice.GetUserReq{UserId: 9}).Return(&userservice.GetUserResp{}, nil).Once()
+	outbox.On("InsertIgnore", mock.Anything, &model.FeedOutbox{AuthorId: 9, PostId: 1001, CreatedAt: 1710000000000}).Return(nil).Once()
+
+	pushed, err := HandlePostPublished(context.Background(), outbox, inbox, userSvc, 10000, 500, event)
+
+	// 作者资料缺失与 MQ 路径一致：outbox 已写，但不静默成功，交由调用方感知。
+	require.Error(t, err)
+	require.Zero(t, pushed)
+	inbox.AssertNotCalled(t, "BatchInsertIgnore", mock.Anything, mock.Anything)
+	outbox.AssertExpectations(t)
+	userSvc.AssertExpectations(t)
 }

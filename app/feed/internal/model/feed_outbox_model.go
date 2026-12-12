@@ -2,20 +2,12 @@ package model
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 	"strings"
 
 	sqlx "esx/pkg/sqlstore"
 )
 
-const (
-	feedOutboxRows                = "`id`,`author_id`,`post_id`,`created_at`"
-	feedOutboxRowsExpectAutoSet   = "`author_id`,`post_id`,`created_at`"
-	feedOutboxRowsWithPlaceHolder = "`author_id`=?,`post_id`=?,`created_at`=?"
-	feedOutboxTable               = "`feed_outbox`"
-)
-
+// FeedOutbox 是作者发件箱中的一条帖子引用，拉模式读关注流时使用。
 type FeedOutbox struct {
 	Id        int64 `db:"id"`
 	AuthorId  int64 `db:"author_id"`
@@ -62,33 +54,4 @@ LIMIT ?`
 		return nil, err
 	}
 	return rows, nil
-}
-
-// FindOne 按主键查询，未找到返回 ErrNotFound。
-func (m *FeedOutboxModel) FindOne(ctx context.Context, id int64) (*FeedOutbox, error) {
-	query := fmt.Sprintf("select %s from %s where `id` = ? limit 1", feedOutboxRows, feedOutboxTable)
-	var resp FeedOutbox
-	err := m.conn.QueryRowCtx(ctx, &resp, query, id)
-	switch err {
-	case nil:
-		return &resp, nil
-	case sqlx.ErrNotFound:
-		return nil, ErrNotFound
-	default:
-		return nil, err
-	}
-}
-
-// Insert 是基础 CRUD 写入，created_at 是无库默认值的业务毫秒时间，必须显式写入；关注流写入走 InsertIgnore。
-func (m *FeedOutboxModel) Insert(ctx context.Context, data *FeedOutbox) (sql.Result, error) {
-	query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?)", feedOutboxTable, feedOutboxRowsExpectAutoSet)
-	ret, err := m.conn.ExecCtx(ctx, query, data.AuthorId, data.PostId, data.CreatedAt)
-	return ret, err
-}
-
-// Update 按主键更新全部业务列（含 created_at）。
-func (m *FeedOutboxModel) Update(ctx context.Context, newData *FeedOutbox) error {
-	query := fmt.Sprintf("update %s set %s where `id` = ?", feedOutboxTable, feedOutboxRowsWithPlaceHolder)
-	_, err := m.conn.ExecCtx(ctx, query, newData.AuthorId, newData.PostId, newData.CreatedAt, newData.Id)
-	return err
 }

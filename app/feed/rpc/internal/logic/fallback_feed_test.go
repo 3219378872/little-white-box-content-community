@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"esx/app/content/rpc/contentservice"
+	"esx/app/feed/internal/model"
 	"esx/app/feed/rpc/internal/config"
-	"esx/app/feed/rpc/internal/model"
 	"esx/app/feed/rpc/internal/svc"
 	"esx/app/recommend/rpc/recommendservice"
 	"esx/app/user/rpc/userservice"

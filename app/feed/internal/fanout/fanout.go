@@ -1,5 +1,4 @@
 // Package fanout 是 feed-consumer 与 FanoutPost RPC 共用的帖子推送流程；
-// 两端各自用本服务的模型实现 Store，流程与错误语义只维护这一份。
 package fanout
 
 import (
@@ -8,6 +7,7 @@ import (
 
 	"github.com/cloudwego/kitex/client/callopt"
 
+	"esx/app/feed/internal/model"
 	"esx/app/user/rpc/userservice"
 
 	"esx/pkg/logging"
@@ -23,10 +23,13 @@ type PostPublished struct {
 	CreatedAt int64
 }
 
-// Store 写作者 outbox 与粉丝 inbox；InsertInbox 返回新增的 inbox 行数。
-type Store interface {
-	InsertOutbox(ctx context.Context, event PostPublished) error
-	InsertInbox(ctx context.Context, event PostPublished, followerIDs []int64) (int64, error)
+// Outbox 和 Inbox 只暴露投递所需的幂等写入。
+type Outbox interface {
+	InsertIgnore(ctx context.Context, row *model.FeedOutbox) error
+}
+
+type Inbox interface {
+	BatchInsertIgnore(ctx context.Context, rows []*model.FeedInbox) (int64, error)
 }
 
 // UserGetter 读取作者资料与粉丝列表。
@@ -39,7 +42,8 @@ type UserGetter interface {
 // 大 V 只写 outbox，读关注流时再拉取，避免一次发帖产生海量写入；作者资料缺失时返回错误。
 func HandlePostPublished(
 	ctx context.Context,
-	store Store,
+	outbox Outbox,
+	inbox Inbox,
 	userSvc UserGetter,
 	bigVThreshold int64,
 	fanoutBatchSize int64,
@@ -50,7 +54,8 @@ func HandlePostPublished(
 		return 0, fmt.Errorf("fanout: get user %d: %w", event.AuthorId, err)
 	}
 	// outbox 先于作者资料校验写入：拉模式读取只依赖 outbox，不受推送是否成功影响。
-	if err := store.InsertOutbox(ctx, event); err != nil {
+	post := &model.FeedOutbox{AuthorId: event.AuthorId, PostId: event.PostId, CreatedAt: event.CreatedAt}
+	if err := outbox.InsertIgnore(ctx, post); err != nil {
 		return 0, fmt.Errorf("fanout: insert outbox for post %d: %w", event.PostId, err)
 	}
 	if userResp.User == nil {
@@ -61,36 +66,38 @@ func HandlePostPublished(
 	if userResp.User.FollowerCount >= bigVThreshold {
 		return 0, nil
 	}
-	followerIDs, err := listFollowerIDs(ctx, userSvc, event.AuthorId, fanoutBatchSize)
+	rows, err := inboxRows(ctx, userSvc, event, fanoutBatchSize)
 	if err != nil {
 		return 0, err
 	}
-	return store.InsertInbox(ctx, event, followerIDs)
+	return inbox.BatchInsertIgnore(ctx, rows)
 }
 
-// listFollowerIDs 分页拉取作者的全部粉丝 ID，跳过无效 ID。
-func listFollowerIDs(ctx context.Context, userSvc UserGetter, authorID, batchSize int64) ([]int64, error) {
+// inboxRows 分页拉取粉丝，为每个有效用户生成一条投递记录。
+func inboxRows(ctx context.Context, userSvc UserGetter, event PostPublished, batchSize int64) ([]*model.FeedInbox, error) {
 	pageSize := int32(batchSize)
 	if pageSize <= 0 {
 		pageSize = defaultBatchSize
 	}
-	ids := make([]int64, 0)
+	rows := make([]*model.FeedInbox, 0)
 	var fetched int64
 	for page := int32(1); ; page++ {
 		followersResp, err := userSvc.GetFollowers(ctx, &userservice.GetFollowersReq{
-			UserId: authorID, Page: page, PageSize: pageSize,
+			UserId: event.AuthorId, Page: page, PageSize: pageSize,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("fanout: get followers page %d for author %d: %w", page, authorID, err)
+			return nil, fmt.Errorf("fanout: get followers page %d for author %d: %w", page, event.AuthorId, err)
 		}
 		for _, user := range followersResp.Users {
 			if user.Id > 0 {
-				ids = append(ids, user.Id)
+				rows = append(rows, &model.FeedInbox{
+					UserId: user.Id, AuthorId: event.AuthorId, PostId: event.PostId, CreatedAt: event.CreatedAt,
+				})
 			}
 		}
 		fetched += int64(len(followersResp.Users))
 		if len(followersResp.Users) == 0 || int32(len(followersResp.Users)) < pageSize || fetched >= followersResp.Total {
-			return ids, nil
+			return rows, nil
 		}
 	}
 }

@@ -2,20 +2,12 @@ package model
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 	"strings"
 
 	sqlx "esx/pkg/sqlstore"
 )
 
-const (
-	feedInboxRows                = "`id`,`user_id`,`author_id`,`post_id`,`created_at`"
-	feedInboxRowsExpectAutoSet   = "`user_id`,`author_id`,`post_id`,`created_at`"
-	feedInboxRowsWithPlaceHolder = "`user_id`=?,`author_id`=?,`post_id`=?,`created_at`=?"
-	feedInboxTable               = "`feed_inbox`"
-)
-
+// FeedInbox 是推送到某个粉丝收件箱的一条帖子引用。
 type FeedInbox struct {
 	Id        int64 `db:"id"`
 	UserId    int64 `db:"user_id"`
@@ -65,33 +57,4 @@ LIMIT ?`
 		return nil, err
 	}
 	return rows, nil
-}
-
-// FindOne 按主键查询，未找到返回 ErrNotFound。
-func (m *FeedInboxModel) FindOne(ctx context.Context, id int64) (*FeedInbox, error) {
-	query := fmt.Sprintf("select %s from %s where `id` = ? limit 1", feedInboxRows, feedInboxTable)
-	var resp FeedInbox
-	err := m.conn.QueryRowCtx(ctx, &resp, query, id)
-	switch err {
-	case nil:
-		return &resp, nil
-	case sqlx.ErrNotFound:
-		return nil, ErrNotFound
-	default:
-		return nil, err
-	}
-}
-
-// Insert 是基础 CRUD 写入，created_at 是无库默认值的业务毫秒时间，必须显式写入；关注流写入走 BatchInsertIgnore。
-func (m *FeedInboxModel) Insert(ctx context.Context, data *FeedInbox) (sql.Result, error) {
-	query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?)", feedInboxTable, feedInboxRowsExpectAutoSet)
-	ret, err := m.conn.ExecCtx(ctx, query, data.UserId, data.AuthorId, data.PostId, data.CreatedAt)
-	return ret, err
-}
-
-// Update 按主键更新全部业务列（含 created_at）。
-func (m *FeedInboxModel) Update(ctx context.Context, newData *FeedInbox) error {
-	query := fmt.Sprintf("update %s set %s where `id` = ?", feedInboxTable, feedInboxRowsWithPlaceHolder)
-	_, err := m.conn.ExecCtx(ctx, query, newData.UserId, newData.AuthorId, newData.PostId, newData.CreatedAt, newData.Id)
-	return err
 }

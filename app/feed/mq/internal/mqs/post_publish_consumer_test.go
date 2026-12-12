@@ -8,7 +8,7 @@ import (
 
 	"github.com/cloudwego/kitex/client/callopt"
 
-	"esx/app/feed/mq/internal/model"
+	"esx/app/feed/internal/model"
 	"esx/app/feed/mq/internal/svc"
 	"esx/app/user/rpc/userservice"
 	"esx/pkg/event"

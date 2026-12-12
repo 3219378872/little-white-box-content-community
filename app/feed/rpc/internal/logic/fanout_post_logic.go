@@ -1,7 +1,7 @@
 package logic
 
 import (
-	"esx/app/feed/rpc/internal/fanout"
+	"esx/app/feed/internal/fanout"
 	"esx/pkg/errx"
 
 	pb "esx/kitex_gen/feed"
@@ -14,11 +14,13 @@ func (l *Logic) FanoutPost(in *pb.FanoutPostReq) (*pb.FanoutPostResp, error) {
 	if in.AuthorId <= 0 || in.PostId <= 0 || in.CreatedAt <= 0 {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}
-	pushed, err := fanout.HandlePostPublished(l.ctx, l.svcCtx, fanout.PostPublished{
-		AuthorId:  in.AuthorId,
-		PostId:    in.PostId,
-		CreatedAt: in.CreatedAt,
-	})
+	svc := l.svcCtx
+	pushed, err := fanout.HandlePostPublished(l.ctx, svc.OutboxModel, svc.InboxModel, svc.UserService,
+		svc.BigVThreshold, svc.FanoutBatchSize, fanout.PostPublished{
+			AuthorId:  in.AuthorId,
+			PostId:    in.PostId,
+			CreatedAt: in.CreatedAt,
+		})
 	if err != nil {
 		l.Errorw("FanoutPost failed", logging.Field("err", err.Error()))
 		return nil, errx.NewWithCode(errx.SystemError)

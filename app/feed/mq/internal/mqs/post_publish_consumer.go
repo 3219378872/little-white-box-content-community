@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"esx/app/feed/mq/internal/logic"
+	"esx/app/feed/internal/fanout"
 	"esx/app/feed/mq/internal/svc"
 	"esx/pkg/event"
 	"esx/pkg/mqx"
@@ -64,10 +64,10 @@ func consumeMessageBatch(ctx context.Context, svcCtx *svc.ServiceContext, msgs .
 			feedConsumerMessages.Inc("skipped")
 			continue
 		}
-		_, err := logic.HandlePostPublished(ctx,
+		_, err := fanout.HandlePostPublished(ctx,
 			svcCtx.OutboxModel, svcCtx.InboxModel, svcCtx.UserService,
 			svcCtx.BigVThreshold, svcCtx.FanoutBatchSize,
-			logic.PostPublished{
+			fanout.PostPublished{
 				PostId: e.PostID, AuthorId: e.AuthorID, CreatedAt: e.EventTime,
 			})
 		if err != nil {

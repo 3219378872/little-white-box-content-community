@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"esx/app/feed/rpc/internal/model"
+	"esx/app/feed/internal/model"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

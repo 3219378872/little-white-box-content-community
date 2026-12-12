@@ -4,7 +4,7 @@ import (
 	"math"
 	"sort"
 
-	"esx/app/feed/rpc/internal/model"
+	"esx/app/feed/internal/model"
 	"esx/app/user/rpc/userservice"
 	pb "esx/kitex_gen/feed"
 	"esx/pkg/errx"

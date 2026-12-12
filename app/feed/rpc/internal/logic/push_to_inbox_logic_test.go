@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"esx/app/feed/rpc/internal/model"
+	"esx/app/feed/internal/model"
 	"esx/app/feed/rpc/internal/svc"
 	pb "esx/kitex_gen/feed"
 	"esx/pkg/errx"

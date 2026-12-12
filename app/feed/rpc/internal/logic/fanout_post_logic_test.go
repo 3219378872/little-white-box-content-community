@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"esx/app/feed/rpc/internal/model"
+	"esx/app/feed/internal/model"
 	"esx/app/feed/rpc/internal/svc"
 	"esx/app/user/rpc/userservice"
 	pb "esx/kitex_gen/feed"

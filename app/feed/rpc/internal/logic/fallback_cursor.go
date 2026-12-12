@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"esx/app/feed/rpc/internal/model"
+	"esx/app/feed/internal/model"
 )
 
 // 兜底游标前缀带版本号；TTL 限制状态在 Redis 中的存活时间。

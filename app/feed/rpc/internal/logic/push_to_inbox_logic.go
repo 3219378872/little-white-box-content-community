@@ -1,7 +1,7 @@
 package logic
 
 import (
-	"esx/app/feed/rpc/internal/model"
+	"esx/app/feed/internal/model"
 	pb "esx/kitex_gen/feed"
 	"esx/pkg/errx"
 
