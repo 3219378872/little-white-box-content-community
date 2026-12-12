@@ -80,14 +80,14 @@ func runWaitingExpiry(ctx context.Context, svcCtx *svc.ServiceContext) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			runs, err := svcCtx.Store.ListWaitingRuns(ctx)
+			ids, err := svcCtx.Store.ListWaitingRunIDs(ctx, store.StatusWaitingInput)
 			if err != nil {
 				logging.WithContext(ctx).Errorw("assistant waiting scan failed", logging.Field("err", err.Error()))
 				continue
 			}
-			for _, run := range runs {
-				if err := runtime.ResolveWaiting(ctx, svcCtx.Store, run.ID, store.NowMs()); err != nil {
-					logging.WithContext(ctx).Errorw("assistant waiting resolution failed", logging.Field("runId", run.ID), logging.Field("err", err.Error()))
+			for _, id := range ids {
+				if err := runtime.ResolveWaiting(ctx, svcCtx.Store, id, store.NowMs()); err != nil {
+					logging.WithContext(ctx).Errorw("assistant waiting resolution failed", logging.Field("runId", id), logging.Field("err", err.Error()))
 				}
 			}
 			if err := runtime.ExpireConfirmationWaits(ctx, svcCtx.Store, store.NowMs()); err != nil {

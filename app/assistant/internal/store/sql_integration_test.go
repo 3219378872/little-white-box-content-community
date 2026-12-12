@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,6 +30,37 @@ func TestMain(m *testing.M) {
 
 func newAssistantTestStore() *SQLStore {
 	return NewSQLStore(sqlx.NewSqlConnFromDB(assistantTestEnv.DB))
+}
+
+func TestSQLWaitingScansSeparateInputAndConfirmation(t *testing.T) {
+	assistantTestEnv.TruncateAll(t, "agent_run")
+	ctx := context.Background()
+	st := newAssistantTestStore()
+	insert := func(request, status string, activity int64) int64 {
+		t.Helper()
+		run, err := st.InsertRun(ctx, Run{
+			UserID: 1, SessionID: 1, RequestID: request, Source: SourceUser,
+			Status: status, Phase: PhaseQueued, LastActivityAtMs: activity, CreatedAtMs: 1,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return run.ID
+	}
+	later := insert("later", StatusWaitingInput, 5)
+	confirm := insert("confirm", StatusWaitingConfirm, 2)
+	first := insert("first", StatusWaitingInput, 3)
+	second := insert("second", StatusWaitingInput, 3)
+	insert("running", StatusRunning, 1)
+	for status, want := range map[string][]int64{
+		StatusWaitingInput:   {first, second, later},
+		StatusWaitingConfirm: {confirm},
+	} {
+		got, err := st.ListWaitingRunIDs(ctx, status)
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatalf("status=%s got %v, %v; want %v", status, got, err, want)
+		}
+	}
 }
 
 func TestSQLLeaseGenerationAndJournalTakeover(t *testing.T) {

@@ -68,20 +68,6 @@ func (m *MemoryStore) UpdateSession(_ context.Context, session Session) error {
 	return nil
 }
 
-// CloseSession is the in-memory Store.CloseSession used by unit tests.
-func (m *MemoryStore) CloseSession(_ context.Context, id int64, closedAtMs int64) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	session, ok := m.sessions[id]
-	if !ok {
-		return sqlx.ErrNotFound
-	}
-	session.Status = SessionClosed
-	session.ClosedAtMs = closedAtMs
-	m.sessions[id] = session
-	return nil
-}
-
 // ClearSessionHistory is the in-memory Store.ClearSessionHistory used by unit tests.
 func (m *MemoryStore) ClearSessionHistory(_ context.Context, userID int64) error {
 	m.mu.Lock()

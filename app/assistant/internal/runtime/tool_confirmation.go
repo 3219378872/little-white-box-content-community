@@ -109,12 +109,12 @@ func ExpireConfirmationWaits(ctx context.Context, st store.Store, now int64) err
 	if st == nil {
 		return nil
 	}
-	runs, err := st.ListWaitingConfirmRuns(ctx)
+	ids, err := st.ListWaitingRunIDs(ctx, store.StatusWaitingConfirm)
 	if err != nil {
 		return err
 	}
-	for _, run := range runs {
-		if err := expireConfirmationWait(ctx, st, run.ID, now); err != nil {
+	for _, id := range ids {
+		if err := expireConfirmationWait(ctx, st, id, now); err != nil {
 			return err
 		}
 	}

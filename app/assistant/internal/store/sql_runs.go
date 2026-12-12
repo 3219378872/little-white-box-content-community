@@ -30,12 +30,12 @@ func (s *SQLStore) InsertRun(ctx context.Context, run Run) (Run, error) {
 
 // GetRun reads a run without locking.
 func (s *SQLStore) GetRun(ctx context.Context, id int64) (*Run, error) {
-	return s.scanRun(ctx, `SELECT * FROM (`+runSelect+`) r WHERE r.id=?`, id)
+	return s.scanRun(ctx, runSelect+` WHERE id=?`, id)
 }
 
 // GetRunByRequestID finds the run created for a client request ID; nil when none exists.
 func (s *SQLStore) GetRunByRequestID(ctx context.Context, userID int64, requestID string) (*Run, error) {
-	run, err := s.scanRun(ctx, `SELECT * FROM (`+runSelect+`) r WHERE r.user_id=? AND r.request_id=?`, userID, requestID)
+	run, err := s.scanRun(ctx, runSelect+` WHERE user_id=? AND request_id=?`, userID, requestID)
 	if err == sqlx.ErrNotFound {
 		return nil, nil
 	}
@@ -279,25 +279,4 @@ func (s *SQLStore) AgentConsent(ctx context.Context, userID int64) (int32, bool,
 		return 0, false, err
 	}
 	return row.ConsentVersion, row.Granted == 1 && row.ConsentVersion > 0, nil
-}
-
-// OldestQueuedAgeMs reports queue latency for metrics; zero when nothing is queued.
-func (s *SQLStore) OldestQueuedAgeMs(ctx context.Context, nowMs int64) (int64, error) {
-	var row struct {
-		Created sql.NullInt64 `db:"created_at_ms"`
-	}
-	if err := s.exec.QueryRowCtx(ctx, &row, `SELECT MIN(created_at_ms) AS created_at_ms FROM agent_run WHERE status='queued'`); err != nil {
-		if err == sqlx.ErrNotFound {
-			return 0, nil
-		}
-		return 0, err
-	}
-	if !row.Created.Valid {
-		return 0, nil
-	}
-	age := nowMs - row.Created.Int64
-	if age < 0 {
-		return 0, nil
-	}
-	return age, nil
 }

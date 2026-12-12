@@ -53,38 +53,24 @@ func (m *MemoryStore) HasDeletedRunHistory(_ context.Context, run Run) (bool, er
 	return false, nil
 }
 
-// ListWaitingConfirmRuns is the in-memory Store.ListWaitingConfirmRuns used by unit tests.
-func (m *MemoryStore) ListWaitingConfirmRuns(context.Context) ([]Run, error) {
+// ListWaitingRunIDs uses the same age and ID ordering as the queue scan.
+func (m *MemoryStore) ListWaitingRunIDs(_ context.Context, status string) ([]int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var out []Run
-	for _, run := range m.runs {
-		if run.Status == StatusWaitingConfirm {
-			out = append(out, run)
+	var ids []int64
+	for id, run := range m.runs {
+		if run.Status == status {
+			ids = append(ids, id)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].LastActivityAtMs < out[j].LastActivityAtMs })
-	if len(out) > 100 {
-		out = out[:100]
-	}
-	return out, nil
-}
-
-// ListWaitingRuns is the in-memory Store.ListWaitingRuns used by unit tests.
-func (m *MemoryStore) ListWaitingRuns(context.Context) ([]Run, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	var out []Run
-	for _, run := range m.runs {
-		if run.Status == StatusWaitingInput {
-			out = append(out, run)
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := m.runs[ids[i]].LastActivityAtMs, m.runs[ids[j]].LastActivityAtMs
+		if a == b {
+			return ids[i] < ids[j]
 		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].LastActivityAtMs < out[j].LastActivityAtMs })
-	if len(out) > 100 {
-		out = out[:100]
-	}
-	return out, nil
+		return a < b
+	})
+	return ids[:min(len(ids), 100)], nil
 }
 
 // PutEvidence is the in-memory Store.PutEvidence used by unit tests.

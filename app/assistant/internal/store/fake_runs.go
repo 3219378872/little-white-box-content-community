@@ -220,22 +220,3 @@ func (m *MemoryStore) SetAgentConsent(userID int64, version int32) {
 	defer m.mu.Unlock()
 	m.consents[userID] = version
 }
-
-// OldestQueuedAgeMs is the in-memory Store.OldestQueuedAgeMs used by unit tests.
-func (m *MemoryStore) OldestQueuedAgeMs(_ context.Context, nowMs int64) (int64, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	var oldest int64
-	for _, run := range m.runs {
-		if run.Status != StatusQueued {
-			continue
-		}
-		if oldest == 0 || run.CreatedAtMs < oldest {
-			oldest = run.CreatedAtMs
-		}
-	}
-	if oldest == 0 {
-		return 0, nil
-	}
-	return nowMs - oldest, nil
-}

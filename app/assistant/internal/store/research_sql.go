@@ -44,26 +44,13 @@ func (s *SQLStore) HasDeletedRunHistory(ctx context.Context, run Run) (bool, err
 	return row.N > 0, err
 }
 
-// ListWaitingConfirmRuns returns up to 100 runs waiting for tool confirmation, least recently active first.
-func (s *SQLStore) ListWaitingConfirmRuns(ctx context.Context) ([]Run, error) {
-	var rows []runRow
-	err := s.exec.QueryRowsCtx(ctx, &rows, runSelect+" WHERE status='waiting_confirm' ORDER BY last_activity_at_ms, id LIMIT 100")
-	out := make([]Run, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, row.toRun())
-	}
-	return out, err
-}
-
-// ListWaitingRuns returns up to 100 runs waiting for question answers, least recently active first.
-func (s *SQLStore) ListWaitingRuns(ctx context.Context) ([]Run, error) {
-	var rows []runRow
-	err := s.exec.QueryRowsCtx(ctx, &rows, runSelect+" WHERE status='waiting_input' ORDER BY last_activity_at_ms, id LIMIT 100")
-	out := make([]Run, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, row.toRun())
-	}
-	return out, err
+// ListWaitingRunIDs scans the oldest waits of one kind. Each resolver locks
+// and reloads the current run before deciding whether to resume it.
+func (s *SQLStore) ListWaitingRunIDs(ctx context.Context, status string) ([]int64, error) {
+	var ids []int64
+	err := s.exec.QueryRowsCtx(ctx, &ids, `SELECT id FROM agent_run
+ WHERE status=? ORDER BY last_activity_at_ms, id LIMIT 100`, status)
+	return ids, err
 }
 
 // PutEvidence stores a retrieved fragment once; re-retrieval of the same ID is ignored.

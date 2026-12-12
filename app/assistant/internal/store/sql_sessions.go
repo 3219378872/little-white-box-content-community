@@ -127,12 +127,6 @@ func (s *SQLStore) UpdateSession(ctx context.Context, session Session) error {
 	return err
 }
 
-// CloseSession marks a session closed so new input starts a fresh one.
-func (s *SQLStore) CloseSession(ctx context.Context, id int64, closedAtMs int64) error {
-	_, err := s.exec.ExecCtx(ctx, `UPDATE assistant_session SET status=?, closed_at_ms=? WHERE id=?`, SessionClosed, closedAtMs, id)
-	return err
-}
-
 // ClearSessionHistory invalidates history-derived prompts after all open runs
 // have been fenced in the same transaction. MEMORY/USER remain authoritative
 // in their own store and are reloaded when the next prompt is constructed.

@@ -17,7 +17,6 @@ type Store interface {
 	GetSession(ctx context.Context, id int64) (*Session, error)
 	UpdateSession(ctx context.Context, session Session) error
 	ClearSessionHistory(ctx context.Context, userID int64) error
-	CloseSession(ctx context.Context, id int64, closedAtMs int64) error
 
 	// Messages: user-visible transcript plus hidden tool/system rows; deletion is soft.
 	InsertMessage(ctx context.Context, msg Message) (Message, error)
@@ -35,7 +34,7 @@ type Store interface {
 	InsertRun(ctx context.Context, run Run) (Run, error)
 	GetRun(ctx context.Context, id int64) (*Run, error)
 	LockRun(ctx context.Context, id int64) (*Run, error)
-	ListWaitingRuns(ctx context.Context) ([]Run, error)
+	ListWaitingRunIDs(ctx context.Context, status string) ([]int64, error)
 	HasDeletedRunHistory(ctx context.Context, run Run) (bool, error)
 	GetRunByRequestID(ctx context.Context, userID int64, requestID string) (*Run, error)
 	UpdateRun(ctx context.Context, run Run) error
@@ -46,7 +45,6 @@ type Store interface {
 	CancelOpenBackground(ctx context.Context, userID int64, sources []string) ([]Run, error)
 	Claim(ctx context.Context, owner string, nowMs, leaseMs int64) (*Run, error)
 	RenewLease(ctx context.Context, runID int64, owner string, generation, leaseUntilMs, heartbeatMs int64) (bool, error)
-	OldestQueuedAgeMs(ctx context.Context, nowMs int64) (int64, error)
 	AgentConsent(ctx context.Context, userID int64) (version int32, granted bool, err error)
 
 	// Events: per-run ordered stream replayed to SSE clients by seq.
@@ -84,7 +82,6 @@ type Store interface {
 	PendingConfirmation(ctx context.Context, runID int64) (*Confirmation, error)
 	UpdateConfirmation(ctx context.Context, row Confirmation) error
 	ResolveConfirmation(ctx context.Context, userID, runID int64, callID, digest string, approved bool, nowMs int64) (*Confirmation, error)
-	ListWaitingConfirmRuns(ctx context.Context) ([]Run, error)
 	GetInputCommand(ctx context.Context, userID int64, requestID string) (*InputCommand, error)
 	InsertInputCommand(ctx context.Context, command InputCommand) (InputCommand, error)
 
