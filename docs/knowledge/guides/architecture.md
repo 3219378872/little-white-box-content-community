@@ -62,8 +62,8 @@ revision CAS 应用结论、发布过审素材并维护 Redis 投放索引。举
 ```
 internal/config/   → 配置结构体
 internal/svc/      → 依赖注入容器（ServiceContext）
-internal/server/   → gRPC server 实现
-internal/logic/    → 业务逻辑
+internal/server/   → Kitex 服务端适配 gRPC 请求
+internal/logic/    → 请求级 Logic，同领域方法共用该类型
 internal/model/    → 数据访问层
 ```
 
@@ -78,8 +78,8 @@ internal/model/    → 数据访问层
 - `pkg/jwtx` — JWT 签发/校验与 context 透传。Handler/Logic 直接读 `jwtx`，不经
   middleware 包装函数。
 - `pkg/middleware` — HTTP Required/Optional 鉴权与 CORS。行为接收与 Trace 在
-  `app/gateway/internal/middleware/`；RPC 侧在 `pkg/interceptor/`。
-- `pkg/interceptor` — gRPC 业务错误拦截器、trace_id 透传与服务间 HMAC 内部鉴权。
+  `app/gateway/internal/middleware/`。
+- `pkg/rpcx` — Kitex 传输、gRPC 业务错误转换、trace_id 透传与服务间 HMAC 内部鉴权。
 - `pkg/mqx` — RocketMQ 生产者/消费者封装与主题常量。
 - `pkg/outboxx` — 事务发件箱与可靠投递 relay（提交后唤醒、`SKIP LOCKED` 认领、已发送行按保留期清理，含延迟/积压/清理指标）。
 - `pkg/event` — 跨服务事件载荷（PostEvent / InteractionEvent / BehaviorEvent）。
@@ -91,6 +91,7 @@ internal/model/    → 数据访问层
 
 ## 包边界（内聚）
 
+- Feed RPC 和 MQ 共用 `app/feed/internal/model` 与扇出逻辑，按各自需要依赖读写接口。
 - Assistant 工具执行器按职责拆在 `app/assistant/internal/tool/exec_*.go`（搜索、
   内容、推荐、社交、记忆、来源、Web），注册表仍在 `registry.go`。
 - Content 权威可见性：`pkg/visibilityx` 是纯策略；`app/content/visibility` 只适配

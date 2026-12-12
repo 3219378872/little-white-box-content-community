@@ -23,7 +23,6 @@ import (
 	userpb "esx/kitex_gen/user"
 	userserver "esx/kitex_gen/user/userservice"
 	"esx/pkg/event"
-	"esx/pkg/interceptor"
 	"esx/pkg/lifecycle"
 	"esx/pkg/mqx"
 	"esx/pkg/rpcx"
@@ -155,7 +154,9 @@ MaxFutureSkewSeconds: 300
 	t.Cleanup(func() { _ = conn.Close() })
 	recordEvents := func(ctx context.Context, req *pb.RecordEventsReq) (*pb.RecordEventsResp, error) {
 		var resp pb.RecordEventsResp
-		err := conn.Invoke(ctx, "/behavior.BehaviorService/RecordEvents", req, &resp)
+		const method = "/behavior.BehaviorService/RecordEvents"
+		ctx = testutil.SignedRPCContext(ctx, internalSecret, method, time.Now())
+		err := conn.Invoke(ctx, method, req, &resp)
 		return &resp, err
 	}
 
@@ -343,7 +344,6 @@ func waitForHealthyGRPC(t *testing.T, parent context.Context, address string, ti
 	t.Helper()
 	conn, err := grpc.NewClient(address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithUnaryInterceptor(interceptor.InternalAuthUnaryClientInterceptor(internalSecret)),
 	)
 	require.NoError(t, err)
 	deadline := time.Now().Add(timeout)

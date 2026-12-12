@@ -1,10 +1,10 @@
-package interceptor
+package rpcx_test
 
 import (
 	"bytes"
 	"context"
+	"esx/pkg/testutil"
 	"net"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -42,6 +42,8 @@ type loggingUserServer struct{ pb.UserService }
 
 func (loggingUserServer) GetUser(ctx context.Context, in *pb.GetUserReq) (*pb.GetUserResp, error) {
 	switch in.UserId {
+	case 6:
+		return &pb.GetUserResp{User: &pb.UserInfo{Username: rpcx.TraceID(ctx)}}, nil
 	case 2:
 		return nil, errx.NewWithCode(errx.UserNotFound)
 	case 3:
@@ -112,26 +114,45 @@ func TestRPCLogsExcludeBodiesAndErrorDetails(t *testing.T) {
 	require.Equal(t, errx.SystemError, timeout.Code)
 	require.Equal(t, errx.GetMsg(errx.SystemError), timeout.Message)
 
+	traced, err := client.GetUser(rpcx.WithTraceID(t.Context(), "trace-across-rpc"), &pb.GetUserReq{UserId: 6})
+	require.NoError(t, err)
+	require.Equal(t, "trace-across-rpc", traced.User.Username)
+
 	// A plain grpc-go client proves wire compatibility and enforces authentication.
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithNoProxy())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
-	var response pb.GetUserResp
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	const method = "/user.UserService/GetUser"
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	err = conn.Invoke(ctx, "/user.UserService/GetUser", &pb.GetUserReq{UserId: 1}, &response)
-	require.Equal(t, codes.Unauthenticated, status.Code(err))
-	timestamp := time.Now().Unix()
-	signed := metadata.NewOutgoingContext(ctx, metadata.Pairs("x-internal-timestamp", strconv.FormatInt(timestamp, 10), "x-internal-signature", SignInternalAuthPayload(secret, timestamp, "/user.UserService/GetUser")))
-	err = conn.Invoke(signed, "/user.UserService/GetUser", &pb.GetUserReq{UserId: 2}, &response)
+	now := time.Now()
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		want codes.Code
+	}{
+		{"missing", ctx, codes.Unauthenticated},
+		{"wrong secret", testutil.SignedRPCContext(ctx, "wrong", method, now), codes.PermissionDenied},
+		{"different method", testutil.SignedRPCContext(ctx, secret, "/user.UserService/Login", now), codes.PermissionDenied},
+		{"expired", testutil.SignedRPCContext(ctx, secret, method, now.Add(-10*time.Minute)), codes.Unauthenticated},
+		{"future", testutil.SignedRPCContext(ctx, secret, method, now.Add(10*time.Minute)), codes.Unauthenticated},
+		{"malformed", metadata.AppendToOutgoingContext(ctx, "x-internal-timestamp", "invalid", "x-internal-signature", "invalid"), codes.Unauthenticated},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := conn.Invoke(tc.ctx, method, &pb.GetUserReq{UserId: 1}, &pb.GetUserResp{})
+			require.Equal(t, tc.want, status.Code(err))
+		})
+	}
+	signed := testutil.SignedRPCContext(ctx, secret, method, now)
+	err = conn.Invoke(signed, method, &pb.GetUserReq{UserId: 2}, &pb.GetUserResp{})
 	require.Equal(t, codes.NotFound, status.Code(err))
 	require.NotEmpty(t, status.Convert(err).Details())
 	// No caller deadline: the configured server cap must reach the handler.
-	signed = metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-internal-timestamp", strconv.FormatInt(timestamp, 10), "x-internal-signature", SignInternalAuthPayload(secret, timestamp, "/user.UserService/GetUser")))
+	signed = testutil.SignedRPCContext(context.Background(), secret, method, now)
 	finished := make(chan error, 1)
 	go func() {
 		var deadlineReply pb.GetUserResp
-		finished <- conn.Invoke(signed, "/user.UserService/GetUser", &pb.GetUserReq{UserId: 5}, &deadlineReply)
+		finished <- conn.Invoke(signed, method, &pb.GetUserReq{UserId: 5}, &deadlineReply)
 	}()
 	select {
 	case err := <-finished:
@@ -139,9 +160,13 @@ func TestRPCLogsExcludeBodiesAndErrorDetails(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("server deadline was ignored")
 	}
-	// Existing signing rules remain independently covered by internal_auth_test.go.
 	for _, value := range []string{"private-response", "private-error-detail"} {
 		require.NotContains(t, logs.text(), value)
 	}
 	require.Contains(t, logs.text(), "rpc call failed")
+}
+
+func TestMissingInternalSecretFailsAtStartup(t *testing.T) {
+	require.Panics(t, func() { rpcx.WithInternalAuth(" ") })
+	require.Panics(t, func() { rpcx.ServerOptions(rpcx.RpcServerConf{ListenOn: "127.0.0.1:0"}, "") })
 }

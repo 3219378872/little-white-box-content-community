@@ -12,7 +12,7 @@ import (
 )
 
 // All application RPC entrypoints must install the shared auth, error and
-// content-free logging boundary; socket behavior is tested in pkg/interceptor.
+// content-free logging boundary; socket behavior is tested in pkg/rpcx.
 func TestRPCConstructorsApplyContentLoggingPolicy(t *testing.T) {
 	servers := 0
 	err := filepath.WalkDir("../app", func(path string, entry fs.DirEntry, walkErr error) error {

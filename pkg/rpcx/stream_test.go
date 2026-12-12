@@ -7,6 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
+
 	assistantclient "esx/app/assistant/rpc/assistantservice"
 	mediaclient "esx/app/media/rpc/mediaservice"
 	assistantpb "esx/kitex_gen/assistant"
@@ -69,7 +74,7 @@ func (s *mediaTransport) UploadImage(stream mediapb.MediaService_UploadImageServ
 	}
 	return stream.SendAndClose(&mediapb.UploadImageResp{Media: &mediapb.MediaInfo{Id: count}})
 }
-func startTransport(t *testing.T, create func(...server.Option) server.Server) rpcx.Client {
+func startTransport(t *testing.T, create func(...server.Option) server.Server) (rpcx.Client, string) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -91,11 +96,11 @@ func startTransport(t *testing.T, create func(...server.Option) server.Server) r
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, spec.Close()) })
 	require.Eventually(t, func() bool { return spec.Probe(context.Background()) == nil }, 3*time.Second, 10*time.Millisecond)
-	return spec
+	return spec, addr
 }
 func TestServerStreamTraceErrorsCancellationAndLifetime(t *testing.T) {
 	impl := &assistantTransport{canceled: make(chan struct{})}
-	spec := startTransport(t, func(opts ...server.Option) server.Server { return assistantserver.NewServer(impl, opts...) })
+	spec, _ := startTransport(t, func(opts ...server.Option) server.Server { return assistantserver.NewServer(impl, opts...) })
 	client := assistantclient.NewAssistantService(spec)
 	ctx, cancel := context.WithTimeout(rpcx.WithTraceID(context.Background(), "stream-trace"), 3*time.Second)
 	defer cancel()
@@ -131,10 +136,19 @@ func TestServerStreamTraceErrorsCancellationAndLifetime(t *testing.T) {
 	}
 }
 func TestClientStreamHalfCloseAndBusinessError(t *testing.T) {
-	spec := startTransport(t, func(opts ...server.Option) server.Server { return mediaserver.NewServer(&mediaTransport{}, opts...) })
+	spec, addr := startTransport(t, func(opts ...server.Option) server.Server { return mediaserver.NewServer(&mediaTransport{}, opts...) })
 	client := mediaclient.NewMediaService(spec)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	// The production stream endpoint must also reject unsigned grpc-go calls.
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithNoProxy())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+	raw, err := conn.NewStream(ctx, &grpc.StreamDesc{ClientStreams: true}, "/media.MediaService/UploadImage")
+	require.NoError(t, err)
+	require.NoError(t, raw.CloseSend())
+	require.Equal(t, codes.Unauthenticated, status.Code(raw.RecvMsg(&mediapb.UploadImageResp{})))
+
 	upload, err := client.UploadImage(ctx)
 	require.NoError(t, err)
 	for range 4 {
