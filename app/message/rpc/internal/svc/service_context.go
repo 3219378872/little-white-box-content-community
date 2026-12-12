@@ -78,8 +78,8 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{
 		Config:              c,
 		Conn:                conn,
-		ConversationModel:   model2.NewConversationModel(conn, cacheConf),
-		MessageModel:        model2.NewMessageModel(conn, cacheConf),
+		ConversationModel:   model2.NewConversationModel(conn),
+		MessageModel:        model2.NewMessageModel(conn),
 		MessageCommandModel: model2.NewMessageCommandModel(conn),
 		NotificationModel:   model2.NewNotificationModel(conn, cacheConf),
 		UserService:         userservice.NewUserService(userClient),

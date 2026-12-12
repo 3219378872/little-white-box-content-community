@@ -57,10 +57,6 @@ func (m *MockPostModel) Update(ctx context.Context, data *model2.Post) error {
 	return m.Called(ctx, data).Error(0)
 }
 
-func (m *MockPostModel) Delete(ctx context.Context, id int64) error {
-	return m.Called(ctx, id).Error(0)
-}
-
 func (m *MockPostModel) FindUserPostsByCursor(ctx context.Context, authorId int64, cur *model2.PostListCursor, pageSize int) ([]*model2.Post, bool, error) {
 	args := m.Called(ctx, authorId, cur, pageSize)
 	return args.Get(0).([]*model2.Post), args.Bool(1), args.Error(2)
@@ -106,11 +102,6 @@ type MockCommentModel struct {
 	mock.Mock
 }
 
-func (m *MockCommentModel) Insert(ctx context.Context, data *model2.Comment) (sql.Result, error) {
-	args := m.Called(ctx, data)
-	return mockSQLResult{}, args.Error(0)
-}
-
 func (m *MockCommentModel) FindOne(ctx context.Context, id int64) (*model2.Comment, error) {
 	args := m.Called(ctx, id)
 	if args.Get(0) == nil {
@@ -129,14 +120,6 @@ func (m *MockCommentModel) FindCommentById(ctx context.Context, id int64) (*mode
 
 func (m *MockCommentModel) InsertComment(ctx context.Context, data *model2.Comment) error {
 	return m.Called(ctx, data).Error(0)
-}
-
-func (m *MockCommentModel) Update(ctx context.Context, data *model2.Comment) error {
-	return m.Called(ctx, data).Error(0)
-}
-
-func (m *MockCommentModel) Delete(ctx context.Context, id int64) error {
-	return m.Called(ctx, id).Error(0)
 }
 
 func (m *MockCommentModel) FindByPostId(ctx context.Context, postId int64, page, pageSize, sortBy int) ([]*model2.Comment, int64, error) {
@@ -184,28 +167,12 @@ func (m *MockTagModel) Insert(ctx context.Context, data *model2.Tag) (sql.Result
 	return mockSQLResult{}, args.Error(0)
 }
 
-func (m *MockTagModel) FindOne(ctx context.Context, id int64) (*model2.Tag, error) {
-	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*model2.Tag), args.Error(1)
-}
-
 func (m *MockTagModel) FindOneByName(ctx context.Context, name string) (*model2.Tag, error) {
 	args := m.Called(ctx, name)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*model2.Tag), args.Error(1)
-}
-
-func (m *MockTagModel) Update(ctx context.Context, data *model2.Tag) error {
-	return m.Called(ctx, data).Error(0)
-}
-
-func (m *MockTagModel) Delete(ctx context.Context, id int64) error {
-	return m.Called(ctx, id).Error(0)
 }
 
 func (m *MockTagModel) FindList(ctx context.Context, limit int) ([]*model2.Tag, error) {
@@ -217,35 +184,6 @@ func (m *MockTagModel) FindList(ctx context.Context, limit int) ([]*model2.Tag, 
 
 type MockPostTagModel struct {
 	mock.Mock
-}
-
-func (m *MockPostTagModel) Insert(ctx context.Context, data *model2.PostTag) (sql.Result, error) {
-	args := m.Called(ctx, data)
-	return mockSQLResult{}, args.Error(0)
-}
-
-func (m *MockPostTagModel) FindOne(ctx context.Context, id int64) (*model2.PostTag, error) {
-	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*model2.PostTag), args.Error(1)
-}
-
-func (m *MockPostTagModel) FindOneByPostIdTagName(ctx context.Context, postId int64, tagName string) (*model2.PostTag, error) {
-	args := m.Called(ctx, postId, tagName)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*model2.PostTag), args.Error(1)
-}
-
-func (m *MockPostTagModel) Update(ctx context.Context, data *model2.PostTag) error {
-	return m.Called(ctx, data).Error(0)
-}
-
-func (m *MockPostTagModel) Delete(ctx context.Context, id int64) error {
-	return m.Called(ctx, id).Error(0)
 }
 
 func (m *MockPostTagModel) FindTagNamesByPostId(ctx context.Context, postId int64) ([]string, error) {

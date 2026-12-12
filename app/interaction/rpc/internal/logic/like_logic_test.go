@@ -37,32 +37,10 @@ type mockLikeRecordModel struct {
 	mock.Mock
 }
 
-func (m *mockLikeRecordModel) Insert(ctx context.Context, data *model2.LikeRecord) (sql.Result, error) {
-	args := m.Called(ctx, data)
-	result, _ := args.Get(0).(sql.Result)
-	return result, args.Error(1)
-}
-
-func (m *mockLikeRecordModel) FindOne(ctx context.Context, id int64) (*model2.LikeRecord, error) {
-	args := m.Called(ctx, id)
-	record, _ := args.Get(0).(*model2.LikeRecord)
-	return record, args.Error(1)
-}
-
 func (m *mockLikeRecordModel) FindOneByUserIdTargetIdTargetType(ctx context.Context, userID int64, targetID int64, targetType int64) (*model2.LikeRecord, error) {
 	args := m.Called(ctx, userID, targetID, targetType)
 	record, _ := args.Get(0).(*model2.LikeRecord)
 	return record, args.Error(1)
-}
-
-func (m *mockLikeRecordModel) Update(ctx context.Context, data *model2.LikeRecord) error {
-	args := m.Called(ctx, data)
-	return args.Error(0)
-}
-
-func (m *mockLikeRecordModel) Delete(ctx context.Context, id int64) error {
-	args := m.Called(ctx, id)
-	return args.Error(0)
 }
 
 func (m *mockLikeRecordModel) UpsertLikeStatus(ctx context.Context, userId, targetId, targetType, status int64) (sql.Result, error) {

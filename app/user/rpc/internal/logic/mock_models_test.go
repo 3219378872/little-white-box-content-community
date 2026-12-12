@@ -10,8 +10,6 @@ import (
 	"esx/app/user/rpc/internal/model"
 	"esx/app/user/rpc/internal/svc"
 
-	sqlx "esx/pkg/sqlstore"
-
 	"github.com/stretchr/testify/mock"
 )
 
@@ -71,25 +69,9 @@ func (m *MockUserProfileModel) FindOneByUsername(ctx context.Context, username s
 	return v, args.Error(1)
 }
 
-func (m *MockUserProfileModel) Update(ctx context.Context, data *model.UserProfile) error {
-	args := m.Called(ctx, data)
-	return args.Error(0)
-}
-
-func (m *MockUserProfileModel) Delete(ctx context.Context, id int64) error {
-	args := m.Called(ctx, id)
-	return args.Error(0)
-}
-
 func (m *MockUserProfileModel) UpdateUserDes(ctx context.Context, userId int64, nickname, avatarUrl, bio string) error {
 	args := m.Called(ctx, userId, nickname, avatarUrl, bio)
 	return args.Error(0)
-}
-
-func (m *MockUserProfileModel) FindOneByIdForUpdate(ctx context.Context, session sqlx.Session, id int64) (*model.UserProfile, error) {
-	args := m.Called(ctx, session, id)
-	v, _ := args.Get(0).(*model.UserProfile)
-	return v, args.Error(1)
 }
 
 // ── Mock UserFollowStore ──────────────────────────────────────────────────────

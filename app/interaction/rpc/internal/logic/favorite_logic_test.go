@@ -21,32 +21,10 @@ type mockFavoriteModel struct {
 	mock.Mock
 }
 
-func (m *mockFavoriteModel) Insert(ctx context.Context, data *model2.Favorite) (sql.Result, error) {
-	args := m.Called(ctx, data)
-	result, _ := args.Get(0).(sql.Result)
-	return result, args.Error(1)
-}
-
-func (m *mockFavoriteModel) FindOne(ctx context.Context, id int64) (*model2.Favorite, error) {
-	args := m.Called(ctx, id)
-	record, _ := args.Get(0).(*model2.Favorite)
-	return record, args.Error(1)
-}
-
 func (m *mockFavoriteModel) FindOneByUserIdPostId(ctx context.Context, userID int64, postID int64) (*model2.Favorite, error) {
 	args := m.Called(ctx, userID, postID)
 	record, _ := args.Get(0).(*model2.Favorite)
 	return record, args.Error(1)
-}
-
-func (m *mockFavoriteModel) Update(ctx context.Context, data *model2.Favorite) error {
-	args := m.Called(ctx, data)
-	return args.Error(0)
-}
-
-func (m *mockFavoriteModel) Delete(ctx context.Context, id int64) error {
-	args := m.Called(ctx, id)
-	return args.Error(0)
 }
 
 func (m *mockFavoriteModel) FindActivePostIds(ctx context.Context, userID int64, page, pageSize int32) ([]int64, int64, error) {

@@ -4,32 +4,38 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
-	cache "esx/pkg/modelcache"
 	sqlx "esx/pkg/sqlstore"
 )
 
-var _ ConversationModel = (*customConversationModel)(nil)
-
-type (
-	ConversationModel interface {
-		conversationModel
-		FindByUser(ctx context.Context, userID int64, page int64, pageSize int64) ([]*Conversation, int64, error)
-		FindOneForUser(ctx context.Context, userID int64, conversationID int64) (*Conversation, error)
-	}
-
-	customConversationModel struct {
-		*defaultConversationModel
-	}
+const (
+	conversationRows  = "`id`,`user_id`,`target_user_id`,`last_message`,`last_message_time`,`unread_count`,`created_at`,`updated_at`"
+	conversationTable = "`conversation`"
 )
 
-// NewConversationModel 创建带缓存的会话模型。
-func NewConversationModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...cache.Option) ConversationModel {
-	return &customConversationModel{defaultConversationModel: newConversationModel(conn, c, opts...)}
+type Conversation struct {
+	Id              int64          `db:"id"`
+	UserId          int64          `db:"user_id"`           // 用户ID
+	TargetUserId    int64          `db:"target_user_id"`    // 目标用户ID
+	LastMessage     sql.NullString `db:"last_message"`      // 最后一条消息
+	LastMessageTime sql.NullTime   `db:"last_message_time"` // 最后消息时间
+	UnreadCount     int64          `db:"unread_count"`      // 未读数
+	CreatedAt       time.Time      `db:"created_at"`        // 创建时间
+	UpdatedAt       time.Time      `db:"updated_at"`        // 更新时间
+}
+
+type ConversationModel struct {
+	db sqlx.SqlConn
+}
+
+// NewConversationModel 创建会话模型。
+func NewConversationModel(conn sqlx.SqlConn) *ConversationModel {
+	return &ConversationModel{db: conn}
 }
 
 // FindByUser 分页列出用户的会话，按最后消息时间倒序，并返回总数；直查数据库，不经缓存。
-func (m *customConversationModel) FindByUser(ctx context.Context, userID int64, page int64, pageSize int64) ([]*Conversation, int64, error) {
+func (m *ConversationModel) FindByUser(ctx context.Context, userID int64, page int64, pageSize int64) ([]*Conversation, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -41,26 +47,24 @@ func (m *customConversationModel) FindByUser(ctx context.Context, userID int64, 
 	}
 	offset := (page - 1) * pageSize
 	var total int64
-	countQuery := fmt.Sprintf("select count(*) from %s where `user_id` = ?", m.table)
-	if err := m.QueryRowNoCacheCtx(ctx, &total, countQuery, userID); err != nil {
+	countQuery := fmt.Sprintf("select count(*) from %s where `user_id` = ?", conversationTable)
+	if err := m.db.QueryRowCtx(ctx, &total, countQuery, userID); err != nil {
 		return nil, 0, err
 	}
-	query := fmt.Sprintf("select %s from %s where `user_id` = ? order by `last_message_time` desc, `id` desc limit ? offset ?", conversationRows, m.table)
+	query := fmt.Sprintf("select %s from %s where `user_id` = ? order by `last_message_time` desc, `id` desc limit ? offset ?", conversationRows, conversationTable)
 	var rows []*Conversation
-	if err := m.QueryRowsNoCacheCtx(ctx, &rows, query, userID, pageSize, offset); err != nil {
+	if err := m.db.QueryRowsCtx(ctx, &rows, query, userID, pageSize, offset); err != nil {
 		return nil, 0, err
 	}
 	return rows, total, nil
 }
 
 // FindOneForUser 读取属于该用户的会话；不属于该用户时返回未找到。
-func (m *customConversationModel) FindOneForUser(ctx context.Context, userID int64, conversationID int64) (*Conversation, error) {
-	query := fmt.Sprintf("select %s from %s where `id` = ? and `user_id` = ? limit 1", conversationRows, m.table)
+func (m *ConversationModel) FindOneForUser(ctx context.Context, userID int64, conversationID int64) (*Conversation, error) {
+	query := fmt.Sprintf("select %s from %s where `id` = ? and `user_id` = ? limit 1", conversationRows, conversationTable)
 	var row Conversation
-	if err := m.QueryRowNoCacheCtx(ctx, &row, query, conversationID, userID); err != nil {
+	if err := m.db.QueryRowCtx(ctx, &row, query, conversationID, userID); err != nil {
 		return nil, err
 	}
 	return &row, nil
 }
-
-var _ sql.Result

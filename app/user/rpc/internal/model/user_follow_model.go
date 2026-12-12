@@ -4,42 +4,36 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	sqlx "esx/pkg/sqlstore"
 )
 
-var _ UserFollowModel = (*customUserFollowModel)(nil)
-
-type (
-	// UserFollowModel is an interface to be customized, add more methods here,
-	// and implement the added methods in customUserFollowModel.
-	UserFollowModel interface {
-		userFollowModel
-		withSession(session sqlx.Session) UserFollowModel
-		Follow(ctx context.Context, userID, targetUserID int64) error
-		Unfollow(ctx context.Context, userID, targetUserID int64) error
-		FindFollowers(ctx context.Context, userID int64, offset, limit int64) ([]*UserProfile, error)
-		FindFollowing(ctx context.Context, userID int64, offset, limit int64) ([]*UserProfile, error)
-		CountFollowers(ctx context.Context, userID int64) (int64, error)
-		CountFollowing(ctx context.Context, userID int64) (int64, error)
-	}
-
-	customUserFollowModel struct {
-		*defaultUserFollowModel
-	}
+const (
+	userFollowRows  = "`id`,`user_id`,`target_user_id`,`created_at`"
+	userFollowTable = "`user_follow`"
 )
 
+type UserFollow struct {
+	Id           int64     `db:"id"`
+	UserId       int64     `db:"user_id"`        // 用户ID
+	TargetUserId int64     `db:"target_user_id"` // 目标用户ID
+	CreatedAt    time.Time `db:"created_at"`     // 创建时间
+}
+
+type UserFollowModel struct {
+	conn sqlx.SqlConn
+}
+
 // NewUserFollowModel returns a model for the database table.
-func NewUserFollowModel(conn sqlx.SqlConn) UserFollowModel {
-	return &customUserFollowModel{
-		defaultUserFollowModel: newUserFollowModel(conn),
-	}
+func NewUserFollowModel(conn sqlx.SqlConn) *UserFollowModel {
+	return &UserFollowModel{conn: conn}
 }
 
 // Follow inserts the relation and bumps both counters in one transaction;
 // an existing relation changes nothing. Emits no event; the RPC path uses
 // UserFollowCommandModel.
-func (m *customUserFollowModel) Follow(ctx context.Context, userID, targetUserID int64) error {
+func (m *UserFollowModel) Follow(ctx context.Context, userID, targetUserID int64) error {
 	return m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
 		result, err := session.ExecCtx(ctx,
 			"INSERT IGNORE INTO user_follow (user_id, target_user_id) VALUES (?, ?)",
@@ -66,7 +60,7 @@ func (m *customUserFollowModel) Follow(ctx context.Context, userID, targetUserID
 
 // Unfollow deletes the relation and lowers both counters (never below zero) in
 // one transaction; a missing relation changes nothing.
-func (m *customUserFollowModel) Unfollow(ctx context.Context, userID, targetUserID int64) error {
+func (m *UserFollowModel) Unfollow(ctx context.Context, userID, targetUserID int64) error {
 	return m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
 		result, err := session.ExecCtx(ctx,
 			"DELETE FROM user_follow WHERE user_id = ? AND target_user_id = ?", userID, targetUserID,
@@ -90,13 +84,8 @@ func (m *customUserFollowModel) Unfollow(ctx context.Context, userID, targetUser
 	})
 }
 
-// withSession returns a model bound to the given transaction.
-func (m *customUserFollowModel) withSession(session sqlx.Session) UserFollowModel {
-	return NewUserFollowModel(sqlx.NewSqlConnFromSession(session))
-}
-
 // FindFollowers pages the profiles following userID, most recent first.
-func (m *customUserFollowModel) FindFollowers(ctx context.Context, userID int64, offset, limit int64) ([]*UserProfile, error) {
+func (m *UserFollowModel) FindFollowers(ctx context.Context, userID int64, offset, limit int64) ([]*UserProfile, error) {
 	query := fmt.Sprintf(`SELECT %s
 	FROM user_follow f
 	JOIN user_profile p ON p.id = f.user_id
@@ -109,7 +98,7 @@ func (m *customUserFollowModel) FindFollowers(ctx context.Context, userID int64,
 }
 
 // FindFollowing pages the profiles userID follows, most recent first.
-func (m *customUserFollowModel) FindFollowing(ctx context.Context, userID int64, offset, limit int64) ([]*UserProfile, error) {
+func (m *UserFollowModel) FindFollowing(ctx context.Context, userID int64, offset, limit int64) ([]*UserProfile, error) {
 	query := fmt.Sprintf(`SELECT %s
 	FROM user_follow f
 	JOIN user_profile p ON p.id = f.target_user_id
@@ -131,15 +120,30 @@ func prefixedProfileColumns(prefix string) string {
 }
 
 // CountFollowers counts relations targeting userID.
-func (m *customUserFollowModel) CountFollowers(ctx context.Context, userID int64) (int64, error) {
+func (m *UserFollowModel) CountFollowers(ctx context.Context, userID int64) (int64, error) {
 	var total int64
 	err := m.conn.QueryRowCtx(ctx, &total, "SELECT COUNT(*) FROM user_follow WHERE target_user_id = ?", userID)
 	return total, err
 }
 
 // CountFollowing counts relations created by userID.
-func (m *customUserFollowModel) CountFollowing(ctx context.Context, userID int64) (int64, error) {
+func (m *UserFollowModel) CountFollowing(ctx context.Context, userID int64) (int64, error) {
 	var total int64
 	err := m.conn.QueryRowCtx(ctx, &total, "SELECT COUNT(*) FROM user_follow WHERE user_id = ?", userID)
 	return total, err
+}
+
+// FindOneByUserIdTargetUserId loads a relation by its unique key; ErrNotFound when missing.
+func (m *UserFollowModel) FindOneByUserIdTargetUserId(ctx context.Context, userId int64, targetUserId int64) (*UserFollow, error) {
+	var resp UserFollow
+	query := fmt.Sprintf("select %s from %s where `user_id` = ? and `target_user_id` = ? limit 1", userFollowRows, userFollowTable)
+	err := m.conn.QueryRowCtx(ctx, &resp, query, userId, targetUserId)
+	switch err {
+	case nil:
+		return &resp, nil
+	case sqlx.ErrNotFound:
+		return nil, ErrNotFound
+	default:
+		return nil, err
+	}
 }

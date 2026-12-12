@@ -5,45 +5,49 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
+	sqlc "esx/pkg/cachedstore"
 	cache "esx/pkg/modelcache"
 	sqlx "esx/pkg/sqlstore"
 )
 
-var _ PostTagModel = (*customPostTagModel)(nil)
-
-type (
-	// PostTagModel is an interface to be customized, add more methods here,
-	// and implement the added methods in customPostTagModel.
-	PostTagModel interface {
-		postTagModel
-		FindTagNamesByPostId(ctx context.Context, postId int64) ([]string, error)
-		FindTagNamesByPostIds(ctx context.Context, postIds []int64) (map[int64][]string, error)
-		FindPostIdsByTagName(ctx context.Context, tagName string, page, pageSize int) ([]int64, int64, error)
-		DeleteByPostId(ctx context.Context, postId int64) error
-		TransactReplaceTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error
-		BatchInsertTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error
-		BatchInsertTagsByPostIdTx(ctx context.Context, tx *sql.Tx, postId int64, tags []string, ids []int64) error
-	}
-
-	customPostTagModel struct {
-		*defaultPostTagModel
-	}
+const (
+	postTagTable = "`post_tag`"
 )
+
+type PostTag struct {
+	Id        int64     `db:"id"`
+	PostId    int64     `db:"post_id"`    // 帖子ID
+	TagName   string    `db:"tag_name"`   // 标签名
+	CreatedAt time.Time `db:"created_at"` // 创建时间
+}
+
+type PostTagModel interface {
+	FindTagNamesByPostId(ctx context.Context, postId int64) ([]string, error)
+	FindTagNamesByPostIds(ctx context.Context, postIds []int64) (map[int64][]string, error)
+	FindPostIdsByTagName(ctx context.Context, tagName string, page, pageSize int) ([]int64, int64, error)
+	DeleteByPostId(ctx context.Context, postId int64) error
+	TransactReplaceTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error
+	BatchInsertTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error
+	BatchInsertTagsByPostIdTx(ctx context.Context, tx *sql.Tx, postId int64, tags []string, ids []int64) error
+}
+
+type postTagModel struct {
+	sqlc.CachedConn
+}
 
 // NewPostTagModel returns a model for the database table.
 func NewPostTagModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...cache.Option) PostTagModel {
-	return &customPostTagModel{
-		defaultPostTagModel: newPostTagModel(conn, c, opts...),
-	}
+	return &postTagModel{CachedConn: sqlc.NewConn(conn, c, opts...)}
 }
 
 // FindTagNamesByPostId 返回帖子的全部标签名。
-func (m *customPostTagModel) FindTagNamesByPostId(ctx context.Context, postId int64) ([]string, error) {
+func (m *postTagModel) FindTagNamesByPostId(ctx context.Context, postId int64) ([]string, error) {
 	var rows []struct {
 		TagName string `db:"tag_name"`
 	}
-	query := fmt.Sprintf("select `tag_name` from %s where `post_id` = ?", m.table)
+	query := fmt.Sprintf("select `tag_name` from %s where `post_id` = ?", postTagTable)
 	err := m.QueryRowsNoCacheCtx(ctx, &rows, query, postId)
 	if err != nil {
 		return nil, err
@@ -57,7 +61,7 @@ func (m *customPostTagModel) FindTagNamesByPostId(ctx context.Context, postId in
 }
 
 // FindTagNamesByPostIds 批量查询多个帖子的标签，返回 map[postId][]tagName，避免 N+1 查询
-func (m *customPostTagModel) FindTagNamesByPostIds(ctx context.Context, postIds []int64) (map[int64][]string, error) {
+func (m *postTagModel) FindTagNamesByPostIds(ctx context.Context, postIds []int64) (map[int64][]string, error) {
 	if len(postIds) == 0 {
 		return map[int64][]string{}, nil
 	}
@@ -72,7 +76,7 @@ func (m *customPostTagModel) FindTagNamesByPostIds(ctx context.Context, postIds 
 		TagName string `db:"tag_name"`
 	}
 	query := fmt.Sprintf("select `post_id`, `tag_name` from %s where `post_id` in (%s)",
-		m.table, strings.Join(placeholders, ","))
+		postTagTable, strings.Join(placeholders, ","))
 	if err := m.QueryRowsNoCacheCtx(ctx, &rows, query, args...); err != nil {
 		return nil, err
 	}
@@ -84,20 +88,20 @@ func (m *customPostTagModel) FindTagNamesByPostIds(ctx context.Context, postIds 
 }
 
 // FindPostIdsByTagName 查询标签下已发布帖子（JOIN post 过滤 status=1），total 与返回数据一致
-func (m *customPostTagModel) FindPostIdsByTagName(ctx context.Context, tagName string, page, pageSize int) ([]int64, int64, error) {
+func (m *postTagModel) FindPostIdsByTagName(ctx context.Context, tagName string, page, pageSize int) ([]int64, int64, error) {
 	offset := (page - 1) * pageSize
 
 	var rows []struct {
 		PostId int64 `db:"post_id"`
 	}
-	query := fmt.Sprintf("select pt.`post_id` from %s pt join `post` p on pt.`post_id`=p.`id` where pt.`tag_name`=? and p.`status`=1 limit ?,?", m.table)
+	query := fmt.Sprintf("select pt.`post_id` from %s pt join `post` p on pt.`post_id`=p.`id` where pt.`tag_name`=? and p.`status`=1 limit ?,?", postTagTable)
 	err := m.QueryRowsNoCacheCtx(ctx, &rows, query, tagName, offset, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
 
 	var total int64
-	countQuery := fmt.Sprintf("select count(*) from %s pt join `post` p on pt.`post_id`=p.`id` where pt.`tag_name`=? and p.`status`=1", m.table)
+	countQuery := fmt.Sprintf("select count(*) from %s pt join `post` p on pt.`post_id`=p.`id` where pt.`tag_name`=? and p.`status`=1", postTagTable)
 	err = m.QueryRowNoCacheCtx(ctx, &total, countQuery, tagName)
 	if err != nil {
 		return nil, 0, err
@@ -111,23 +115,23 @@ func (m *customPostTagModel) FindPostIdsByTagName(ctx context.Context, tagName s
 }
 
 // DeleteByPostId 删除帖子的全部标签关联。
-func (m *customPostTagModel) DeleteByPostId(ctx context.Context, postId int64) error {
+func (m *postTagModel) DeleteByPostId(ctx context.Context, postId int64) error {
 	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		query := fmt.Sprintf("delete from %s where `post_id` = ?", m.table)
+		query := fmt.Sprintf("delete from %s where `post_id` = ?", postTagTable)
 		return conn.ExecCtx(ctx, query, postId)
 	})
 	return err
 }
 
 // BatchInsertTagsByPostId 在事务中批量插入帖子标签，全部成功或全部回滚
-func (m *customPostTagModel) BatchInsertTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error {
+func (m *postTagModel) BatchInsertTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error {
 	if len(tags) == 0 {
 		return nil
 	}
 	return conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
 		for i, tag := range tags {
 			if _, err := session.ExecCtx(ctx,
-				fmt.Sprintf("INSERT INTO %s (`id`,`post_id`,`tag_name`) VALUES (?,?,?)", m.table),
+				fmt.Sprintf("INSERT INTO %s (`id`,`post_id`,`tag_name`) VALUES (?,?,?)", postTagTable),
 				ids[i], postId, tag,
 			); err != nil {
 				return fmt.Errorf("插入标签失败 tag=%s: %w", tag, err)
@@ -138,7 +142,7 @@ func (m *customPostTagModel) BatchInsertTagsByPostId(ctx context.Context, conn s
 }
 
 // BatchInsertTagsByPostIdTx 在调用方事务内批量插入标签关联，ids 与 tags 一一对应。
-func (m *customPostTagModel) BatchInsertTagsByPostIdTx(ctx context.Context, tx *sql.Tx, postId int64, tags []string, ids []int64) error {
+func (m *postTagModel) BatchInsertTagsByPostIdTx(ctx context.Context, tx *sql.Tx, postId int64, tags []string, ids []int64) error {
 	if len(tags) == 0 {
 		return nil
 	}
@@ -150,7 +154,7 @@ func (m *customPostTagModel) BatchInsertTagsByPostIdTx(ctx context.Context, tx *
 	}
 	for i, tag := range tags {
 		if _, err := tx.ExecContext(ctx,
-			fmt.Sprintf("INSERT INTO %s (`id`,`post_id`,`tag_name`) VALUES (?,?,?)", m.table),
+			fmt.Sprintf("INSERT INTO %s (`id`,`post_id`,`tag_name`) VALUES (?,?,?)", postTagTable),
 			ids[i], postId, tag,
 		); err != nil {
 			return fmt.Errorf("插入标签失败 tag=%s: %w", tag, err)
@@ -160,7 +164,7 @@ func (m *customPostTagModel) BatchInsertTagsByPostIdTx(ctx context.Context, tx *
 }
 
 // TransactReplaceTagsByPostId 在事务中原子替换帖子标签（先删再插），避免部分失败导致数据不一致
-func (m *customPostTagModel) TransactReplaceTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error {
+func (m *postTagModel) TransactReplaceTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error {
 	return conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
 		if _, err := session.ExecCtx(ctx, "DELETE FROM `post_tag` WHERE `post_id`=?", postId); err != nil {
 			return err

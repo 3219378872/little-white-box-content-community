@@ -2,39 +2,40 @@ package model
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 	"strings"
 
 	sqlx "esx/pkg/sqlstore"
 )
 
-var _ FeedInboxModel = (*customFeedInboxModel)(nil)
-
-type (
-	FeedInboxModel interface {
-		feedInboxModel
-		withSession(session sqlx.Session) FeedInboxModel
-		BatchInsertIgnore(ctx context.Context, rows []*FeedInbox) (int64, error)
-		FindByUserBefore(ctx context.Context, userID, cursorCreatedAt, cursorPostID int64, limit int64) ([]*FeedInbox, error)
-	}
-
-	customFeedInboxModel struct {
-		*defaultFeedInboxModel
-	}
+const (
+	feedInboxRows                = "`id`,`user_id`,`author_id`,`post_id`,`created_at`"
+	feedInboxRowsExpectAutoSet   = "`user_id`,`author_id`,`post_id`,`created_at`"
+	feedInboxRowsWithPlaceHolder = "`user_id`=?,`author_id`=?,`post_id`=?,`created_at`=?"
+	feedInboxTable               = "`feed_inbox`"
 )
 
-// NewFeedInboxModel 创建带关注流查询扩展的 inbox 模型。
-func NewFeedInboxModel(conn sqlx.SqlConn) FeedInboxModel {
-	return &customFeedInboxModel{defaultFeedInboxModel: newFeedInboxModel(conn)}
+type FeedInbox struct {
+	Id        int64 `db:"id"`
+	UserId    int64 `db:"user_id"`
+	AuthorId  int64 `db:"author_id"`
+	PostId    int64 `db:"post_id"`
+	CreatedAt int64 `db:"created_at"`
 }
 
-// withSession 返回绑定到事务会话的模型。
-func (m *customFeedInboxModel) withSession(session sqlx.Session) FeedInboxModel {
-	return NewFeedInboxModel(sqlx.NewSqlConnFromSession(session))
+type FeedInboxModel struct {
+	conn sqlx.SqlConn
+}
+
+// NewFeedInboxModel 创建带关注流查询扩展的 inbox 模型。
+func NewFeedInboxModel(conn sqlx.SqlConn) *FeedInboxModel {
+	return &FeedInboxModel{conn: conn}
 }
 
 // BatchInsertIgnore 用一条多值 INSERT IGNORE 批量写入，(user_id, post_id) 唯一键使重复推送幂等；
 // 返回实际新增的行数。
-func (m *customFeedInboxModel) BatchInsertIgnore(ctx context.Context, rows []*FeedInbox) (int64, error) {
+func (m *FeedInboxModel) BatchInsertIgnore(ctx context.Context, rows []*FeedInbox) (int64, error) {
 	if len(rows) == 0 {
 		return 0, nil
 	}
@@ -53,7 +54,7 @@ func (m *customFeedInboxModel) BatchInsertIgnore(ctx context.Context, rows []*Fe
 }
 
 // FindByUserBefore 按 (created_at, post_id) 降序读取游标之前的 inbox 行，与 outbox 查询使用同一排序键。
-func (m *customFeedInboxModel) FindByUserBefore(ctx context.Context, userID, cursorCreatedAt, cursorPostID int64, limit int64) ([]*FeedInbox, error) {
+func (m *FeedInboxModel) FindByUserBefore(ctx context.Context, userID, cursorCreatedAt, cursorPostID int64, limit int64) ([]*FeedInbox, error) {
 	query := `SELECT id, user_id, author_id, post_id, created_at
 FROM feed_inbox
 WHERE user_id = ? AND (created_at < ? OR (created_at = ? AND post_id < ?))
@@ -64,4 +65,33 @@ LIMIT ?`
 		return nil, err
 	}
 	return rows, nil
+}
+
+// FindOne 按主键查询，未找到返回 ErrNotFound。
+func (m *FeedInboxModel) FindOne(ctx context.Context, id int64) (*FeedInbox, error) {
+	query := fmt.Sprintf("select %s from %s where `id` = ? limit 1", feedInboxRows, feedInboxTable)
+	var resp FeedInbox
+	err := m.conn.QueryRowCtx(ctx, &resp, query, id)
+	switch err {
+	case nil:
+		return &resp, nil
+	case sqlx.ErrNotFound:
+		return nil, ErrNotFound
+	default:
+		return nil, err
+	}
+}
+
+// Insert 是基础 CRUD 写入，created_at 是无库默认值的业务毫秒时间，必须显式写入；关注流写入走 BatchInsertIgnore。
+func (m *FeedInboxModel) Insert(ctx context.Context, data *FeedInbox) (sql.Result, error) {
+	query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?)", feedInboxTable, feedInboxRowsExpectAutoSet)
+	ret, err := m.conn.ExecCtx(ctx, query, data.UserId, data.AuthorId, data.PostId, data.CreatedAt)
+	return ret, err
+}
+
+// Update 按主键更新全部业务列（含 created_at）。
+func (m *FeedInboxModel) Update(ctx context.Context, newData *FeedInbox) error {
+	query := fmt.Sprintf("update %s set %s where `id` = ?", feedInboxTable, feedInboxRowsWithPlaceHolder)
+	_, err := m.conn.ExecCtx(ctx, query, newData.UserId, newData.AuthorId, newData.PostId, newData.CreatedAt, newData.Id)
+	return err
 }

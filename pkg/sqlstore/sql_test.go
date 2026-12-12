@@ -27,6 +27,5 @@ func TestAfterCommitRejectsSessionsOutsideTransactCtx(t *testing.T) {
 	plain := NewSqlConnFromDB(db)
 
 	assert.False(t, AfterCommit(plain, func() {}))
-	assert.False(t, AfterCommit(NewSqlConnFromSession(plain), func() {}))
 	assert.False(t, AfterCommit(nil, func() {}))
 }

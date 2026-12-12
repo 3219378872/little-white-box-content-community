@@ -6,9 +6,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"esx/pkg/lifecycle"
 	"fmt"
 	"time"
+
+	"esx/pkg/lifecycle"
 
 	"github.com/go-sql-driver/mysql"
 	x "github.com/jmoiron/sqlx"
@@ -88,9 +89,6 @@ func NewMysql(dsn string) SqlConn {
 // NewSqlConnFromDB wraps an existing *sql.DB as a MySQL SqlConn.
 func NewSqlConnFromDB(db *sql.DB) SqlConn { v := x.NewDb(db, "mysql"); return &conn{db: v, ext: v} }
 
-// NewSqlConnFromSession lets transaction-scoped code reuse constructors that expect a SqlConn.
-func NewSqlConnFromSession(s Session) SqlConn { return &sessionConn{Session: s} }
-
 // RawDB exposes the pool for drivers and migrations.
 func (c *conn) RawDB() (*sql.DB, error) { return c.db.DB, nil }
 
@@ -146,30 +144,12 @@ func (c *conn) TransactCtx(ctx context.Context, fn func(context.Context, Session
 // session commits; a rollback discards it. It reports false when session is
 // not such a transaction, in which case fn is not registered.
 func AfterCommit(session Session, fn func()) bool {
-	switch s := session.(type) {
-	case *conn:
-		if s.afterCommit == nil {
-			return false
-		}
-		*s.afterCommit = append(*s.afterCommit, fn)
-		return true
-	case *sessionConn:
-		return AfterCommit(s.Session, fn)
+	c, ok := session.(*conn)
+	if !ok || c.afterCommit == nil {
+		return false
 	}
-	return false
-}
-
-// sessionConn adapts a transaction Session to SqlConn without allowing nesting.
-type sessionConn struct{ Session }
-
-// RawDB is unavailable inside a transaction.
-func (c *sessionConn) RawDB() (*sql.DB, error) {
-	return nil, fmt.Errorf("transaction session has no raw database")
-}
-
-// TransactCtx rejects nested transactions.
-func (c *sessionConn) TransactCtx(context.Context, func(context.Context, Session) error) error {
-	return fmt.Errorf("nested transaction is not supported")
+	*c.afterCommit = append(*c.afterCommit, fn)
+	return true
 }
 
 // Close and the query methods delegate to the prepared statement.

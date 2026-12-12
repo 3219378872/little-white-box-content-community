@@ -6,16 +6,47 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
-	"esx/pkg/visibilityx"
-	"strings"
-
+	sqlc "esx/pkg/cachedstore"
 	cache "esx/pkg/modelcache"
 	sqlx "esx/pkg/sqlstore"
+	"esx/pkg/visibilityx"
 )
 
-var _ PostModel = (*customPostModel)(nil)
+const (
+	postRows                = "`id`,`author_id`,`title`,`content`,`images`,`media_ids`,`video_url`,`cover_url`,`status`,`revision`,`view_count`,`like_count`,`comment_count`,`favorite_count`,`share_count`,`is_top`,`is_hot`,`is_essence`,`category_id`,`created_at`,`updated_at`,`published_at`"
+	postRowsExpectAutoSet   = "`id`,`author_id`,`title`,`content`,`images`,`media_ids`,`video_url`,`cover_url`,`status`,`revision`,`view_count`,`like_count`,`comment_count`,`favorite_count`,`share_count`,`is_top`,`is_hot`,`is_essence`,`category_id`,`published_at`"
+	postRowsWithPlaceHolder = "`author_id`=?,`title`=?,`content`=?,`images`=?,`media_ids`=?,`video_url`=?,`cover_url`=?,`status`=?,`revision`=?,`view_count`=?,`like_count`=?,`comment_count`=?,`favorite_count`=?,`share_count`=?,`is_top`=?,`is_hot`=?,`is_essence`=?,`category_id`=?,`published_at`=?"
+	cachePostIdPrefix       = "cache:post:id:"
+	postTable               = "`post`"
+)
+
+type Post struct {
+	Id            int64          `db:"id"`             // 帖子ID
+	AuthorId      int64          `db:"author_id"`      // 作者ID
+	Title         string         `db:"title"`          // 标题
+	Content       string         `db:"content"`        // 内容
+	Images        sql.NullString `db:"images"`         // 图片列表
+	MediaIds      sql.NullString `db:"media_ids"`      // 引用的已上传媒体ID列表
+	VideoUrl      sql.NullString `db:"video_url"`      // 视频URL,未使用
+	CoverUrl      sql.NullString `db:"cover_url"`      // 封面URL,未使用
+	Status        int64          `db:"status"`         // 状态 0:草稿 1:已发布 2:已删除 3:审核中
+	Revision      int64          `db:"revision"`       // 内容版本，每次成功变更单调递增
+	ViewCount     int64          `db:"view_count"`     // 浏览数
+	LikeCount     int64          `db:"like_count"`     // 点赞数
+	CommentCount  int64          `db:"comment_count"`  // 评论数
+	FavoriteCount int64          `db:"favorite_count"` // 收藏数
+	ShareCount    int64          `db:"share_count"`    // 分享数
+	IsTop         int64          `db:"is_top"`         // 是否置顶
+	IsHot         int64          `db:"is_hot"`         // 是否热门
+	IsEssence     int64          `db:"is_essence"`     // 是否精华
+	CategoryId    sql.NullInt64  `db:"category_id"`    // 分类ID
+	CreatedAt     time.Time      `db:"created_at"`     // 创建时间
+	UpdatedAt     time.Time      `db:"updated_at"`     // 更新时间
+	PublishedAt   sql.NullTime   `db:"published_at"`   // 发布时间
+}
 
 // allowedUpdateCols UpdateFields 允许的列白名单，防止 SQL 注入
 var allowedUpdateCols = map[string]struct{}{
@@ -26,27 +57,25 @@ var allowedUpdateCols = map[string]struct{}{
 	"status":    {},
 }
 
-type (
-	// PostModel is an interface to be customized, add more methods here,
-	// and implement the added methods in customPostModel.
-	PostModel interface {
-		postModel
-		FindPostById(ctx context.Context, id int64) (*Post, error)
-		FindUserPostsByCursor(ctx context.Context, authorId int64, cur *PostListCursor, pageSize int) ([]*Post, bool, error)
-		FindListByCursor(ctx context.Context, cur *PostListCursor, pageSize int) ([]*Post, bool, error)
-		FindByIds(ctx context.Context, ids []int64) ([]*Post, error)
-		UpdateStatus(ctx context.Context, id int64, status int64) error
-		UpdateFields(ctx context.Context, id int64, fields map[string]any) error
-		InvalidatePostCache(ctx context.Context, id int64) error
-		IncrCommentCount(ctx context.Context, postId int64) error
-		DecrCommentCount(ctx context.Context, postId int64) error
-		IncrViewCount(ctx context.Context, postId int64) error
-	}
+type PostModel interface {
+	Insert(ctx context.Context, data *Post) (sql.Result, error)
+	FindOne(ctx context.Context, id int64) (*Post, error)
+	Update(ctx context.Context, data *Post) error
+	FindPostById(ctx context.Context, id int64) (*Post, error)
+	FindUserPostsByCursor(ctx context.Context, authorId int64, cur *PostListCursor, pageSize int) ([]*Post, bool, error)
+	FindListByCursor(ctx context.Context, cur *PostListCursor, pageSize int) ([]*Post, bool, error)
+	FindByIds(ctx context.Context, ids []int64) ([]*Post, error)
+	UpdateStatus(ctx context.Context, id int64, status int64) error
+	UpdateFields(ctx context.Context, id int64, fields map[string]any) error
+	InvalidatePostCache(ctx context.Context, id int64) error
+	IncrCommentCount(ctx context.Context, postId int64) error
+	DecrCommentCount(ctx context.Context, postId int64) error
+	IncrViewCount(ctx context.Context, postId int64) error
+}
 
-	customPostModel struct {
-		*defaultPostModel
-	}
-)
+type postModel struct {
+	sqlc.CachedConn
+}
 
 // PostListCursor keyset 游标：Vals 与当前排序模式的键列一一对应
 // （末位恒为二级键 id），由 Logic 层从上一页边界行经 NewListCursor /
@@ -99,7 +128,7 @@ var ErrCursorArity = errors.New("post list cursor arity mismatch")
 func ErrInvalidCursorArity(err error) bool { return errors.Is(err, ErrCursorArity) }
 
 // findByKeyset 是两类列表共用的 keyset 查询：多取一行判定 hasMore 后截断。
-func (m *customPostModel) findByKeyset(
+func (m *postModel) findByKeyset(
 	ctx context.Context,
 	cur *PostListCursor,
 	pageSize int,
@@ -126,7 +155,7 @@ func (m *customPostModel) findByKeyset(
 
 	query := fmt.Sprintf(
 		"select %s from %s where %s order by %s limit ?",
-		postRows, m.table, strings.Join(conds, " and "), orderBy,
+		postRows, postTable, strings.Join(conds, " and "), orderBy,
 	)
 	var posts []*Post
 	err := m.QueryRowsNoCacheCtx(ctx, &posts, query, append(args, pageSize+1)...)
@@ -154,15 +183,13 @@ func keysetBindArg(col string, v int64) any {
 
 // NewPostModel returns a model for the database table.
 func NewPostModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...cache.Option) PostModel {
-	return &customPostModel{
-		defaultPostModel: newPostModel(conn, c, opts...),
-	}
+	return &postModel{CachedConn: sqlc.NewConn(conn, c, opts...)}
 }
 
 // FindPostById 按主键查询帖子（业务专用，显式 SQL）
-func (m *customPostModel) FindPostById(ctx context.Context, id int64) (*Post, error) {
+func (m *postModel) FindPostById(ctx context.Context, id int64) (*Post, error) {
 	var post Post
-	query := fmt.Sprintf("select %s from %s where `id`=? limit 1", postRows, m.table)
+	query := fmt.Sprintf("select %s from %s where `id`=? limit 1", postRows, postTable)
 	err := m.QueryRowNoCacheCtx(ctx, &post, query, id)
 	switch {
 	case err == nil:
@@ -185,7 +212,7 @@ func (m *customPostModel) FindPostById(ctx context.Context, id int64) (*Post, er
 
 // FindUserPostsByCursor keyset 游标分页获取用户已发布帖子。
 // hasMore 表示是否还有下一页；返回行数至多 pageSize。
-func (m *customPostModel) FindUserPostsByCursor(ctx context.Context, authorId int64, cur *PostListCursor, pageSize int) ([]*Post, bool, error) {
+func (m *postModel) FindUserPostsByCursor(ctx context.Context, authorId int64, cur *PostListCursor, pageSize int) ([]*Post, bool, error) {
 	return m.findByKeyset(
 		ctx, cur, pageSize,
 		userPostsKeysetColumns(curSortBy(cur)),
@@ -195,7 +222,7 @@ func (m *customPostModel) FindUserPostsByCursor(ctx context.Context, authorId in
 }
 
 // FindListByCursor keyset 游标分页获取全局已发布帖子。
-func (m *customPostModel) FindListByCursor(ctx context.Context, cur *PostListCursor, pageSize int) ([]*Post, bool, error) {
+func (m *postModel) FindListByCursor(ctx context.Context, cur *PostListCursor, pageSize int) ([]*Post, bool, error) {
 	return m.findByKeyset(
 		ctx, cur, pageSize,
 		listKeysetColumns(curSortBy(cur)),
@@ -213,10 +240,10 @@ func curSortBy(cur *PostListCursor) int {
 }
 
 // UpdateStatus 修改帖子状态并清除其缓存。
-func (m *customPostModel) UpdateStatus(ctx context.Context, id int64, status int64) error {
+func (m *postModel) UpdateStatus(ctx context.Context, id int64, status int64) error {
 	postIdKey := fmt.Sprintf("%s%v", cachePostIdPrefix, id)
 	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		query := fmt.Sprintf("update %s set `status` = ? where `id` = ?", m.table)
+		query := fmt.Sprintf("update %s set `status` = ? where `id` = ?", postTable)
 		return conn.ExecCtx(ctx, query, status, id)
 	}, postIdKey)
 	return err
@@ -224,7 +251,7 @@ func (m *customPostModel) UpdateStatus(ctx context.Context, id int64, status int
 
 // UpdateFields 动态更新帖子字段（PATCH 语义），只更新 fields 中显式传入的字段，
 // 避免覆盖计数等字段（防止 Lost Update），空 fields 直接返回。
-func (m *customPostModel) UpdateFields(ctx context.Context, id int64, fields map[string]any) error {
+func (m *postModel) UpdateFields(ctx context.Context, id int64, fields map[string]any) error {
 	if len(fields) == 0 {
 		return nil
 	}
@@ -240,46 +267,46 @@ func (m *customPostModel) UpdateFields(ctx context.Context, id int64, fields map
 	args = append(args, id)
 	postIdKey := fmt.Sprintf("%s%v", cachePostIdPrefix, id)
 	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		query := fmt.Sprintf("update %s set %s where `id`=?", m.table, strings.Join(setClauses, ", "))
+		query := fmt.Sprintf("update %s set %s where `id`=?", postTable, strings.Join(setClauses, ", "))
 		return conn.ExecCtx(ctx, query, args...)
 	}, postIdKey)
 	return err
 }
 
 // InvalidatePostCache 删除帖子的 ID 缓存。
-func (m *customPostModel) InvalidatePostCache(ctx context.Context, id int64) error {
+func (m *postModel) InvalidatePostCache(ctx context.Context, id int64) error {
 	return m.DelCacheCtx(ctx, fmt.Sprintf("%s%v", cachePostIdPrefix, id))
 }
 
 // IncrViewCount 原子递增浏览数。不删除帖子缓存，避免每次详情阅读打穿缓存。
-func (m *customPostModel) IncrViewCount(ctx context.Context, postId int64) error {
-	query := fmt.Sprintf("update %s set `view_count`=`view_count`+1 where `id`=? and `status`=1", m.table)
+func (m *postModel) IncrViewCount(ctx context.Context, postId int64) error {
+	query := fmt.Sprintf("update %s set `view_count`=`view_count`+1 where `id`=? and `status`=1", postTable)
 	_, err := m.ExecNoCacheCtx(ctx, query, postId)
 	return err
 }
 
 // IncrCommentCount 原子递增评论数，避免并发写丢失
-func (m *customPostModel) IncrCommentCount(ctx context.Context, postId int64) error {
+func (m *postModel) IncrCommentCount(ctx context.Context, postId int64) error {
 	postIdKey := fmt.Sprintf("%s%v", cachePostIdPrefix, postId)
 	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		query := fmt.Sprintf("update %s set `comment_count`=`comment_count`+1 where `id`=?", m.table)
+		query := fmt.Sprintf("update %s set `comment_count`=`comment_count`+1 where `id`=?", postTable)
 		return conn.ExecCtx(ctx, query, postId)
 	}, postIdKey)
 	return err
 }
 
 // DecrCommentCount 原子递减评论数，不低于 0
-func (m *customPostModel) DecrCommentCount(ctx context.Context, postId int64) error {
+func (m *postModel) DecrCommentCount(ctx context.Context, postId int64) error {
 	postIdKey := fmt.Sprintf("%s%v", cachePostIdPrefix, postId)
 	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		query := fmt.Sprintf("update %s set `comment_count`=GREATEST(`comment_count`-1,0) where `id`=?", m.table)
+		query := fmt.Sprintf("update %s set `comment_count`=GREATEST(`comment_count`-1,0) where `id`=?", postTable)
 		return conn.ExecCtx(ctx, query, postId)
 	}, postIdKey)
 	return err
 }
 
 // FindByIds 批量查询帖子，避免 N+1 查询
-func (m *customPostModel) FindByIds(ctx context.Context, ids []int64) ([]*Post, error) {
+func (m *postModel) FindByIds(ctx context.Context, ids []int64) ([]*Post, error) {
 	if len(ids) == 0 {
 		return []*Post{}, nil
 	}
@@ -290,9 +317,47 @@ func (m *customPostModel) FindByIds(ctx context.Context, ids []int64) ([]*Post, 
 	placeholders := strings.Repeat("?,", len(ids))
 	placeholders = placeholders[:len(placeholders)-1]
 	var posts []*Post
-	query := fmt.Sprintf("select %s from %s where `id` IN (%s)", postRows, m.table, placeholders)
+	query := fmt.Sprintf("select %s from %s where `id` IN (%s)", postRows, postTable, placeholders)
 	if err := m.QueryRowsNoCacheCtx(ctx, &posts, query, args...); err != nil {
 		return nil, err
 	}
 	return posts, nil
+}
+
+// FindOne loads a post by id through the cache.
+func (m *postModel) FindOne(ctx context.Context, id int64) (*Post, error) {
+	postIdKey := fmt.Sprintf("%s%v", cachePostIdPrefix, id)
+	var resp Post
+	err := m.QueryRowCtx(ctx, &resp, postIdKey, func(ctx context.Context, conn sqlx.SqlConn, v any) error {
+		query := fmt.Sprintf("select %s from %s where `id` = ? limit 1", postRows, postTable)
+		return conn.QueryRowCtx(ctx, v, query, id)
+	})
+	switch err {
+	case nil:
+		return &resp, nil
+	case sqlc.ErrNotFound:
+		return nil, ErrNotFound
+	default:
+		return nil, err
+	}
+}
+
+// Insert creates a post with every non-timestamp column (including media_ids) and evicts its cache key.
+func (m *postModel) Insert(ctx context.Context, data *Post) (sql.Result, error) {
+	postIdKey := fmt.Sprintf("%s%v", cachePostIdPrefix, data.Id)
+	ret, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
+		query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", postTable, postRowsExpectAutoSet)
+		return conn.ExecCtx(ctx, query, data.Id, data.AuthorId, data.Title, data.Content, data.Images, data.MediaIds, data.VideoUrl, data.CoverUrl, data.Status, data.Revision, data.ViewCount, data.LikeCount, data.CommentCount, data.FavoriteCount, data.ShareCount, data.IsTop, data.IsHot, data.IsEssence, data.CategoryId, data.PublishedAt)
+	}, postIdKey)
+	return ret, err
+}
+
+// Update rewrites every non-timestamp column of a post (including media_ids) and evicts its cache key.
+func (m *postModel) Update(ctx context.Context, data *Post) error {
+	postIdKey := fmt.Sprintf("%s%v", cachePostIdPrefix, data.Id)
+	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (result sql.Result, err error) {
+		query := fmt.Sprintf("update %s set %s where `id` = ?", postTable, postRowsWithPlaceHolder)
+		return conn.ExecCtx(ctx, query, data.AuthorId, data.Title, data.Content, data.Images, data.MediaIds, data.VideoUrl, data.CoverUrl, data.Status, data.Revision, data.ViewCount, data.LikeCount, data.CommentCount, data.FavoriteCount, data.ShareCount, data.IsTop, data.IsHot, data.IsEssence, data.CategoryId, data.PublishedAt, data.Id)
+	}, postIdKey)
+	return err
 }
