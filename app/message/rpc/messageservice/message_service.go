@@ -3,12 +3,9 @@
 package messageservice
 
 import (
-	"context"
 	pb "esx/kitex_gen/message"
 	native "esx/kitex_gen/message/messageservice"
 	"esx/pkg/rpcx"
-	"github.com/cloudwego/kitex/client/callopt"
-	"io"
 )
 
 type MessageInfo = pb.MessageInfo
@@ -29,38 +26,8 @@ type SendNotificationResp = pb.SendNotificationResp
 type GetNotificationsReq = pb.GetNotificationsReq
 type GetNotificationsResp = pb.GetNotificationsResp
 type MessageService = native.Client
-type client struct{ native.Client }
 
 func NewMessageService(spec rpcx.Client) MessageService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
-	return &client{Client: raw}
-}
-func (c *client) SendMessage(ctx context.Context, req *pb.SendMessageReq, opts ...callopt.Option) (*pb.SendMessageResp, error) {
-	v, e := c.Client.SendMessage(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetConversations(ctx context.Context, req *pb.GetConversationsReq, opts ...callopt.Option) (*pb.GetConversationsResp, error) {
-	v, e := c.Client.GetConversations(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetMessages(ctx context.Context, req *pb.GetMessagesReq, opts ...callopt.Option) (*pb.GetMessagesResp, error) {
-	v, e := c.Client.GetMessages(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) MarkRead(ctx context.Context, req *pb.MarkReadReq, opts ...callopt.Option) (*pb.MarkReadResp, error) {
-	v, e := c.Client.MarkRead(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetUnreadCount(ctx context.Context, req *pb.GetUnreadCountReq, opts ...callopt.Option) (*pb.GetUnreadCountResp, error) {
-	v, e := c.Client.GetUnreadCount(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SendNotification(ctx context.Context, req *pb.SendNotificationReq, opts ...callopt.Option) (*pb.SendNotificationResp, error) {
-	v, e := c.Client.SendNotification(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetNotifications(ctx context.Context, req *pb.GetNotificationsReq, opts ...callopt.Option) (*pb.GetNotificationsResp, error) {
-	v, e := c.Client.GetNotifications(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
+	return raw
 }

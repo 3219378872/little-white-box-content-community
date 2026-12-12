@@ -5,7 +5,6 @@ import (
 	native "esx/kitex_gen/behavior/behaviorservice"
 	"esx/pkg/lifecycle"
 	"flag"
-	"fmt"
 
 	"esx/app/behavior/rpc/internal/config"
 	"esx/app/behavior/rpc/internal/server"
@@ -34,10 +33,6 @@ func main() {
 	defer cleanupx.Shutdown(logger, "behavior producer", ctx.Close)
 
 	s := native.NewServer(server.NewBehaviorServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
-	defer func() { _ = s.Stop() }()
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
-	if err := s.Run(); err != nil {
-		panic(err)
-	}
+	rpcx.RunServer(s, c.ListenOn)
 }

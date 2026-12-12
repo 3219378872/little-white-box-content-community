@@ -2,6 +2,8 @@
 
 package messageservice
 
-func (c *kMessageServiceClient) Close() error {
-	return c.kClient.c.(interface{ Close() error }).Close()
+import "github.com/cloudwego/kitex/client"
+
+func NewClientFromTransport(c client.Client) Client {
+	return &kMessageServiceClient{kClient: newServiceClient(c)}
 }

@@ -3,12 +3,9 @@
 package userservice
 
 import (
-	"context"
 	pb "esx/kitex_gen/user"
 	native "esx/kitex_gen/user/userservice"
 	"esx/pkg/rpcx"
-	"github.com/cloudwego/kitex/client/callopt"
-	"io"
 )
 
 type UserInfo = pb.UserInfo
@@ -50,82 +47,8 @@ type GetAgentCapabilityConsentResp = pb.GetAgentCapabilityConsentResp
 type SetAgentCapabilityConsentReq = pb.SetAgentCapabilityConsentReq
 type SetAgentCapabilityConsentResp = pb.SetAgentCapabilityConsentResp
 type UserService = native.Client
-type client struct{ native.Client }
 
 func NewUserService(spec rpcx.Client) UserService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
-	return &client{Client: raw}
-}
-func (c *client) GetUser(ctx context.Context, req *pb.GetUserReq, opts ...callopt.Option) (*pb.GetUserResp, error) {
-	v, e := c.Client.GetUser(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) BatchGetUsers(ctx context.Context, req *pb.BatchGetUsersReq, opts ...callopt.Option) (*pb.BatchGetUsersResp, error) {
-	v, e := c.Client.BatchGetUsers(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) BatchGetUserCards(ctx context.Context, req *pb.BatchGetUserCardsReq, opts ...callopt.Option) (*pb.BatchGetUserCardsResp, error) {
-	v, e := c.Client.BatchGetUserCards(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SearchUsers(ctx context.Context, req *pb.SearchUsersReq, opts ...callopt.Option) (*pb.SearchUsersResp, error) {
-	v, e := c.Client.SearchUsers(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) UpdateProfile(ctx context.Context, req *pb.UpdateProfileReq, opts ...callopt.Option) (*pb.UpdateProfileResp, error) {
-	v, e := c.Client.UpdateProfile(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Follow(ctx context.Context, req *pb.FollowReq, opts ...callopt.Option) (*pb.FollowResp, error) {
-	v, e := c.Client.Follow(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Unfollow(ctx context.Context, req *pb.UnfollowReq, opts ...callopt.Option) (*pb.UnfollowResp, error) {
-	v, e := c.Client.Unfollow(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetFollowers(ctx context.Context, req *pb.GetFollowersReq, opts ...callopt.Option) (*pb.GetFollowersResp, error) {
-	v, e := c.Client.GetFollowers(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetFollowing(ctx context.Context, req *pb.GetFollowingReq, opts ...callopt.Option) (*pb.GetFollowingResp, error) {
-	v, e := c.Client.GetFollowing(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetUserTags(ctx context.Context, req *pb.GetUserTagsReq, opts ...callopt.Option) (*pb.GetUserTagsResp, error) {
-	v, e := c.Client.GetUserTags(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Register(ctx context.Context, req *pb.RegisterReq, opts ...callopt.Option) (*pb.RegisterResp, error) {
-	v, e := c.Client.Register(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Login(ctx context.Context, req *pb.LoginReq, opts ...callopt.Option) (*pb.LoginResp, error) {
-	v, e := c.Client.Login(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) RefreshToken(ctx context.Context, req *pb.RefreshTokenReq, opts ...callopt.Option) (*pb.RefreshTokenResp, error) {
-	v, e := c.Client.RefreshToken(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SendVerifyCode(ctx context.Context, req *pb.SendVerifyCodeReq, opts ...callopt.Option) (*pb.SendVerifyCodeResp, error) {
-	v, e := c.Client.SendVerifyCode(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetPersonalizationPreference(ctx context.Context, req *pb.GetPersonalizationPreferenceReq, opts ...callopt.Option) (*pb.GetPersonalizationPreferenceResp, error) {
-	v, e := c.Client.GetPersonalizationPreference(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SetPersonalizationPreference(ctx context.Context, req *pb.SetPersonalizationPreferenceReq, opts ...callopt.Option) (*pb.SetPersonalizationPreferenceResp, error) {
-	v, e := c.Client.SetPersonalizationPreference(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetAgentCapabilityConsent(ctx context.Context, req *pb.GetAgentCapabilityConsentReq, opts ...callopt.Option) (*pb.GetAgentCapabilityConsentResp, error) {
-	v, e := c.Client.GetAgentCapabilityConsent(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SetAgentCapabilityConsent(ctx context.Context, req *pb.SetAgentCapabilityConsentReq, opts ...callopt.Option) (*pb.SetAgentCapabilityConsentResp, error) {
-	v, e := c.Client.SetAgentCapabilityConsent(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
+	return raw
 }

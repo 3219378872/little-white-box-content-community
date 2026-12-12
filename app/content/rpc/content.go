@@ -5,7 +5,6 @@ import (
 	native "esx/kitex_gen/content/contentservice"
 	"esx/pkg/lifecycle"
 	"flag"
-	"fmt"
 
 	"esx/app/content/rpc/internal/config"
 	"esx/app/content/rpc/internal/server"
@@ -43,10 +42,6 @@ func main() {
 	}()
 
 	s := native.NewServer(server.NewContentServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
-	defer func() { _ = s.Stop() }()
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
-	if err := s.Run(); err != nil {
-		panic(err)
-	}
+	rpcx.RunServer(s, c.ListenOn)
 }

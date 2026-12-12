@@ -3,12 +3,9 @@
 package reviewservice
 
 import (
-	"context"
 	pb "esx/kitex_gen/review"
 	native "esx/kitex_gen/review/reviewservice"
 	"esx/pkg/rpcx"
-	"github.com/cloudwego/kitex/client/callopt"
-	"io"
 )
 
 type EnsureSubmittedReq = pb.EnsureSubmittedReq
@@ -41,66 +38,8 @@ type AuthorizeEvidenceMediaResp = pb.AuthorizeEvidenceMediaResp
 type GetRescanGenerationReq = pb.GetRescanGenerationReq
 type GetRescanGenerationResp = pb.GetRescanGenerationResp
 type ReviewService = native.Client
-type client struct{ native.Client }
 
 func NewReviewService(spec rpcx.Client) ReviewService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
-	return &client{Client: raw}
-}
-func (c *client) EnsureSubmitted(ctx context.Context, req *pb.EnsureSubmittedReq, opts ...callopt.Option) (*pb.EnsureSubmittedResp, error) {
-	v, e := c.Client.EnsureSubmitted(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetReviewer(ctx context.Context, req *pb.GetReviewerReq, opts ...callopt.Option) (*pb.GetReviewerResp, error) {
-	v, e := c.Client.GetReviewer(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetQueueSummary(ctx context.Context, req *pb.GetQueueSummaryReq, opts ...callopt.Option) (*pb.GetQueueSummaryResp, error) {
-	v, e := c.Client.GetQueueSummary(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ClaimTask(ctx context.Context, req *pb.ClaimTaskReq, opts ...callopt.Option) (*pb.TaskResp, error) {
-	v, e := c.Client.ClaimTask(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) RenewTask(ctx context.Context, req *pb.LeaseReq, opts ...callopt.Option) (*pb.TaskResp, error) {
-	v, e := c.Client.RenewTask(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ReleaseTask(ctx context.Context, req *pb.LeaseReq, opts ...callopt.Option) (*pb.ReleaseTaskResp, error) {
-	v, e := c.Client.ReleaseTask(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SubmitDecision(ctx context.Context, req *pb.SubmitDecisionReq, opts ...callopt.Option) (*pb.SubmitDecisionResp, error) {
-	v, e := c.Client.SubmitDecision(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetTask(ctx context.Context, req *pb.GetTaskReq, opts ...callopt.Option) (*pb.TaskResp, error) {
-	v, e := c.Client.GetTask(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ListPolicies(ctx context.Context, req *pb.ListPoliciesReq, opts ...callopt.Option) (*pb.ListPoliciesResp, error) {
-	v, e := c.Client.ListPolicies(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ListSeeds(ctx context.Context, req *pb.ListSeedsReq, opts ...callopt.Option) (*pb.ListSeedsResp, error) {
-	v, e := c.Client.ListSeeds(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ConfirmSeed(ctx context.Context, req *pb.SeedActionReq, opts ...callopt.Option) (*pb.SeedResp, error) {
-	v, e := c.Client.ConfirmSeed(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) RetireSeed(ctx context.Context, req *pb.SeedActionReq, opts ...callopt.Option) (*pb.SeedResp, error) {
-	v, e := c.Client.RetireSeed(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) AuthorizeEvidenceMedia(ctx context.Context, req *pb.AuthorizeEvidenceMediaReq, opts ...callopt.Option) (*pb.AuthorizeEvidenceMediaResp, error) {
-	v, e := c.Client.AuthorizeEvidenceMedia(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetRescanGeneration(ctx context.Context, req *pb.GetRescanGenerationReq, opts ...callopt.Option) (*pb.GetRescanGenerationResp, error) {
-	v, e := c.Client.GetRescanGeneration(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
+	return raw
 }

@@ -2,6 +2,8 @@
 
 package behaviorservice
 
-func (c *kBehaviorServiceClient) Close() error {
-	return c.kClient.c.(interface{ Close() error }).Close()
+import "github.com/cloudwego/kitex/client"
+
+func NewClientFromTransport(c client.Client) Client {
+	return &kBehaviorServiceClient{kClient: newServiceClient(c)}
 }

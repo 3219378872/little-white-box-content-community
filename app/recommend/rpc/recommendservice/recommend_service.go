@@ -3,12 +3,9 @@
 package recommendservice
 
 import (
-	"context"
 	pb "esx/kitex_gen/recommend"
 	native "esx/kitex_gen/recommend/recommendservice"
 	"esx/pkg/rpcx"
-	"github.com/cloudwego/kitex/client/callopt"
-	"io"
 )
 
 type GetRecommendPostsReq = pb.GetRecommendPostsReq
@@ -20,22 +17,8 @@ type GetRecommendUsersReq = pb.GetRecommendUsersReq
 type RecommendUser = pb.RecommendUser
 type GetRecommendUsersResp = pb.GetRecommendUsersResp
 type RecommendService = native.Client
-type client struct{ native.Client }
 
 func NewRecommendService(spec rpcx.Client) RecommendService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
-	return &client{Client: raw}
-}
-func (c *client) GetRecommendPosts(ctx context.Context, req *pb.GetRecommendPostsReq, opts ...callopt.Option) (*pb.GetRecommendPostsResp, error) {
-	v, e := c.Client.GetRecommendPosts(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetSimilarPosts(ctx context.Context, req *pb.GetSimilarPostsReq, opts ...callopt.Option) (*pb.GetSimilarPostsResp, error) {
-	v, e := c.Client.GetSimilarPosts(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetRecommendUsers(ctx context.Context, req *pb.GetRecommendUsersReq, opts ...callopt.Option) (*pb.GetRecommendUsersResp, error) {
-	v, e := c.Client.GetRecommendUsers(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
+	return raw
 }

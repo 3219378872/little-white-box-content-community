@@ -218,12 +218,10 @@ func observed(side string) endpoint.Middleware {
 // ClientOption customizes NewClient.
 type ClientOption func(*clientSpec)
 
-// Client is a service client definition: Kitex options, health probing and owned resources.
+// Client binds typed Kitex clients to discovery, health probes and shutdown.
 type Client interface {
-	Options() []client.Option
-	ServiceName() string
+	MustDial(*serviceinfo.ServiceInfo) client.Client
 	Probe(context.Context) error
-	Track(io.Closer)
 	Close() error
 }
 
@@ -243,6 +241,12 @@ func WithInternalAuth(secret string) ClientOption {
 		panic("RPC_INTERNAL_SECRET is required")
 	}
 	return func(c *clientSpec) { c.secret = secret }
+}
+
+// AuthenticatedClients builds clients that share the process signing secret.
+func AuthenticatedClients(secret string) func(RpcClientConf) Client {
+	auth := WithInternalAuth(secret)
+	return func(conf RpcClientConf) Client { return MustNewClient(conf, auth) }
 }
 
 // NewClient resolves the destination through etcd unless endpoints or a target are fixed,
@@ -279,8 +283,8 @@ func MustNewClient(c RpcClientConf, opts ...ClientOption) Client {
 	return v
 }
 
-// ServiceName is the registry key used for discovery and probing.
-func (c *clientSpec) ServiceName() string {
+// serviceName is the registry key used for discovery and probing.
+func (c *clientSpec) serviceName() string {
 	if c.conf.Etcd.Key != "" {
 		return c.conf.Etcd.Key
 	}
@@ -298,10 +302,30 @@ func (c *clientSpec) addresses() []string {
 	return nil
 }
 
-// Options returns the Kitex client options: gRPC transport, signing, metrics, circuit breaking,
-// a unary timeout and either discovery or fixed hosts.
-func (c *clientSpec) Options() []client.Option {
-	opts := []client.Option{client.WithTransportProtocol(transport.GRPC), client.WithConnectTimeout(time.Second), client.WithMiddleware(observed("client")), client.WithTracer(observer{side: "client"}), client.WithMetaHandler(remote.NewCustomMetaHandler(remote.WithOnConnectStream(authClient(c.secret)))), client.WithCircuitBreaker(circuitbreak.NewCBSuite(circuitbreak.RPCInfo2Key))}
+// Kitex applies deadlines and circuit breaking outside its middleware.
+// Translate failures from the whole unary call, not only from the wire.
+// Streaming clients translate each send/receive at the stream boundary.
+type transportClient struct {
+	client.Client
+	client.Streaming
+}
+
+func (c transportClient) Call(ctx context.Context, method string, req, resp any) error {
+	return FromTransportError(c.Client.Call(ctx, method, req, resp))
+}
+
+// MustDial constructs the transport once per service and retains the real
+// connection for Close, independent of the generated service's private layout.
+func (c *clientSpec) MustDial(info *serviceinfo.ServiceInfo) client.Client {
+	opts := []client.Option{
+		client.WithDestService(c.serviceName()),
+		client.WithTransportProtocol(transport.GRPC),
+		client.WithConnectTimeout(time.Second),
+		client.WithMiddleware(observed("client")),
+		client.WithTracer(observer{side: "client"}),
+		client.WithMetaHandler(remote.NewCustomMetaHandler(remote.WithOnConnectStream(authClient(c.secret)))),
+		client.WithCircuitBreaker(circuitbreak.NewCBSuite(circuitbreak.RPCInfo2Key)),
+	}
 	// Unary deadlines must not impose a two-second lifetime on media/SSE streams.
 	timeout := c.conf.Timeout
 	opts = append(opts, client.WithUnaryOptions(client.WithUnaryRPCTimeout(time.Duration(timeout)*time.Millisecond)))
@@ -310,7 +334,14 @@ func (c *clientSpec) Options() []client.Option {
 	} else {
 		opts = append(opts, client.WithHostPorts(c.addresses()...))
 	}
-	return opts
+	raw, err := client.NewClient(info, opts...)
+	if err != nil {
+		panic(err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.closers = append(c.closers, raw.(io.Closer))
+	return transportClient{Client: raw, Streaming: raw.(client.Streaming)}
 }
 
 // Probe succeeds when any resolved instance reports SERVING to a gRPC health check within one second.
@@ -319,7 +350,7 @@ func (c *clientSpec) Probe(ctx context.Context) error {
 	defer cancel()
 	addresses := c.addresses()
 	if c.resolver != nil {
-		r, e := c.resolver.Resolve(ctx, c.ServiceName())
+		r, e := c.resolver.Resolve(ctx, c.serviceName())
 		if e != nil {
 			return e
 		}
@@ -339,6 +370,15 @@ func (c *clientSpec) Probe(ctx context.Context) error {
 		}
 	}
 	return fmt.Errorf("RPC dependency unavailable")
+}
+
+// RunServer starts one Kitex server and stops it before its dependencies close.
+func RunServer(s server.Server, address string) {
+	defer func() { _ = s.Stop() }()
+	fmt.Printf("Starting rpc server at %s...\n", address)
+	if err := s.Run(); err != nil {
+		panic(err)
+	}
 }
 
 // ServerOptions builds the Kitex server options: signature verification, metrics, deadlines,
@@ -395,13 +435,6 @@ func NewGRPCClient(c RpcClientConf) (*grpc.ClientConn, error) {
 
 var clientsMu sync.Mutex
 var allClients []*clientSpec
-
-// Track ties a resource's lifetime to the client.
-func (c *clientSpec) Track(closer io.Closer) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.closers = append(c.closers, closer)
-}
 
 // Close releases tracked resources and stops discovery.
 func (c *clientSpec) Close() error {

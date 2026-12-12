@@ -2,4 +2,8 @@
 
 package adservice
 
-func (c *kAdServiceClient) Close() error { return c.kClient.c.(interface{ Close() error }).Close() }
+import "github.com/cloudwego/kitex/client"
+
+func NewClientFromTransport(c client.Client) Client {
+	return &kAdServiceClient{kClient: newServiceClient(c)}
+}

@@ -3,12 +3,9 @@
 package searchservice
 
 import (
-	"context"
 	pb "esx/kitex_gen/search"
 	native "esx/kitex_gen/search/searchservice"
 	"esx/pkg/rpcx"
-	"github.com/cloudwego/kitex/client/callopt"
-	"io"
 )
 
 type SearchPostsReq = pb.SearchPostsReq
@@ -25,30 +22,8 @@ type SearchResp = pb.SearchResp
 type GetHotSearchesReq = pb.GetHotSearchesReq
 type GetHotSearchesResp = pb.GetHotSearchesResp
 type SearchService = native.Client
-type client struct{ native.Client }
 
 func NewSearchService(spec rpcx.Client) SearchService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
-	return &client{Client: raw}
-}
-func (c *client) SearchPosts(ctx context.Context, req *pb.SearchPostsReq, opts ...callopt.Option) (*pb.SearchPostsResp, error) {
-	v, e := c.Client.SearchPosts(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SearchUsers(ctx context.Context, req *pb.SearchUsersReq, opts ...callopt.Option) (*pb.SearchUsersResp, error) {
-	v, e := c.Client.SearchUsers(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SearchTags(ctx context.Context, req *pb.SearchTagsReq, opts ...callopt.Option) (*pb.SearchTagsResp, error) {
-	v, e := c.Client.SearchTags(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Search(ctx context.Context, req *pb.SearchReq, opts ...callopt.Option) (*pb.SearchResp, error) {
-	v, e := c.Client.Search(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetHotSearches(ctx context.Context, req *pb.GetHotSearchesReq, opts ...callopt.Option) (*pb.GetHotSearchesResp, error) {
-	v, e := c.Client.GetHotSearches(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
+	return raw
 }

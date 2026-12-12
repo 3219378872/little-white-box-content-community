@@ -4,7 +4,6 @@ import (
 	native "esx/kitex_gen/assistant/assistantservice"
 	"esx/pkg/lifecycle"
 	"flag"
-	"fmt"
 
 	"esx/app/assistant/rpc/internal/config"
 	"esx/app/assistant/rpc/internal/server"
@@ -30,10 +29,6 @@ func main() {
 	logging.Must(err)
 
 	s := native.NewServer(server.NewAssistantServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
-	defer func() { _ = s.Stop() }()
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
-	if err := s.Run(); err != nil {
-		panic(err)
-	}
+	rpcx.RunServer(s, c.ListenOn)
 }

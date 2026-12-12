@@ -2,4 +2,8 @@
 
 package mediaservice
 
-func (c *kMediaServiceClient) Close() error { return c.kClient.c.(interface{ Close() error }).Close() }
+import "github.com/cloudwego/kitex/client"
+
+func NewClientFromTransport(c client.Client) Client {
+	return &kMediaServiceClient{kClient: newServiceClient(c)}
+}

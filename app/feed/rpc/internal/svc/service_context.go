@@ -75,20 +75,16 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	conn := sqlx.NewMysql(c.DataSource)
 	rds := redis.MustNewRedis(c.Redis.RedisConf)
 
-	internalAuthOption := rpcx.WithInternalAuth(c.InternalSecret)
-	userClient := rpcx.MustNewClient(c.UserRpc, internalAuthOption)
-	contentClient := rpcx.MustNewClient(c.ContentRpc, internalAuthOption)
-	recommendClient := rpcx.MustNewClient(c.RecommendRpc, internalAuthOption)
-
+	newClient := rpcx.AuthenticatedClients(c.InternalSecret)
 	return &ServiceContext{
 		Config:           c,
 		Conn:             conn,
 		Redis:            rds,
 		InboxModel:       model.NewFeedInboxModel(conn),
 		OutboxModel:      model.NewFeedOutboxModel(conn),
-		UserService:      userservice.NewUserService(userClient),
-		ContentService:   contentservice.NewContentService(contentClient),
-		RecommendService: recommendservice.NewRecommendService(recommendClient),
+		UserService:      userservice.NewUserService(newClient(c.UserRpc)),
+		ContentService:   contentservice.NewContentService(newClient(c.ContentRpc)),
+		RecommendService: recommendservice.NewRecommendService(newClient(c.RecommendRpc)),
 		FallbackStates:   model.NewFallbackStateStore(rds),
 		NegativeFeedback: feedback.NewHiddenPostReader(rds, c.FeatureVersion),
 		Now:              time.Now,

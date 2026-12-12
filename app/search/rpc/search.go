@@ -5,7 +5,6 @@ import (
 	native "esx/kitex_gen/search/searchservice"
 	"esx/pkg/lifecycle"
 	"flag"
-	"fmt"
 
 	"esx/app/search/rpc/internal/config"
 	"esx/app/search/rpc/internal/server"
@@ -30,12 +29,8 @@ func main() {
 	ctx := svc.NewServiceContext(c)
 
 	s := native.NewServer(server.NewSearchServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
-	defer func() { _ = s.Stop() }()
 
 	logging.WithContext(context.Background()).Infow("search rpc ready",
 		logging.Field("listen_on", c.ListenOn), logging.Field("index", c.ES.Index))
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
-	if err := s.Run(); err != nil {
-		panic(err)
-	}
+	rpcx.RunServer(s, c.ListenOn)
 }

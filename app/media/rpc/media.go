@@ -5,7 +5,6 @@ import (
 	native "esx/kitex_gen/media/mediaservice"
 	"esx/pkg/lifecycle"
 	"flag"
-	"fmt"
 
 	"esx/app/media/rpc/internal/config"
 	"esx/app/media/rpc/internal/server"
@@ -50,10 +49,6 @@ func main() {
 	}()
 
 	s := native.NewServer(server.NewMediaServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
-	defer func() { _ = s.Stop() }()
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
-	if err := s.Run(); err != nil {
-		panic(err)
-	}
+	rpcx.RunServer(s, c.ListenOn)
 }

@@ -2,6 +2,8 @@
 
 package assistantservice
 
-func (c *kAssistantServiceClient) Close() error {
-	return c.kClient.c.(interface{ Close() error }).Close()
+import "github.com/cloudwego/kitex/client"
+
+func NewClientFromTransport(c client.Client) Client {
+	return &kAssistantServiceClient{kClient: newServiceClient(c)}
 }

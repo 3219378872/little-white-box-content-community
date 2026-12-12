@@ -34,13 +34,7 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 		return nil, err
 	}
 
-	internalAuthOption := rpcx.WithInternalAuth(c.InternalSecret)
-	newClient := func(conf rpcx.RpcClientConf) rpcx.Client {
-		return rpcx.MustNewClient(conf,
-
-			internalAuthOption,
-		)
-	}
+	newClient := rpcx.AuthenticatedClients(c.InternalSecret)
 	contentService := contentservice.NewContentService(newClient(c.ContentRpc))
 	userService := userservice.NewUserService(newClient(c.UserRpc))
 

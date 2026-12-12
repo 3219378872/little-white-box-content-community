@@ -17,6 +17,7 @@ import (
 	"esx/pkg/logging"
 	"esx/pkg/rpcx"
 
+	"github.com/cloudwego/kitex/client/callopt"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -103,6 +104,14 @@ func TestRPCLogsExcludeBodiesAndErrorDetails(t *testing.T) {
 			require.Equal(t, "private-response", reply.User.Username)
 		}
 	}
+	// Kitex enforces the client deadline outside custom middleware. It must
+	// produce the same safe business error as other transport failures.
+	_, err = client.GetUser(context.Background(), &pb.GetUserReq{UserId: 5}, callopt.WithRPCTimeout(20*time.Millisecond))
+	var timeout *errx.BizError
+	require.ErrorAs(t, err, &timeout)
+	require.Equal(t, errx.SystemError, timeout.Code)
+	require.Equal(t, errx.GetMsg(errx.SystemError), timeout.Message)
+
 	// A plain grpc-go client proves wire compatibility and enforces authentication.
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithNoProxy())
 	require.NoError(t, err)

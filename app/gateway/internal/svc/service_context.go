@@ -53,84 +53,32 @@ type ServiceContext struct {
 
 // NewServiceContext 为每个下游建立带内部鉴权的 RPC 客户端，再装配探针与中间件。
 func NewServiceContext(c config.Config) *ServiceContext {
-
-	internalAuthOption := rpcx.WithInternalAuth(c.InternalSecret)
-
-	withInternalAuth := func(opts ...rpcx.ClientOption) []rpcx.ClientOption {
-		return append([]rpcx.ClientOption{
-
-			internalAuthOption,
-		}, opts...)
-	}
-	newClient := func(conf rpcx.RpcClientConf) rpcx.Client {
-		return rpcx.MustNewClient(conf, withInternalAuth()...)
+	newClient := rpcx.AuthenticatedClients(c.InternalSecret)
+	ctx := &ServiceContext{Config: c}
+	connect := func(name string, conf rpcx.RpcClientConf, optional bool) rpcx.Client {
+		client := newClient(conf)
+		ctx.Dependencies = append(ctx.Dependencies, Dependency{Name: name, Probe: client.Probe, Optional: optional})
+		return client
 	}
 
-	userClient := newClient(c.UserRpc)
-	userService := userservice.NewUserService(userClient)
-	contentClient := newClient(c.ContentRpc)
-	contentService := contentservice.NewContentService(contentClient)
-	mediaClient := newClient(c.MediaRpc)
-	mediaService := mediaservice.NewMediaService(mediaClient)
-	interactionClient := newClient(c.InteractionRpc)
-	interactionService := interactionservice.NewInteractionService(interactionClient)
-	behaviorClient := newClient(c.BehaviorRpc)
-	behaviorService := behaviorservice.NewBehaviorService(behaviorClient)
-	feedClient := newClient(c.FeedRpc)
-	feedService := feedservice.NewFeedService(feedClient)
-	messageClient := newClient(c.MessageRpc)
-	messageService := messageservice.NewMessageService(messageClient)
-	searchClient := newClient(c.SearchRpc)
-	searchService := searchservice.NewSearchService(searchClient)
-	assistantClient := newClient(c.AssistantRpc)
-	assistantService := assistantservice.NewAssistantService(assistantClient)
-	adClient := newClient(c.AdRpc)
-	adService := adservice.NewAdService(adClient)
-	reviewClient := newClient(c.ReviewRpc)
-	reviewService := reviewservice.NewReviewService(reviewClient)
+	ctx.UserService = userservice.NewUserService(connect("user", c.UserRpc, false))
+	ctx.ContentService = contentservice.NewContentService(connect("content", c.ContentRpc, false))
+	ctx.MediaService = mediaservice.NewMediaService(connect("media", c.MediaRpc, false))
+	ctx.InteractionService = interactionservice.NewInteractionService(connect("interaction", c.InteractionRpc, false))
+	ctx.BehaviorService = behaviorservice.NewBehaviorService(connect("behavior", c.BehaviorRpc, false))
+	ctx.FeedService = feedservice.NewFeedService(connect("feed", c.FeedRpc, false))
+	ctx.MessageService = messageservice.NewMessageService(connect("message", c.MessageRpc, false))
+	// 可选能力故障只降级。广告和审核不可用时推荐流仍返回普通帖子（ADS-022）。
+	ctx.SearchService = searchservice.NewSearchService(connect("search", c.SearchRpc, true))
+	ctx.AssistantService = assistantservice.NewAssistantService(connect("assistant", c.AssistantRpc, true))
+	ctx.AdService = adservice.NewAdService(connect("ad", c.AdRpc, true))
+	ctx.ReviewService = reviewservice.NewReviewService(connect("review", c.ReviewRpc, true))
 
-	// 可选鉴权允许匿名访问并在带 token 时注入用户；必需鉴权拒绝匿名。
-	optionalAuth := middleware.NewOptionalAuthMiddleware(jwtx.JwtConfig{
-		AccessSecret: c.Auth.AccessSecret,
-		AccessExpire: c.Auth.AccessExpire,
-	})
-	requiredAuth := middleware.NewRequiredAuthMiddleware(jwtx.JwtConfig{
-		AccessSecret: c.Auth.AccessSecret,
-		AccessExpire: c.Auth.AccessExpire,
-	})
-	behaviorAccepted := gatewaymiddleware.NewBehaviorAcceptedMiddleware()
-
-	return &ServiceContext{
-		Config: c,
-		Dependencies: []Dependency{
-			{Name: "user", Probe: userClient.Probe},
-			{Name: "content", Probe: contentClient.Probe},
-			{Name: "media", Probe: mediaClient.Probe},
-			{Name: "interaction", Probe: interactionClient.Probe},
-			{Name: "behavior", Probe: behaviorClient.Probe},
-			{Name: "feed", Probe: feedClient.Probe},
-			{Name: "message", Probe: messageClient.Probe},
-			{Name: "search", Probe: searchClient.Probe, Optional: true},
-			{Name: "assistant", Probe: assistantClient.Probe, Optional: true},
-			// 广告与审核是可选能力：故障只降级，推荐流照常返回不含广告（ADS-022）。
-			{Name: "ad", Probe: adClient.Probe, Optional: true},
-			{Name: "review", Probe: reviewClient.Probe, Optional: true},
-		},
-		UserService:        userService,
-		ContentService:     contentService,
-		MediaService:       mediaService,
-		InteractionService: interactionService,
-		BehaviorService:    behaviorService,
-		FeedService:        feedService,
-		MessageService:     messageService,
-		SearchService:      searchService,
-		AssistantService:   assistantService,
-		AdService:          adService,
-		ReviewService:      reviewService,
-		OptionalAuth:       optionalAuth.Hertz,
-		RequiredAuth:       requiredAuth.Hertz,
-		BehaviorAccepted:   behaviorAccepted.Hertz,
-	}
+	auth := jwtx.JwtConfig{AccessSecret: c.Auth.AccessSecret, AccessExpire: c.Auth.AccessExpire}
+	ctx.OptionalAuth = middleware.NewOptionalAuthMiddleware(auth).Hertz
+	ctx.RequiredAuth = middleware.NewRequiredAuthMiddleware(auth).Hertz
+	ctx.BehaviorAccepted = gatewaymiddleware.NewBehaviorAcceptedMiddleware().Hertz
+	return ctx
 }
 
 // DependencyStatus 是一次就绪检查的结果。
@@ -146,33 +94,25 @@ func (s *ServiceContext) Readiness(ctx context.Context) (string, []DependencySta
 	statuses := make([]DependencyStatus, len(s.Dependencies))
 	var wg sync.WaitGroup
 	for i, d := range s.Dependencies {
-		wg.Add(1)
-		go func(i int, d Dependency) {
-			defer wg.Done()
+		wg.Go(func() {
 			healthy := d.Probe != nil && d.Probe(ctx) == nil
 			state := "down"
 			if healthy {
 				state = "ok"
 			}
 			statuses[i] = DependencyStatus{Name: d.Name, Status: state, Healthy: healthy}
-		}(i, d)
+		})
 	}
 	wg.Wait()
-	requiredDown, optionalDown := false, false
+	state := "ready"
 	for i, status := range statuses {
-		if !status.Healthy {
-			if s.Dependencies[i].Optional {
-				optionalDown = true
-			} else {
-				requiredDown = true
-			}
+		if status.Healthy {
+			continue
 		}
+		if !s.Dependencies[i].Optional {
+			return "unavailable", statuses
+		}
+		state = "degraded"
 	}
-	if requiredDown {
-		return "unavailable", statuses
-	}
-	if optionalDown {
-		return "degraded", statuses
-	}
-	return "ready", statuses
+	return state, statuses
 }

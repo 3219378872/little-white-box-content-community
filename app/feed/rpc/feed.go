@@ -4,7 +4,6 @@ import (
 	native "esx/kitex_gen/feed/feedservice"
 	"esx/pkg/lifecycle"
 	"flag"
-	"fmt"
 
 	"esx/app/feed/rpc/internal/config"
 	"esx/app/feed/rpc/internal/server"
@@ -28,10 +27,6 @@ func main() {
 	ctx := svc.NewServiceContext(c)
 
 	s := native.NewServer(server.NewFeedServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
-	defer func() { _ = s.Stop() }()
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
-	if err := s.Run(); err != nil {
-		panic(err)
-	}
+	rpcx.RunServer(s, c.ListenOn)
 }

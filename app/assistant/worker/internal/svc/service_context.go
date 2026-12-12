@@ -49,7 +49,7 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 	if strings.TrimSpace(c.InternalSecret) == "" {
 		return nil, fmt.Errorf("assistant-agent: InternalSecret is required")
 	}
-	newClient := authenticatedRPCClient(c.InternalSecret)
+	newClient := rpcx.AuthenticatedClients(c.InternalSecret)
 
 	searchService := searchservice.NewSearchService(newClient(c.SearchRpc))
 	contentService := contentservice.NewContentService(newClient(c.ContentRpc))
@@ -232,18 +232,4 @@ func checkConfiguredRoutes(c config.LLMConfig, client llm.Client, routeIDs []str
 		}
 	}
 	return nil
-}
-
-// authenticatedRPCClient 返回带内部鉴权的 RPC 客户端构造函数。
-func authenticatedRPCClient(secret string) func(rpcx.RpcClientConf) rpcx.Client {
-
-	internalAuthOption := rpcx.WithInternalAuth(secret)
-
-	newClient := func(conf rpcx.RpcClientConf) rpcx.Client {
-		return rpcx.MustNewClient(conf,
-
-			internalAuthOption,
-		)
-	}
-	return newClient
 }

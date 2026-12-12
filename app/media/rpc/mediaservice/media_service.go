@@ -9,7 +9,6 @@ import (
 	"esx/pkg/rpcx"
 	"github.com/cloudwego/kitex/client/callopt"
 	"github.com/cloudwego/kitex/pkg/streaming"
-	"io"
 )
 
 type UploadMeta = pb.UploadMeta
@@ -30,8 +29,7 @@ type MediaService = native.Client
 type client struct{ native.Client }
 
 func NewMediaService(spec rpcx.Client) MediaService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
 	return &client{Client: raw}
 }
 
@@ -104,17 +102,5 @@ func (s *UploadAudioStream) Send(v *pb.UploadAudioReq) error {
 func (s *UploadAudioStream) CloseAndRecv() (*pb.UploadAudioResp, error) {
 	v, e := s.MediaService_UploadAudioClient.CloseAndRecv()
 	streaming.FinishStream(s.MediaService_UploadAudioClient, e)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetMedia(ctx context.Context, req *pb.GetMediaReq, opts ...callopt.Option) (*pb.GetMediaResp, error) {
-	v, e := c.Client.GetMedia(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) DeleteMedia(ctx context.Context, req *pb.DeleteMediaReq, opts ...callopt.Option) (*pb.DeleteMediaResp, error) {
-	v, e := c.Client.DeleteMedia(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) BatchGetMedia(ctx context.Context, req *pb.BatchGetMediaReq, opts ...callopt.Option) (*pb.BatchGetMediaResp, error) {
-	v, e := c.Client.BatchGetMedia(ctx, req, opts...)
 	return v, rpcx.FromTransportError(e)
 }

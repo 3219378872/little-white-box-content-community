@@ -9,7 +9,6 @@ import (
 	"esx/pkg/rpcx"
 	"github.com/cloudwego/kitex/client/callopt"
 	"github.com/cloudwego/kitex/pkg/streaming"
-	"io"
 )
 
 type GetThreadReq = pb.GetThreadReq
@@ -58,29 +57,8 @@ type AssistantService = native.Client
 type client struct{ native.Client }
 
 func NewAssistantService(spec rpcx.Client) AssistantService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
 	return &client{Client: raw}
-}
-func (c *client) GetThread(ctx context.Context, req *pb.GetThreadReq, opts ...callopt.Option) (*pb.GetThreadResp, error) {
-	v, e := c.Client.GetThread(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ListMessages(ctx context.Context, req *pb.ListMessagesReq, opts ...callopt.Option) (*pb.ListMessagesResp, error) {
-	v, e := c.Client.ListMessages(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) PostMessage(ctx context.Context, req *pb.PostMessageReq, opts ...callopt.Option) (*pb.PostMessageResp, error) {
-	v, e := c.Client.PostMessage(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) MarkThreadRead(ctx context.Context, req *pb.MarkThreadReadReq, opts ...callopt.Option) (*pb.MarkThreadReadResp, error) {
-	v, e := c.Client.MarkThreadRead(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) DeleteHistory(ctx context.Context, req *pb.DeleteHistoryReq, opts ...callopt.Option) (*pb.DeleteHistoryResp, error) {
-	v, e := c.Client.DeleteHistory(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
 }
 
 type AssistantService_SubscribeRunEventsClient = native.AssistantService_SubscribeRunEventsClient
@@ -100,49 +78,5 @@ func (c *client) SubscribeRunEvents(ctx context.Context, req *pb.SubscribeRunEve
 }
 func (s *SubscribeRunEventsStream) Recv() (*pb.RunEvent, error) {
 	v, e := s.AssistantService_SubscribeRunEventsClient.Recv()
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) CancelRun(ctx context.Context, req *pb.CancelRunReq, opts ...callopt.Option) (*pb.CancelRunResp, error) {
-	v, e := c.Client.CancelRun(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) RevokeConsent(ctx context.Context, req *pb.RevokeConsentReq, opts ...callopt.Option) (*pb.RevokeConsentResp, error) {
-	v, e := c.Client.RevokeConsent(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ConfirmRunTool(ctx context.Context, req *pb.ConfirmRunToolReq, opts ...callopt.Option) (*pb.ConfirmRunToolResp, error) {
-	v, e := c.Client.ConfirmRunTool(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) AnswerQuestions(ctx context.Context, req *pb.AnswerQuestionsReq, opts ...callopt.Option) (*pb.AnswerQuestionsResp, error) {
-	v, e := c.Client.AnswerQuestions(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ListMemory(ctx context.Context, req *pb.ListMemoryReq, opts ...callopt.Option) (*pb.ListMemoryResp, error) {
-	v, e := c.Client.ListMemory(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) AddMemory(ctx context.Context, req *pb.AddMemoryReq, opts ...callopt.Option) (*pb.AddMemoryResp, error) {
-	v, e := c.Client.AddMemory(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) ReplaceMemory(ctx context.Context, req *pb.ReplaceMemoryReq, opts ...callopt.Option) (*pb.ReplaceMemoryResp, error) {
-	v, e := c.Client.ReplaceMemory(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) RemoveMemory(ctx context.Context, req *pb.RemoveMemoryReq, opts ...callopt.Option) (*pb.RemoveMemoryResp, error) {
-	v, e := c.Client.RemoveMemory(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) BatchMemory(ctx context.Context, req *pb.BatchMemoryReq, opts ...callopt.Option) (*pb.BatchMemoryResp, error) {
-	v, e := c.Client.BatchMemory(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) UndoMemoryChange(ctx context.Context, req *pb.UndoMemoryChangeReq, opts ...callopt.Option) (*pb.UndoMemoryChangeResp, error) {
-	v, e := c.Client.UndoMemoryChange(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) SubmitRecommendFeedback(ctx context.Context, req *pb.SubmitRecommendFeedbackReq, opts ...callopt.Option) (*pb.SubmitRecommendFeedbackResp, error) {
-	v, e := c.Client.SubmitRecommendFeedback(ctx, req, opts...)
 	return v, rpcx.FromTransportError(e)
 }

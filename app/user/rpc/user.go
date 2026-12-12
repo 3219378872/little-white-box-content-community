@@ -5,7 +5,6 @@ import (
 	native "esx/kitex_gen/user/userservice"
 	"esx/pkg/lifecycle"
 	"flag"
-	"fmt"
 
 	"esx/app/user/rpc/internal/config"
 	"esx/app/user/rpc/internal/server"
@@ -43,10 +42,6 @@ func main() {
 	}()
 
 	s := native.NewServer(server.NewUserServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
-	defer func() { _ = s.Stop() }()
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
-	if err := s.Run(); err != nil {
-		panic(err)
-	}
+	rpcx.RunServer(s, c.ListenOn)
 }

@@ -3,12 +3,9 @@
 package contentservice
 
 import (
-	"context"
 	pb "esx/kitex_gen/content"
 	native "esx/kitex_gen/content/contentservice"
 	"esx/pkg/rpcx"
-	"github.com/cloudwego/kitex/client/callopt"
-	"io"
 )
 
 type PostInfo = pb.PostInfo
@@ -45,70 +42,8 @@ type GetPostsByTagResp = pb.GetPostsByTagResp
 type GetPostsByIdsReq = pb.GetPostsByIdsReq
 type GetPostsByIdsResp = pb.GetPostsByIdsResp
 type ContentService = native.Client
-type client struct{ native.Client }
 
 func NewContentService(spec rpcx.Client) ContentService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
-	return &client{Client: raw}
-}
-func (c *client) CreatePost(ctx context.Context, req *pb.CreatePostReq, opts ...callopt.Option) (*pb.CreatePostResp, error) {
-	v, e := c.Client.CreatePost(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetPost(ctx context.Context, req *pb.GetPostReq, opts ...callopt.Option) (*pb.GetPostResp, error) {
-	v, e := c.Client.GetPost(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) UpdatePost(ctx context.Context, req *pb.UpdatePostReq, opts ...callopt.Option) (*pb.UpdatePostResp, error) {
-	v, e := c.Client.UpdatePost(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) DeletePost(ctx context.Context, req *pb.DeletePostReq, opts ...callopt.Option) (*pb.DeletePostResp, error) {
-	v, e := c.Client.DeletePost(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetPostList(ctx context.Context, req *pb.GetPostListReq, opts ...callopt.Option) (*pb.GetPostListResp, error) {
-	v, e := c.Client.GetPostList(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetUserPosts(ctx context.Context, req *pb.GetUserPostsReq, opts ...callopt.Option) (*pb.GetUserPostsResp, error) {
-	v, e := c.Client.GetUserPosts(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetPostsByIds(ctx context.Context, req *pb.GetPostsByIdsReq, opts ...callopt.Option) (*pb.GetPostsByIdsResp, error) {
-	v, e := c.Client.GetPostsByIds(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) CreateComment(ctx context.Context, req *pb.CreateCommentReq, opts ...callopt.Option) (*pb.CreateCommentResp, error) {
-	v, e := c.Client.CreateComment(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) DeleteComment(ctx context.Context, req *pb.DeleteCommentReq, opts ...callopt.Option) (*pb.DeleteCommentResp, error) {
-	v, e := c.Client.DeleteComment(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetCommentList(ctx context.Context, req *pb.GetCommentListReq, opts ...callopt.Option) (*pb.GetCommentListResp, error) {
-	v, e := c.Client.GetCommentList(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetCommentReplies(ctx context.Context, req *pb.GetCommentRepliesReq, opts ...callopt.Option) (*pb.GetCommentRepliesResp, error) {
-	v, e := c.Client.GetCommentReplies(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetCommentsByIds(ctx context.Context, req *pb.GetCommentsByIdsReq, opts ...callopt.Option) (*pb.GetCommentsByIdsResp, error) {
-	v, e := c.Client.GetCommentsByIds(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) AssertInteractable(ctx context.Context, req *pb.AssertInteractableReq, opts ...callopt.Option) (*pb.AssertInteractableResp, error) {
-	v, e := c.Client.AssertInteractable(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetTags(ctx context.Context, req *pb.GetTagsReq, opts ...callopt.Option) (*pb.GetTagsResp, error) {
-	v, e := c.Client.GetTags(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetPostsByTag(ctx context.Context, req *pb.GetPostsByTagReq, opts ...callopt.Option) (*pb.GetPostsByTagResp, error) {
-	v, e := c.Client.GetPostsByTag(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
+	return raw
 }

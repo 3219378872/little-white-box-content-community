@@ -51,14 +51,13 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if err := esStore.Health(ctx); err != nil {
 		panic(fmt.Errorf("search-rpc: Elasticsearch health check: %w", err))
 	}
-	userClient := rpcx.MustNewClient(c.UserRpc, rpcx.WithInternalAuth(c.InternalSecret))
-	contentClient := rpcx.MustNewClient(c.ContentRpc, rpcx.WithInternalAuth(c.InternalSecret))
+	newClient := rpcx.AuthenticatedClients(c.InternalSecret)
 	// 标签搜索经进程内缓存，其余读请求直达 ES。
 	return &ServiceContext{
 		Config:         c,
 		Store:          store.NewTagCache(esStore, store.TagCacheTTL, store.TagCacheCapacity),
-		UserService:    userservice.NewUserService(userClient),
-		ContentService: contentservice.NewContentService(contentClient),
+		UserService:    userservice.NewUserService(newClient(c.UserRpc)),
+		ContentService: contentservice.NewContentService(newClient(c.ContentRpc)),
 	}
 }
 

@@ -2,4 +2,8 @@
 
 package userservice
 
-func (c *kUserServiceClient) Close() error { return c.kClient.c.(interface{ Close() error }).Close() }
+import "github.com/cloudwego/kitex/client"
+
+func NewClientFromTransport(c client.Client) Client {
+	return &kUserServiceClient{kClient: newServiceClient(c)}
+}

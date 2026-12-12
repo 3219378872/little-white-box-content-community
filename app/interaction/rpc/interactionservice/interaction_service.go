@@ -3,12 +3,9 @@
 package interactionservice
 
 import (
-	"context"
 	pb "esx/kitex_gen/interaction"
 	native "esx/kitex_gen/interaction/interactionservice"
 	"esx/pkg/rpcx"
-	"github.com/cloudwego/kitex/client/callopt"
-	"io"
 )
 
 type LikeReq = pb.LikeReq
@@ -32,50 +29,8 @@ type BatchCheckLikedResp = pb.BatchCheckLikedResp
 type BatchCheckFavoritedReq = pb.BatchCheckFavoritedReq
 type BatchCheckFavoritedResp = pb.BatchCheckFavoritedResp
 type InteractionService = native.Client
-type client struct{ native.Client }
 
 func NewInteractionService(spec rpcx.Client) InteractionService {
-	raw := native.MustNewClient(spec.ServiceName(), spec.Options()...)
-	spec.Track(raw.(io.Closer))
-	return &client{Client: raw}
-}
-func (c *client) Like(ctx context.Context, req *pb.LikeReq, opts ...callopt.Option) (*pb.LikeResp, error) {
-	v, e := c.Client.Like(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Unlike(ctx context.Context, req *pb.UnlikeReq, opts ...callopt.Option) (*pb.UnlikeResp, error) {
-	v, e := c.Client.Unlike(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) CheckLiked(ctx context.Context, req *pb.CheckLikedReq, opts ...callopt.Option) (*pb.CheckLikedResp, error) {
-	v, e := c.Client.CheckLiked(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) BatchCheckLiked(ctx context.Context, req *pb.BatchCheckLikedReq, opts ...callopt.Option) (*pb.BatchCheckLikedResp, error) {
-	v, e := c.Client.BatchCheckLiked(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Favorite(ctx context.Context, req *pb.FavoriteReq, opts ...callopt.Option) (*pb.FavoriteResp, error) {
-	v, e := c.Client.Favorite(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) Unfavorite(ctx context.Context, req *pb.UnfavoriteReq, opts ...callopt.Option) (*pb.UnfavoriteResp, error) {
-	v, e := c.Client.Unfavorite(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) CheckFavorited(ctx context.Context, req *pb.CheckFavoritedReq, opts ...callopt.Option) (*pb.CheckFavoritedResp, error) {
-	v, e := c.Client.CheckFavorited(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) BatchCheckFavorited(ctx context.Context, req *pb.BatchCheckFavoritedReq, opts ...callopt.Option) (*pb.BatchCheckFavoritedResp, error) {
-	v, e := c.Client.BatchCheckFavorited(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetFavoriteList(ctx context.Context, req *pb.GetFavoriteListReq, opts ...callopt.Option) (*pb.GetFavoriteListResp, error) {
-	v, e := c.Client.GetFavoriteList(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
-}
-func (c *client) GetLikeList(ctx context.Context, req *pb.GetLikeListReq, opts ...callopt.Option) (*pb.GetLikeListResp, error) {
-	v, e := c.Client.GetLikeList(ctx, req, opts...)
-	return v, rpcx.FromTransportError(e)
+	raw := native.NewClientFromTransport(spec.MustDial(native.NewServiceInfo()))
+	return raw
 }
