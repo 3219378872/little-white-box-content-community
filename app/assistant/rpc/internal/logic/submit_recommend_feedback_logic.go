@@ -9,10 +9,7 @@ import (
 
 // SubmitRecommendFeedback 记录用户对助手推荐帖子的反馈原因。
 func (l *Logic) SubmitRecommendFeedback(in *pb.SubmitRecommendFeedbackReq) (*pb.SubmitRecommendFeedbackResp, error) {
-	if in == nil {
-		return nil, requireAgentUser(0)
-	}
-	if err := requireAgentUser(in.UserId); err != nil {
+	if err := requireAgentUser(in.GetUserId()); err != nil {
 		return nil, err
 	}
 	reason := strings.TrimSpace(in.Reason)

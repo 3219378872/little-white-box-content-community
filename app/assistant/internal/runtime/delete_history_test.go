@@ -19,7 +19,7 @@ func TestDeleteHistoryClearsPromptAndPreservesMemory(t *testing.T) {
 	st := store.NewMemoryStore()
 	memories := memory.NewMapStore()
 	for _, target := range []string{"memory", "user"} {
-		_, _, err := memories.Add(ctx, 1, target, "keep "+target, target, store.NowMs())
+		_, _, err := memory.Add(ctx, memories, 1, target, "keep "+target, target, store.NowMs())
 		require.NoError(t, err)
 	}
 	secret := "deleted conversation private marker"

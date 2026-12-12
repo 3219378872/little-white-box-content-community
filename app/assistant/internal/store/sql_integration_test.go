@@ -316,7 +316,7 @@ func TestSQLMemoryMutationsSerializeCapacityDedupeAndUndo(t *testing.T) {
 			go func(index int, content string) {
 				defer wg.Done()
 				<-start
-				entry, _, err := mem.Add(ctx, 71, assistantmemory.TargetMemory, content, "dedupe-"+string(rune('a'+index)), NowMs())
+				entry, _, err := assistantmemory.Add(ctx, mem, 71, assistantmemory.TargetMemory, content, "dedupe-"+string(rune('a'+index)), NowMs())
 				if err == nil {
 					ids <- entry.ID
 				}
@@ -355,7 +355,7 @@ func TestSQLMemoryMutationsSerializeCapacityDedupeAndUndo(t *testing.T) {
 			go func(index int, content string) {
 				defer wg.Done()
 				<-start
-				_, _, err := mem.Add(ctx, 72, assistantmemory.TargetMemory, content, "capacity-"+string(rune('a'+index)), NowMs())
+				_, _, err := assistantmemory.Add(ctx, mem, 72, assistantmemory.TargetMemory, content, "capacity-"+string(rune('a'+index)), NowMs())
 				errs <- err
 			}(index, content)
 		}
@@ -382,7 +382,7 @@ func TestSQLMemoryMutationsSerializeCapacityDedupeAndUndo(t *testing.T) {
 	})
 
 	t.Run("undo cas", func(t *testing.T) {
-		entry, changeID, err := mem.Add(ctx, 73, assistantmemory.TargetUser, "undo once", "undo-add", NowMs())
+		entry, changeID, err := assistantmemory.Add(ctx, mem, 73, assistantmemory.TargetUser, "undo once", "undo-add", NowMs())
 		if err != nil || entry.ID == 0 || changeID == 0 {
 			t.Fatalf("entry=%+v change=%d err=%v", entry, changeID, err)
 		}

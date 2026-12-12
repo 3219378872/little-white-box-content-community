@@ -12,58 +12,8 @@ import (
 	sqlx "esx/pkg/sqlstore"
 )
 
-// Add 新增一条记忆；内容与已有条目规范化后相同时返回已有条目且不产生变更记录。
-func (s *SQLStore) Add(ctx context.Context, userID int64, target, content, requestID string, nowMs int64) (Entry, int64, error) {
-	entries, ids, err := s.mutate(ctx, userID, requestID, []Op{{Op: OpAdd, Target: target, Content: content}}, nowMs)
-	if err != nil {
-		return Entry{}, 0, err
-	}
-	if len(entries) == 0 {
-		return Entry{}, 0, errx.NewWithCode(errx.SystemError)
-	}
-	changeID := int64(0)
-	if len(ids) > 0 {
-		changeID = ids[0]
-	}
-	return entries[0], changeID, nil
-}
-
-// Replace 按版本号 CAS 改写一条记忆；返回的 changeID 用于撤销。
-func (s *SQLStore) Replace(ctx context.Context, userID, id int64, content string, version int32, requestID string, nowMs int64) (Entry, int64, error) {
-	entries, ids, err := s.mutate(ctx, userID, requestID, []Op{{Op: OpReplace, ID: id, Content: content, Version: version}}, nowMs)
-	if err != nil {
-		return Entry{}, 0, err
-	}
-	changeID := int64(0)
-	if len(ids) > 0 {
-		changeID = ids[0]
-	}
-	if len(entries) == 0 {
-		return Entry{}, changeID, nil
-	}
-	return entries[0], changeID, nil
-}
-
-// Remove 按版本号 CAS 软删除一条记忆，返回变更 ID。
-func (s *SQLStore) Remove(ctx context.Context, userID, id int64, version int32, requestID string, nowMs int64) (int64, error) {
-	_, ids, err := s.mutate(ctx, userID, requestID, []Op{{Op: OpRemove, ID: id, Version: version}}, nowMs)
-	if err != nil {
-		return 0, err
-	}
-	if len(ids) == 0 {
-		return 0, nil
-	}
-	return ids[0], nil
-}
-
-// Batch 在一个事务内依次应用多条操作，任一失败整体回滚。
+// Batch 在一个事务内锁定目标并执行所有操作。并发重试若已由另一事务提交，重放那次结果。
 func (s *SQLStore) Batch(ctx context.Context, userID int64, requestID string, ops []Op, nowMs int64) ([]Entry, []int64, error) {
-	return s.mutate(ctx, userID, requestID, ops, nowMs)
-}
-
-// mutate 是所有写操作的事务入口：先按目标加锁再逐条应用；事务失败时若同一 requestID
-// 已被另一次提交写入，则返回那次结果，让并发重试也能幂等收敛。
-func (s *SQLStore) mutate(ctx context.Context, userID int64, requestID string, ops []Op, nowMs int64) ([]Entry, []int64, error) {
 	if userID <= 0 {
 		return nil, nil, errx.NewWithCode(errx.LoginRequired)
 	}
@@ -76,9 +26,11 @@ func (s *SQLStore) mutate(ctx context.Context, userID int64, requestID string, o
 		if err := s.lockMutationTargets(ctx, session, userID, ops); err != nil {
 			return err
 		}
-		out, ids, err := s.applyOps(ctx, session, userID, requestID, ops, nowMs)
-		entries, changeIDs = out, ids
-		return err
+		var applyErr error
+		entries, changeIDs, applyErr = applyOps(requestID, ops, func(key string, op Op) (*Entry, int64, error) {
+			return s.applyOne(ctx, session, userID, key, op, nowMs)
+		})
+		return applyErr
 	})
 	if err != nil && requestID != "" {
 		if replayed, ids, found, replayErr := s.replayOps(ctx, s.conn, userID, requestID, ops); replayErr != nil {
@@ -160,28 +112,6 @@ func (s *SQLStore) replayOps(
 		changeIDs = append(changeIDs, change.ID)
 	}
 	return entries, changeIDs, true, nil
-}
-
-// applyOps 在已加锁的事务内逐条应用操作；无 requestID 的调用用 "anon" 占位，不参与重放。
-func (s *SQLStore) applyOps(ctx context.Context, session sqlx.Session, userID int64, requestID string, ops []Op, nowMs int64) ([]Entry, []int64, error) {
-	if requestID == "" {
-		requestID = "anon"
-	}
-	entries := make([]Entry, 0, len(ops))
-	changeIDs := make([]int64, 0, len(ops))
-	for i, op := range ops {
-		entry, changeID, err := s.applyOne(ctx, session, userID, opRequestID(requestID, i, len(ops)), op, nowMs)
-		if err != nil {
-			return nil, nil, err
-		}
-		if entry != nil {
-			entries = append(entries, *entry)
-		}
-		if changeID > 0 {
-			changeIDs = append(changeIDs, changeID)
-		}
-	}
-	return entries, changeIDs, nil
 }
 
 // applyOne 先按 requestID 尝试幂等重放，未命中时再按操作类型执行。

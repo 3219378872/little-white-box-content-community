@@ -9,14 +9,8 @@ import (
 
 // RevokeConsent 取消用户全部未结束的 run，并立即结算正在等待追问的 run。
 func (l *Logic) RevokeConsent(in *pb.RevokeConsentReq) (*pb.RevokeConsentResp, error) {
-	if in == nil {
-		return nil, requireAgentUser(0)
-	}
-	if err := requireAgentUser(in.UserId); err != nil {
+	if err := l.requireStore(in.GetUserId()); err != nil {
 		return nil, err
-	}
-	if l.svcCtx == nil || l.svcCtx.Store == nil {
-		return nil, unavailableUntilStore()
 	}
 	if err := l.svcCtx.Store.RequestCancelAll(l.ctx, in.UserId); err != nil {
 		return nil, err

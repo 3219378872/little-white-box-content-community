@@ -15,11 +15,8 @@ func (l *Logic) AnswerQuestions(in *pb.AnswerQuestionsReq) (*pb.AnswerQuestionsR
 	if in == nil {
 		return nil, errx.NewWithCode(errx.ParamError)
 	}
-	if err := requireAgentUser(in.UserId); err != nil {
+	if err := l.requireStore(in.GetUserId()); err != nil {
 		return nil, err
-	}
-	if l.svcCtx == nil || l.svcCtx.Store == nil {
-		return nil, unavailableUntilStore()
 	}
 	var answers []store.QuestionAnswer
 	if err := json.Unmarshal([]byte(in.AnswersJson), &answers); err != nil {

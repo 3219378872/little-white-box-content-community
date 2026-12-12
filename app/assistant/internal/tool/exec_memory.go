@@ -2,11 +2,12 @@ package tool
 
 import (
 	"context"
+	"fmt"
+	"strings"
+
 	"esx/app/assistant/internal/memory"
 	"esx/app/assistant/internal/store"
 	"esx/pkg/errx"
-	"fmt"
-	"strings"
 )
 
 // readMemoryExecutor 读取当前用户的 MEMORY/USER 条目。
@@ -58,7 +59,7 @@ func addMemoryExecutor(mem memory.Store) executorFunc {
 		if err := strictUnmarshal(argsJSON, &args); err != nil {
 			return "", nil, errx.New(errx.ParamError, "add_memory arguments are invalid")
 		}
-		entry, changeID, err := mem.Add(ctx, userID, args.Target, args.Content, deriveMemoryRequestID(session.RequestID, callID), store.NowMs())
+		entry, changeID, err := memory.Add(ctx, mem, userID, args.Target, args.Content, deriveMemoryRequestID(session.RequestID, callID), store.NowMs())
 		if err != nil {
 			return "", nil, err
 		}
@@ -87,7 +88,7 @@ func replaceMemoryExecutor(mem memory.Store) executorFunc {
 		if err := strictUnmarshal(argsJSON, &args); err != nil {
 			return "", nil, errx.New(errx.ParamError, "replace_memory arguments are invalid")
 		}
-		entry, changeID, err := mem.Replace(ctx, userID, args.ID, args.Content, args.Version, deriveMemoryRequestID(session.RequestID, callID), store.NowMs())
+		entry, changeID, err := memory.Replace(ctx, mem, userID, args.ID, args.Content, args.Version, deriveMemoryRequestID(session.RequestID, callID), store.NowMs())
 		if err != nil {
 			return "", nil, err
 		}
@@ -115,7 +116,7 @@ func removeMemoryExecutor(mem memory.Store) executorFunc {
 		if err := strictUnmarshal(argsJSON, &args); err != nil {
 			return "", nil, errx.New(errx.ParamError, "remove_memory arguments are invalid")
 		}
-		changeID, err := mem.Remove(ctx, userID, args.ID, args.Version, deriveMemoryRequestID(session.RequestID, callID), store.NowMs())
+		changeID, err := memory.Remove(ctx, mem, userID, args.ID, args.Version, deriveMemoryRequestID(session.RequestID, callID), store.NowMs())
 		if err != nil {
 			return "", nil, err
 		}

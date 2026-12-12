@@ -19,6 +19,46 @@ func unavailableUntilStore() error {
 	return errx.NewWithCode(errx.ServiceUnavailable)
 }
 
+// Protobuf accessors return zero for a nil request. Check identity before
+// disclosing whether the corresponding store is configured.
+func (l *Logic) requireStore(userID int64) error {
+	if err := requireAgentUser(userID); err != nil {
+		return err
+	}
+	if l.svcCtx == nil || l.svcCtx.Store == nil {
+		return unavailableUntilStore()
+	}
+	return nil
+}
+
+func (l *Logic) requireAcceptor(userID int64) error {
+	if err := l.requireStore(userID); err != nil {
+		return err
+	}
+	if l.svcCtx.Acceptor == nil {
+		return unavailableUntilStore()
+	}
+	return nil
+}
+
+func (l *Logic) requireMemory(userID int64) error {
+	if err := requireAgentUser(userID); err != nil {
+		return err
+	}
+	if l.svcCtx == nil || l.svcCtx.Memory == nil {
+		return unavailableUntilStore()
+	}
+	return nil
+}
+
+func toPBMemories(entries []memory.Entry) []*pb.MemoryEntry {
+	out := make([]*pb.MemoryEntry, 0, len(entries))
+	for _, entry := range entries {
+		out = append(out, toPBMemory(entry))
+	}
+	return out
+}
+
 // toPBMemory 把记忆条目映射为 RPC 结构。
 func toPBMemory(entry memory.Entry) *pb.MemoryEntry {
 	return &pb.MemoryEntry{

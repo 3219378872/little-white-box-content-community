@@ -83,9 +83,6 @@ type Op struct {
 // Store 是记忆的读写接口；增删改操作按 requestID 幂等。
 type Store interface {
 	List(ctx context.Context, userID int64, target string) ([]Entry, []Capacity, error)
-	Add(ctx context.Context, userID int64, target, content, requestID string, nowMs int64) (Entry, int64, error)
-	Replace(ctx context.Context, userID, id int64, content string, version int32, requestID string, nowMs int64) (Entry, int64, error)
-	Remove(ctx context.Context, userID, id int64, version int32, requestID string, nowMs int64) (int64, error)
 	Batch(ctx context.Context, userID int64, requestID string, ops []Op, nowMs int64) ([]Entry, []int64, error)
 	Undo(ctx context.Context, userID, changeID int64, nowMs int64) (*Entry, error)
 	Active(ctx context.Context, userID int64) ([]Entry, error)

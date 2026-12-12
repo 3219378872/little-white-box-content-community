@@ -141,7 +141,7 @@ func TestMemoryReviewStickyCancellationPreservesUndoNotification(t *testing.T) {
 	ctx := context.Background()
 	mem := store.NewMemoryStore()
 	memoryStore := memory.NewMapStore()
-	_, changeID, err := memoryStore.Add(ctx, 71, memory.TargetMemory, "偏好短答案", "review-cancelled", store.NowMs())
+	_, changeID, err := memory.Add(ctx, memoryStore, 71, memory.TargetMemory, "偏好短答案", "review-cancelled", store.NowMs())
 	if err != nil {
 		t.Fatal(err)
 	}

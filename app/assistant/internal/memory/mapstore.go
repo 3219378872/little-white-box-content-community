@@ -39,50 +39,6 @@ func (m *MapStore) Active(_ context.Context, userID int64) ([]Entry, error) {
 	return m.activeLocked(userID, ""), nil
 }
 
-// Add is a single-op Batch.
-func (m *MapStore) Add(ctx context.Context, userID int64, target, content, requestID string, nowMs int64) (Entry, int64, error) {
-	entries, ids, err := m.Batch(ctx, userID, requestID, []Op{{Op: OpAdd, Target: target, Content: content}}, nowMs)
-	if err != nil {
-		return Entry{}, 0, err
-	}
-	changeID := int64(0)
-	if len(ids) > 0 {
-		changeID = ids[0]
-	}
-	if len(entries) == 0 {
-		return Entry{}, changeID, nil
-	}
-	return entries[0], changeID, nil
-}
-
-// Replace is a single-op Batch.
-func (m *MapStore) Replace(ctx context.Context, userID, id int64, content string, version int32, requestID string, nowMs int64) (Entry, int64, error) {
-	entries, ids, err := m.Batch(ctx, userID, requestID, []Op{{Op: OpReplace, ID: id, Content: content, Version: version}}, nowMs)
-	if err != nil {
-		return Entry{}, 0, err
-	}
-	changeID := int64(0)
-	if len(ids) > 0 {
-		changeID = ids[0]
-	}
-	if len(entries) == 0 {
-		return Entry{}, changeID, nil
-	}
-	return entries[0], changeID, nil
-}
-
-// Remove is a single-op Batch.
-func (m *MapStore) Remove(ctx context.Context, userID, id int64, version int32, requestID string, nowMs int64) (int64, error) {
-	_, ids, err := m.Batch(ctx, userID, requestID, []Op{{Op: OpRemove, ID: id, Version: version}}, nowMs)
-	if err != nil {
-		return 0, err
-	}
-	if len(ids) == 0 {
-		return 0, nil
-	}
-	return ids[0], nil
-}
-
 // Batch applies ops all-or-nothing; each op gets its own idempotency key derived from requestID.
 func (m *MapStore) Batch(ctx context.Context, userID int64, requestID string, ops []Op, nowMs int64) ([]Entry, []int64, error) {
 	if userID <= 0 {
@@ -95,22 +51,11 @@ func (m *MapStore) Batch(ctx context.Context, userID int64, requestID string, op
 	defer m.mu.Unlock()
 	// Execute on a private copy so any validation failure rolls back the batch.
 	tx := &MapStore{next: m.next, entries: maps.Clone(m.entries), changes: maps.Clone(m.changes), Scanner: m.Scanner}
-	if requestID == "" {
-		requestID = "anon"
-	}
-	entries := make([]Entry, 0)
-	ids := make([]int64, 0)
-	for i, op := range ops {
-		entry, changeID, err := tx.applyLocked(ctx, userID, opRequestID(requestID, i, len(ops)), op, nowMs)
-		if err != nil {
-			return nil, nil, err
-		}
-		if entry != nil {
-			entries = append(entries, *entry)
-		}
-		if changeID > 0 {
-			ids = append(ids, changeID)
-		}
+	entries, ids, err := applyOps(requestID, ops, func(key string, op Op) (*Entry, int64, error) {
+		return tx.applyLocked(ctx, userID, key, op, nowMs)
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	m.next, m.entries, m.changes = tx.next, tx.entries, tx.changes
 	return entries, ids, nil

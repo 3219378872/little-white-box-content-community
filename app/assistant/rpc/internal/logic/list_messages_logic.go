@@ -12,14 +12,8 @@ import (
 
 // ListMessages 分页读取可见消息；多取一条判断是否还有更多。
 func (l *Logic) ListMessages(in *pb.ListMessagesReq) (*pb.ListMessagesResp, error) {
-	if in == nil {
-		return nil, requireAgentUser(0)
-	}
-	if err := requireAgentUser(in.UserId); err != nil {
+	if err := l.requireStore(in.GetUserId()); err != nil {
 		return nil, err
-	}
-	if l.svcCtx == nil || l.svcCtx.Store == nil {
-		return nil, unavailableUntilStore()
 	}
 	if in.BeforeId > 0 && in.AfterId > 0 {
 		return nil, errx.New(errx.ParamError, "不能同时按 before_id 和 after_id 翻页")

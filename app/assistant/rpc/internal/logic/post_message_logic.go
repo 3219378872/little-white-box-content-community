@@ -11,14 +11,8 @@ import (
 
 // PostMessage 读取用户当前授权后把消息交给 Acceptor；授权在接收事务中会再次复核。
 func (l *Logic) PostMessage(in *pb.PostMessageReq) (*pb.PostMessageResp, error) {
-	if in == nil {
-		return nil, requireAgentUser(0)
-	}
-	if err := requireAgentUser(in.UserId); err != nil {
+	if err := l.requireAcceptor(in.GetUserId()); err != nil {
 		return nil, err
-	}
-	if l.svcCtx == nil || l.svcCtx.Acceptor == nil || l.svcCtx.Store == nil {
-		return nil, unavailableUntilStore()
 	}
 	consentOK := false
 	var consentVersion int32

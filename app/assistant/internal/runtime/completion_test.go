@@ -13,7 +13,7 @@ func TestMemoryReviewWritesUndoableMemoryChangedMessage(t *testing.T) {
 	ctx := context.Background()
 	mem := store.NewMemoryStore()
 	memoryStore := memory.NewMapStore()
-	_, changeID, err := memoryStore.Add(ctx, 7, memory.TargetMemory, "偏好短答案", "review-change", 10)
+	_, changeID, err := memory.Add(ctx, memoryStore, 7, memory.TargetMemory, "偏好短答案", "review-change", 10)
 	if err != nil {
 		t.Fatal(err)
 	}

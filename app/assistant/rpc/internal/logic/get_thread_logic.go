@@ -9,14 +9,8 @@ import (
 
 // GetThread 返回会话摘要；只有未结束的活跃 run 才附带状态与阶段。
 func (l *Logic) GetThread(in *pb.GetThreadReq) (*pb.GetThreadResp, error) {
-	if in == nil {
-		return nil, requireAgentUser(0)
-	}
-	if err := requireAgentUser(in.UserId); err != nil {
+	if err := l.requireStore(in.GetUserId()); err != nil {
 		return nil, err
-	}
-	if l.svcCtx == nil || l.svcCtx.Store == nil {
-		return nil, unavailableUntilStore()
 	}
 	thread, err := l.svcCtx.Store.GetThread(l.ctx, in.UserId)
 	if err != nil {

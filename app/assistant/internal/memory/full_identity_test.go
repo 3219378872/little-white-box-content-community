@@ -3,12 +3,13 @@ package memory
 import (
 	"context"
 	"database/sql"
-	sqlx "esx/pkg/sqlstore"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	sqlx "esx/pkg/sqlstore"
 )
 
 type identitySQLDB struct {
@@ -103,21 +104,21 @@ func memoryAddIdentityContract(t *testing.T, st Store, target string) {
 	if utf8.RuneCountInString(one)+utf8.RuneCountInString(two) > LimitFor(target) {
 		t.Fatal("fixture exceeds capacity")
 	}
-	first, _, err := st.Add(ctx, 1, target, one, "first", 1)
+	first, _, err := Add(ctx, st, 1, target, one, "first", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, change, err := st.Add(ctx, 1, target, two, "second", 2)
+	second, change, err := Add(ctx, st, 1, target, two, "second", 2)
 	if err != nil || second.ID == first.ID || change == 0 || second.Content != two {
 		t.Fatalf("distinct identity lost: first=%+v second=%+v change=%d err=%v", first, second, change, err)
 	}
 	// The matching row need not be the first common-prefix candidate.
-	duplicate, change, err := st.Add(ctx, 1, target, "  "+two+"  ", "second-duplicate", 3)
+	duplicate, change, err := Add(ctx, st, 1, target, "  "+two+"  ", "second-duplicate", 3)
 	if err != nil || duplicate.ID != second.ID || change != 0 {
 		t.Fatalf("duplicate=%+v change=%d err=%v", duplicate, change, err)
 	}
 	for i, text := range []string{"café", "cafe", "Case \t spacing", "CASE   SPACING", "é", "e\u0301"} {
-		entry, change, err := st.Add(ctx, 2, target, text, fmt.Sprintf("unicode-%d", i), 4)
+		entry, change, err := Add(ctx, st, 2, target, text, fmt.Sprintf("unicode-%d", i), 4)
 		if err != nil {
 			t.Fatal(err)
 		}

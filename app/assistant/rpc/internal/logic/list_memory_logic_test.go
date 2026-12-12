@@ -12,7 +12,7 @@ import (
 
 func TestListMemoryReturnsStoredItems(t *testing.T) {
 	mem := memory.NewMapStore()
-	if _, _, err := mem.Add(t.Context(), 2, memory.TargetMemory, "剧情向", "r1", store.NowMs()); err != nil {
+	if _, _, err := memory.Add(t.Context(), mem, 2, memory.TargetMemory, "剧情向", "r1", store.NowMs()); err != nil {
 		t.Fatal(err)
 	}
 	logic := New(t.Context(), &svc.ServiceContext{Memory: mem})

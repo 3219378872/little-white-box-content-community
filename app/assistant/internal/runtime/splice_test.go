@@ -25,7 +25,7 @@ func TestAcceptColdConversationSplicesPersistentLayersOnSameSession(t *testing.T
 		t.Fatalf("session=%+v err=%v", session, err)
 	}
 	frozen := append([]byte(nil), session.PromptSnapshot...)
-	if _, _, err := memories.Add(ctx, 1, memory.TargetMemory, "喜欢短答案", "mem-1", store.NowMs()); err != nil {
+	if _, _, err := memory.Add(ctx, memories, 1, memory.TargetMemory, "喜欢短答案", "mem-1", store.NowMs()); err != nil {
 		t.Fatal(err)
 	}
 	thread, _ := mem.GetThread(ctx, 1)
@@ -69,7 +69,7 @@ func TestAcceptWarmConversationDoesNotSplice(t *testing.T) {
 		t.Fatal(err)
 	}
 	finishUserRun(t, mem, first.RunID)
-	if _, _, err := memories.Add(ctx, 1, memory.TargetMemory, "喜欢短答案", "mem-1", store.NowMs()); err != nil {
+	if _, _, err := memory.Add(ctx, memories, 1, memory.TargetMemory, "喜欢短答案", "mem-1", store.NowMs()); err != nil {
 		t.Fatal(err)
 	}
 	thread, _ := mem.GetThread(ctx, 1)
@@ -126,7 +126,7 @@ func TestAcceptRedirectDoesNotSpliceColdSnapshot(t *testing.T) {
 	thread.ActiveRunID = run.ID
 	thread.LastMessageAtMs = store.NowMs() - ColdConversationIdle.Milliseconds()
 	_ = mem.SaveThread(ctx, *thread)
-	if _, _, err := memories.Add(ctx, 1, memory.TargetMemory, "喜欢短答案", "mem-1", store.NowMs()); err != nil {
+	if _, _, err := memory.Add(ctx, memories, 1, memory.TargetMemory, "喜欢短答案", "mem-1", store.NowMs()); err != nil {
 		t.Fatal(err)
 	}
 

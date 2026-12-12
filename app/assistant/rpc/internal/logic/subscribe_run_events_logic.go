@@ -13,14 +13,8 @@ import (
 
 // SubscribeRunEvents 推送 run 事件流；回答展示在发送前按当前可见性重新校验来源。
 func (l *Logic) SubscribeRunEvents(in *pb.SubscribeRunEventsReq, stream pb.AssistantService_SubscribeRunEventsServer) error {
-	if in == nil {
-		return requireAgentUser(0)
-	}
-	if err := requireAgentUser(in.UserId); err != nil {
+	if err := l.requireStore(in.GetUserId()); err != nil {
 		return err
-	}
-	if l.svcCtx == nil || l.svcCtx.Store == nil {
-		return unavailableUntilStore()
 	}
 	ctx := l.ctx
 	if stream != nil {
