@@ -40,61 +40,49 @@ func newIntegrationRecorder() *Recorder {
 	return NewRecorder(s, d)
 }
 
-func TestIntegration_FullPipeline_EventPersistedInClickHouse(t *testing.T) {
-	recorder := newIntegrationRecorder()
-	e := event.BehaviorEvent{
-		EventID: 99001, ClientEventID: "integration-99001", SchemaVersion: event.BehaviorSchemaVersion,
-		EventTime: 1714300000000, ReceivedAt: 1714300000100, UserID: 42,
-		Action: "like", TargetID: 999, TargetType: "post", Scene: "home", Producer: "test",
+// 新事件要在原始行为表的 90 天 TTL 内；固定的历史时间可能让后台合并抢先清理测试数据。
+func freshBehaviorEvent(id, userID, targetID int64, action string) event.BehaviorEvent {
+	now := time.Now().UnixMilli()
+	return event.BehaviorEvent{
+		EventID: id, ClientEventID: fmt.Sprintf("integration-%d", id), SchemaVersion: event.BehaviorSchemaVersion,
+		EventTime: now - 100, ReceivedAt: now, UserID: userID, Action: action, TargetID: targetID, TargetType: "post", Producer: "test",
 	}
-
-	require.NoError(t, recorder.Process(context.Background(), e, MessageMeta{}))
-
-	var count uint64
-	err := chEnv.DB.QueryRowContext(context.Background(),
-		"SELECT count() FROM xbh_analytics.behavior_events WHERE event_id = 99001").Scan(&count)
-	require.NoError(t, err)
-	assert.Equal(t, uint64(1), count)
 }
 
-func TestIntegration_DuplicateEvent_FilteredByBloom(t *testing.T) {
+func TestIntegration_FullPipeline_EventPersistedInClickHouse(t *testing.T) {
 	recorder := newIntegrationRecorder()
-	e := event.BehaviorEvent{
-		EventID: 99002, ClientEventID: "integration-99002", SchemaVersion: event.BehaviorSchemaVersion,
-		EventTime: 1714300000000, ReceivedAt: 1714300000100, UserID: 42,
-		Action: "favorite", TargetID: 888, TargetType: "post", Producer: "test",
+	like := freshBehaviorEvent(99001, 42, 999, "like")
+	like.Scene = "home"
+	require.NoError(t, recorder.Process(context.Background(), like, MessageMeta{}))
+	assertEventPersistedOnce(t, like.EventID)
+}
+
+func TestIntegration_DuplicateEvent_PersistedOnce(t *testing.T) {
+	recorder := newIntegrationRecorder()
+	favorite := freshBehaviorEvent(99002, 42, 888, "favorite")
+	for range 2 {
+		require.NoError(t, recorder.Process(context.Background(), favorite, MessageMeta{}))
+		assertEventPersistedOnce(t, favorite.EventID)
 	}
+}
 
-	require.NoError(t, recorder.Process(context.Background(), e, MessageMeta{}))
-	require.NoError(t, recorder.Process(context.Background(), e, MessageMeta{}))
-
+func assertEventPersistedOnce(t *testing.T, id int64) {
+	t.Helper()
 	var count uint64
 	err := chEnv.DB.QueryRowContext(context.Background(),
-		"SELECT count() FROM xbh_analytics.behavior_events WHERE event_id = 99002").Scan(&count)
+		"SELECT count() FROM xbh_analytics.behavior_events WHERE event_id = ?", id).Scan(&count)
 	require.NoError(t, err)
 	assert.Equal(t, uint64(1), count)
 }
 
 func TestIntegration_MultipleActions_AllPersisted(t *testing.T) {
 	recorder := newIntegrationRecorder()
-	now := time.Now().UnixMilli()
-	actions := []struct {
-		eventID  int64
-		action   string
-		targetID int64
-	}{
-		{99010, "like", 100},
-		{99011, "favorite", 101},
-		{99012, "comment", 102},
-		{99013, "follow", 200},
-	}
-
-	for _, a := range actions {
-		e := event.BehaviorEvent{
-			EventID: a.eventID, ClientEventID: fmt.Sprintf("integration-%d", a.eventID),
-			SchemaVersion: event.BehaviorSchemaVersion, EventTime: now, ReceivedAt: now,
-			UserID: 50, Action: a.action, TargetID: a.targetID, TargetType: "post", Producer: "test",
-		}
+	for _, e := range []event.BehaviorEvent{
+		freshBehaviorEvent(99010, 50, 100, "like"),
+		freshBehaviorEvent(99011, 50, 101, "favorite"),
+		freshBehaviorEvent(99012, 50, 102, "comment"),
+		freshBehaviorEvent(99013, 50, 200, "follow"),
+	} {
 		require.NoError(t, recorder.Process(context.Background(), e, MessageMeta{}))
 	}
 
