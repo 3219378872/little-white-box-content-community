@@ -4,7 +4,7 @@ layer: evidence
 title: 后端质量审查六项修复与故障回归
 status: active
 owner: agent
-updated_at: 2026-10-06
+updated_at: 2026-12-12
 scope: [static, unit, integration]
 commands:
 - make fmt-check vet lint vulncheck spec-evals-test python-unit
@@ -14,7 +14,7 @@ commands:
 observed_commit: 297bbcbbd82616ac9d58a3a9f76884a5d966c8d1
 result: passed
 artifacts:
-- pkg/interceptor/rpc_logging_test.go
+- https://github.com/3219378872/little-white-box-content-community/blob/297bbcbbd82616ac9d58a3a9f76884a5d966c8d1/pkg/interceptor/rpc_logging_test.go
 - deploy/log_retention_test.go
 - app/assistant/internal/index/history_relay_test.go
 - app/assistant/internal/runtime/delete_history_integration_test.go
