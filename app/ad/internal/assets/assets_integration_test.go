@@ -24,7 +24,6 @@ func TestPrivateObjectRoundTripAndIdempotentDelete(t *testing.T) {
 	storage, err := New(ctx, Config{
 		Endpoint: endpoint, AccessKey: "xbh-media", SecretKey: "xbh-media-secret", Region: "us-east-1",
 		PrivateBucket: "xbh-ad-test-private", PublicBucket: "xbh-ad-test-public",
-		PublicBaseURL: "http://" + endpoint + "/xbh-ad-test-public",
 	})
 	require.NoError(t, err)
 

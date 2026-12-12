@@ -284,18 +284,6 @@ func (s *Redis) ZrevrangeWithScoresByFloatCtx(ctx context.Context, k string, sta
 	return result, nil
 }
 
-// HgetCtx returns one hash field.
-func (s *Redis) HgetCtx(ctx context.Context, k, field string) (string, error) {
-	v, e := s.client.HGet(ctx, k, field).Result()
-	return v, e
-}
-
-// HincrbyCtx increments a hash field and returns the new value.
-func (s *Redis) HincrbyCtx(ctx context.Context, k, field string, n int) (int, error) {
-	v, e := s.client.HIncrBy(ctx, k, field, int64(n)).Result()
-	return int(v), e
-}
-
 // ZscoreByFloatCtx returns a member score without truncation.
 func (s *Redis) ZscoreByFloatCtx(ctx context.Context, key, member string) (float64, error) {
 	value, err := s.client.ZScore(ctx, key, member).Result()

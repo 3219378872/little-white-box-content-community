@@ -207,9 +207,6 @@ func New(conn sqlx.SqlConn) *Store {
 // instance so committed writes wake it immediately.
 func (s *Store) Outbox() *outboxx.SQLStore { return s.outbox }
 
-// Conn 暴露连接给需要只读查询的组件（投放索引重建）。
-func (s *Store) Conn() sqlx.SqlConn { return s.conn }
-
 // splitCSV 拆分逗号分隔的列值并去掉空项。
 func splitCSV(raw string) []string {
 	var out []string

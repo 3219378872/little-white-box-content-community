@@ -69,13 +69,6 @@ func (s *Store) ListSeeds(ctx context.Context, status string, limit int) ([]Seed
 	return rows, err
 }
 
-// ActiveSeeds 返回全部生效种子，供 Router 复核与集合同步。
-func (s *Store) ActiveSeeds(ctx context.Context) ([]Seed, error) {
-	var rows []Seed
-	err := s.conn.QueryRowsCtx(ctx, &rows, `SELECT `+seedColumns+` FROM review_seed WHERE status = ? ORDER BY id`, SeedActive)
-	return rows, err
-}
-
 // SeedStatuses 返回指定种子的权威状态，Router 检索后按此复核（停用后不再命中）。
 func (s *Store) SeedStatuses(ctx context.Context, ids []int64) (map[int64]string, error) {
 	out := map[int64]string{}

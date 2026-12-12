@@ -41,7 +41,6 @@ type Config struct {
 	Region        string
 	PrivateBucket string
 	PublicBucket  string
-	PublicBaseURL string
 }
 
 // Inspected 是上传内容的校验结果。
@@ -89,10 +88,9 @@ func PublicKey(sha string) string { return publicPrefix + strings.ToLower(sha) }
 
 // Storage 封装私有桶与公开桶。
 type Storage struct {
-	cli           *minio.Client
-	private       string
-	public        string
-	publicBaseURL string
+	cli     *minio.Client
+	private string
+	public  string
 }
 
 // New 连接对象存储并确保私有桶与公开桶都存在；两个桶必须不同，未过审素材才不会被公开访问（ADS-015）。
@@ -106,7 +104,7 @@ func New(ctx context.Context, cfg Config) (*Storage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("assets: init client: %w", err)
 	}
-	s := &Storage{cli: cli, private: cfg.PrivateBucket, public: cfg.PublicBucket, publicBaseURL: strings.TrimRight(cfg.PublicBaseURL, "/")}
+	s := &Storage{cli: cli, private: cfg.PrivateBucket, public: cfg.PublicBucket}
 	for _, bucket := range []string{cfg.PrivateBucket, cfg.PublicBucket} {
 		exists, err := cli.BucketExists(ctx, bucket)
 		if err != nil {
@@ -168,9 +166,6 @@ func (s *Storage) Publish(ctx context.Context, privateKey, sha string) error {
 	}
 	return nil
 }
-
-// PublicURL 返回过审素材的公开地址。
-func (s *Storage) PublicURL(sha string) string { return PublicURLFor(s.publicBaseURL, sha) }
 
 // PublicURLFor 便于不持有存储客户端的组件生成公开地址。
 func PublicURLFor(base, sha string) string {

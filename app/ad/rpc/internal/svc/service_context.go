@@ -37,7 +37,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	storage, err := assets.New(context.Background(), assets.Config{
 		Endpoint: c.Assets.Endpoint, AccessKey: c.Assets.AccessKey, SecretKey: c.Assets.SecretKey,
 		UseSSL: c.Assets.UseSSL, Region: c.Assets.Region, PrivateBucket: c.Assets.PrivateBucket,
-		PublicBucket: c.Assets.PublicBucket, PublicBaseURL: c.Assets.PublicBaseURL,
+		PublicBucket: c.Assets.PublicBucket,
 	})
 	if err != nil {
 		panic(fmt.Sprintf("ad rpc asset storage initialization failed: %v", err))
