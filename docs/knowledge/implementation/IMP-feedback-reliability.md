@@ -4,7 +4,7 @@ layer: implementation
 title: 反馈与可靠性实现映射
 status: active
 owner: agent
-updated_at: 2026-09-30
+updated_at: 2026-12-12
 code_paths:
 - pkg/rpcx
 - pkg/httpx
@@ -15,7 +15,6 @@ code_paths:
 - pkg/cachedstore
 - kitex_gen
 - app/recommend/rpc
-- pkg/interceptor
 - app/behavior
 - app/pipeline/behaviorlog
 - app/recommend/mq

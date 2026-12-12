@@ -4,7 +4,7 @@ layer: implementation
 title: Assistant Agent 实现映射
 status: active
 owner: agent
-updated_at: 2026-10-06
+updated_at: 2026-12-12
 code_paths:
 - pkg/rpcx
 - pkg/httpx
@@ -15,7 +15,6 @@ code_paths:
 - pkg/cachedstore
 - kitex_gen
 - app/gateway/internal/handler/assistant
-- pkg/interceptor
 - app/assistant/internal/runtime
 - app/assistant/internal/store
 - app/assistant/internal/lease

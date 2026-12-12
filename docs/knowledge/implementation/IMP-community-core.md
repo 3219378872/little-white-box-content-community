@@ -4,7 +4,7 @@ layer: implementation
 title: 社区核心实现映射
 status: active
 owner: agent
-updated_at: 2026-09-30
+updated_at: 2026-12-12
 code_paths:
 - pkg/rpcx
 - pkg/httpx
@@ -14,7 +14,6 @@ code_paths:
 - pkg/redisstore
 - pkg/cachedstore
 - kitex_gen
-- pkg/interceptor
 - app/content
 - app/interaction
 - app/message
