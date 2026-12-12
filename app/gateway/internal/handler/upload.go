@@ -6,7 +6,6 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 
-	"esx/app/gateway/internal/handler/mediaupload"
 	"esx/app/gateway/internal/logic/ads"
 	"esx/app/gateway/internal/logic/image"
 	media "esx/app/gateway/internal/logic/mediaupload"
@@ -26,20 +25,25 @@ type upload struct {
 // Close the file before removing its temporary form, including on RPC failure.
 func multipartHandler(limit int64, send func(context.Context, *app.RequestContext, upload) (any, error)) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		defer mediaupload.Cleanup(c)
-		file, header, key, err := mediaupload.Bind(c, limit)
+		form, err := readForm(c, limit)
 		if err != nil {
 			httpx.ErrorCtx(ctx, c, err)
 			return
 		}
-		defer cleanupx.Close(logging.WithContext(ctx), "uploaded multipart file", file)
-		resp, err := send(ctx, c, upload{file, header, key})
+		defer cleanupx.Shutdown(logging.WithContext(ctx), "multipart temporary files", form.RemoveAll)
+		u, err := openUpload(form, limit)
+		if err != nil {
+			httpx.ErrorCtx(ctx, c, err)
+			return
+		}
+		defer cleanupx.Close(logging.WithContext(ctx), "uploaded multipart file", u.file)
+		resp, err := send(ctx, c, u)
 		respond(ctx, c, resp, err)
 	}
 }
 
 func UploadImageHandler(s *svc.ServiceContext) app.HandlerFunc {
-	return multipartHandler(mediaupload.ImageLimit, func(ctx context.Context, _ *app.RequestContext, u upload) (any, error) {
+	return multipartHandler(10<<20, func(ctx context.Context, _ *app.RequestContext, u upload) (any, error) {
 		// CORE-023 checks file contents, independent of the declared MIME type.
 		return image.New(ctx, s).UploadImageMultipart(u.file, u.header, u.key)
 	})
@@ -53,13 +57,13 @@ func UploadAdAssetHandler(s *svc.ServiceContext) app.HandlerFunc {
 }
 
 func UploadAudioHandler(s *svc.ServiceContext) app.HandlerFunc {
-	return multipartHandler(mediaupload.AudioLimit, func(ctx context.Context, _ *app.RequestContext, u upload) (any, error) {
+	return multipartHandler(10<<20, func(ctx context.Context, _ *app.RequestContext, u upload) (any, error) {
 		return media.Upload(ctx, s, u.file, u.header.Filename, u.key, true)
 	})
 }
 
 func UploadVideoHandler(s *svc.ServiceContext) app.HandlerFunc {
-	return multipartHandler(mediaupload.VideoLimit, func(ctx context.Context, _ *app.RequestContext, u upload) (any, error) {
+	return multipartHandler(100<<20, func(ctx context.Context, _ *app.RequestContext, u upload) (any, error) {
 		return media.Upload(ctx, s, u.file, u.header.Filename, u.key, false)
 	})
 }
