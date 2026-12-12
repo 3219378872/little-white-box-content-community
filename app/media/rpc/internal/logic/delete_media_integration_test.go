@@ -4,8 +4,10 @@ package logic
 
 import (
 	"context"
+	"encoding/json"
 	pb "esx/kitex_gen/media"
 	"esx/pkg/errx"
+	"esx/pkg/event"
 	"esx/pkg/mqx"
 	"testing"
 
@@ -25,11 +27,22 @@ func TestDeleteMedia_Integration(t *testing.T) {
 		_, err = gl.GetMedia(&pb.GetMediaReq{MediaId: id})
 		assertBizError(t, err, errx.MediaNotFound)
 
-		var count int
-		err = testSvcCtx.Conn.QueryRowCtx(ctx, &count, `SELECT COUNT(*) FROM event_outbox
-			WHERE topic = ? AND message_key <> ''`, mqx.TopicMediaDelete)
+		// 只统计本次媒体的清理事件，原图和缩略图各一条。
+		rows, err := testEnv.DB.QueryContext(ctx, `SELECT payload FROM event_outbox WHERE topic = ? AND message_key <> ''`, mqx.TopicMediaDelete)
 		require.NoError(t, err)
-		require.GreaterOrEqual(t, count, 1, "软删必须同事务写入 event_outbox")
+		defer rows.Close()
+		var keys []string
+		for rows.Next() {
+			var payload []byte
+			var msg event.MediaDeletedEvent
+			require.NoError(t, rows.Scan(&payload))
+			require.NoError(t, json.Unmarshal(payload, &msg))
+			if msg.MediaID == id {
+				keys = append(keys, msg.S3ObjectKey)
+			}
+		}
+		require.NoError(t, rows.Err())
+		require.ElementsMatch(t, []string{"test/obj.jpg", "thumb/test.jpg"}, keys)
 	})
 
 	t.Run("user_id 不匹配返 PermissionDenied", func(t *testing.T) {

@@ -2,7 +2,6 @@ package logic
 
 import (
 	"context"
-	"database/sql"
 	"esx/app/media/rpc/internal/model"
 	"esx/pkg/idempotencyx"
 	"esx/pkg/outboxx"
@@ -13,8 +12,6 @@ import (
 type fakeMediaModel struct {
 	findOneFn   func(ctx context.Context, id int64) (*model.Media, error)
 	findByIdsFn func(ctx context.Context, ids []int64) ([]*model.Media, error)
-	updateFn    func(ctx context.Context, data *model.Media) error
-	insertFn    func(ctx context.Context, data *model.Media) (sql.Result, error)
 	delCacheFn  func(ctx context.Context, id int64) error
 }
 
@@ -30,20 +27,6 @@ func (f *fakeMediaModel) FindByIds(ctx context.Context, ids []int64) ([]*model.M
 		panic("fakeMediaModel: FindByIds not configured")
 	}
 	return f.findByIdsFn(ctx, ids)
-}
-
-func (f *fakeMediaModel) Update(ctx context.Context, data *model.Media) error {
-	if f.updateFn == nil {
-		panic("fakeMediaModel: Update not configured")
-	}
-	return f.updateFn(ctx, data)
-}
-
-func (f *fakeMediaModel) Insert(ctx context.Context, data *model.Media) (sql.Result, error) {
-	if f.insertFn == nil {
-		panic("fakeMediaModel: Insert not configured")
-	}
-	return f.insertFn(ctx, data)
 }
 
 func (f *fakeMediaModel) DelCache(ctx context.Context, id int64) error {

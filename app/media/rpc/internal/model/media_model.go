@@ -43,9 +43,7 @@ type Media struct {
 }
 
 type MediaModel interface {
-	Insert(ctx context.Context, data *Media) (sql.Result, error)
 	FindOne(ctx context.Context, id int64) (*Media, error)
-	Update(ctx context.Context, data *Media) error
 	FindByIds(ctx context.Context, ids []int64) ([]*Media, error)
 	DelCache(ctx context.Context, id int64) error
 }
@@ -84,36 +82,6 @@ func (m *mediaModel) FindByIds(ctx context.Context, ids []int64) ([]*Media, erro
 func (m *mediaModel) DelCache(ctx context.Context, id int64) error {
 	mediaIDKey := fmt.Sprintf("%s%v", cacheMediaIdPrefix, id)
 	return m.DelCacheCtx(ctx, mediaIDKey)
-}
-
-// Keep thumbnail_object_key alongside object_key on both insert and update.
-const mediaWriteColumns = "`user_id`,`file_name`,`original_name`,`file_type`,`mime_type`,`url`,`thumbnail_url`,`storage_type`,`bucket`,`object_key`,`thumbnail_object_key`,`file_size`,`width`,`height`,`duration`,`format`,`bit_rate`,`status`"
-
-// mediaWriteValues 按 mediaWriteColumns 的列顺序返回写入参数。
-func mediaWriteValues(data *Media) []any {
-	return []any{data.UserId, data.FileName, data.OriginalName, data.FileType, data.MimeType,
-		data.Url, data.ThumbnailUrl, data.StorageType, data.Bucket, data.ObjectKey,
-		data.ThumbnailObjectKey, data.FileSize, data.Width, data.Height, data.Duration,
-		data.Format, data.BitRate, data.Status}
-}
-
-// Insert 写入完整列（含 thumbnail_object_key），并清理该 ID 的缓存。
-func (m *mediaModel) Insert(ctx context.Context, data *Media) (sql.Result, error) {
-	values := mediaWriteValues(data)
-	return m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		query := fmt.Sprintf("insert into %s (%s) values (%s)", mediaTable, mediaWriteColumns, strings.TrimSuffix(strings.Repeat("?,", len(values)), ","))
-		return conn.ExecCtx(ctx, query, values...)
-	}, fmt.Sprintf("%s%v", cacheMediaIdPrefix, data.Id))
-}
-
-// Update 按主键更新完整列（含 thumbnail_object_key），并清理该 ID 的缓存。
-func (m *mediaModel) Update(ctx context.Context, data *Media) error {
-	values := append(mediaWriteValues(data), data.Id)
-	_, err := m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		query := fmt.Sprintf("update %s set %s=? where `id`=?", mediaTable, strings.ReplaceAll(mediaWriteColumns, ",", "=?,"))
-		return conn.ExecCtx(ctx, query, values...)
-	}, fmt.Sprintf("%s%v", cacheMediaIdPrefix, data.Id))
-	return err
 }
 
 // FindOne 按主键直查数据库，未找到返回 ErrNotFound。

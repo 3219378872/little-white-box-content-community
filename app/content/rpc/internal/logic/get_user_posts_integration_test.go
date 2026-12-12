@@ -30,15 +30,15 @@ func TestGetUserPosts_SortBy(t *testing.T) {
 
 	// 调整 created_at 与 like_count 以制造可区分顺序
 	now := time.Now()
-	_, err := testSvcCtx.Conn.ExecCtx(ctx,
+	_, err := testEnv.DB.ExecContext(ctx,
 		"UPDATE `post` SET `created_at`=?, `like_count`=? WHERE `id`=?",
 		now.Add(-3*time.Hour), 10, idA)
 	require.NoError(t, err)
-	_, err = testSvcCtx.Conn.ExecCtx(ctx,
+	_, err = testEnv.DB.ExecContext(ctx,
 		"UPDATE `post` SET `created_at`=?, `like_count`=? WHERE `id`=?",
 		now.Add(-2*time.Hour), 50, idB)
 	require.NoError(t, err)
-	_, err = testSvcCtx.Conn.ExecCtx(ctx,
+	_, err = testEnv.DB.ExecContext(ctx,
 		"UPDATE `post` SET `created_at`=?, `like_count`=? WHERE `id`=?",
 		now.Add(-1*time.Hour), 0, idC)
 	require.NoError(t, err)

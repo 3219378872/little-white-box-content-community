@@ -56,7 +56,6 @@ type NegativeFeedback interface {
 // ServiceContext 持有 Feed RPC 的存储与下游依赖；Now 可在测试中替换以控制游标过期。
 type ServiceContext struct {
 	Config           config.Config
-	Conn             sqlx.SqlConn
 	Redis            *redis.Redis
 	InboxModel       InboxModel
 	OutboxModel      OutboxModel
@@ -78,7 +77,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	newClient := rpcx.AuthenticatedClients(c.InternalSecret)
 	return &ServiceContext{
 		Config:           c,
-		Conn:             conn,
 		Redis:            rds,
 		InboxModel:       model.NewFeedInboxModel(conn),
 		OutboxModel:      model.NewFeedOutboxModel(conn),

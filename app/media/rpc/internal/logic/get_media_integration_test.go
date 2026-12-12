@@ -8,6 +8,8 @@ import (
 	"esx/app/media/rpc/internal/model"
 	pb "esx/kitex_gen/media"
 	"esx/pkg/errx"
+	"esx/pkg/idempotencyx"
+	"esx/pkg/util"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,20 +18,25 @@ import (
 
 func insertTestMedia(t *testing.T, userId, status int64) int64 {
 	t.Helper()
+	id, err := util.NextID()
+	require.NoError(t, err)
 	row := &model.Media{
-		UserId:      userId,
-		FileName:    "test.jpg",
-		FileType:    "image",
-		Url:         "http://example.com/test.jpg",
-		StorageType: 3,
-		Status:      status,
-		ObjectKey:   sql.NullString{String: "test/obj.jpg", Valid: true},
-		Bucket:      sql.NullString{String: "xbh-media-test", Valid: true},
+		Id:                 id,
+		ThumbnailObjectKey: sql.NullString{String: "thumb/test.jpg", Valid: true},
+		FileSize:           123,
+		UserId:             userId,
+		FileName:           "test.jpg",
+		FileType:           "image",
+		Url:                "http://example.com/test.jpg",
+		StorageType:        3,
+		Status:             status,
+		ObjectKey:          sql.NullString{String: "test/obj.jpg", Valid: true},
+		Bucket:             sql.NullString{String: "xbh-media-test", Valid: true},
 	}
-	res, err := testSvcCtx.MediaModel.Insert(context.Background(), row)
+	result, err := testSvcCtx.MediaCommandModel.CreateMedia(t.Context(), row, idempotencyx.IdempotencyRecord{})
 	require.NoError(t, err)
-	id, err := res.LastInsertId()
-	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Equal(t, id, result.MediaID)
 	return id
 }
 
@@ -65,15 +72,11 @@ func TestGetMedia_Integration(t *testing.T) {
 	})
 }
 
-func TestMediaModelWritesThumbnailObjectKey(t *testing.T) {
+func TestCreateMediaPersistsObjectKeys(t *testing.T) {
 	id := insertTestMedia(t, 1080, 1)
-	row, err := testSvcCtx.MediaModel.FindOne(context.Background(), id)
+	stored, err := testSvcCtx.MediaModel.FindOne(t.Context(), id)
 	require.NoError(t, err)
-	row.ThumbnailObjectKey = sql.NullString{String: "thumb/changed.jpg", Valid: true}
-	row.FileSize = 123
-	require.NoError(t, testSvcCtx.MediaModel.Update(context.Background(), row))
-	stored, err := testSvcCtx.MediaModel.FindOne(context.Background(), id)
-	require.NoError(t, err)
-	require.Equal(t, row.ThumbnailObjectKey, stored.ThumbnailObjectKey)
+	require.Equal(t, sql.NullString{String: "test/obj.jpg", Valid: true}, stored.ObjectKey)
+	require.Equal(t, sql.NullString{String: "thumb/test.jpg", Valid: true}, stored.ThumbnailObjectKey)
 	require.Equal(t, int64(123), stored.FileSize)
 }

@@ -57,7 +57,7 @@ func TestMain(m *testing.M) {
 func truncateAll() {
 	tables := []string{"post_tag", "comment", "post", "tag"}
 	for _, table := range tables {
-		if _, err := testSvcCtx.Conn.ExecCtx(context.Background(), "DELETE FROM `"+table+"`"); err != nil {
+		if _, err := testEnv.DB.ExecContext(context.Background(), "DELETE FROM `"+table+"`"); err != nil {
 			fmt.Fprintf(os.Stderr, "truncate %s 失败: %v\n", table, err)
 			os.Exit(1)
 		}
@@ -75,7 +75,7 @@ func seedTags() {
 	}
 	for _, s := range seeds {
 		id, _ := util.NextID()
-		_, err := testSvcCtx.Conn.ExecCtx(context.Background(),
+		_, err := testEnv.DB.ExecContext(context.Background(),
 			"INSERT INTO `tag` (`id`, `name`, `post_count`, `status`) VALUES (?, ?, ?, 1)",
 			id, s.name, s.postCount,
 		)

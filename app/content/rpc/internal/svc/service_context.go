@@ -24,7 +24,6 @@ import (
 type ServiceContext struct {
 	Config              config.Config
 	DB                  *sql.DB
-	Conn                sqlx.SqlConn
 	PostModel           model2.PostModel
 	CommentModel        model2.CommentModel
 	CommentCommandModel model2.CommentCommandModel
@@ -91,7 +90,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{
 		Config:              c,
 		DB:                  db,
-		Conn:                conn,
 		PostModel:           postModel,
 		CommentModel:        model2.NewCommentModel(conn, cacheConf),
 		CommentCommandModel: model2.NewCommentCommandModel(conn, outboxStore),

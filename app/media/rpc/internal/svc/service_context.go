@@ -20,7 +20,6 @@ import (
 // ServiceContext 持有媒体 RPC 的存储、对象存储与 outbox 投递依赖。
 type ServiceContext struct {
 	Config            config.Config
-	Conn              sqlx.SqlConn
 	DB                *sql.DB
 	MediaModel        model.MediaModel
 	MediaCommandModel model.MediaCommandModel
@@ -79,7 +78,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	return &ServiceContext{
 		Config:            c,
-		Conn:              conn,
 		DB:                db,
 		MediaModel:        model.NewMediaModel(conn, cacheConf),
 		MediaCommandModel: model.NewMediaCommandModel(conn, outboxStore),

@@ -49,7 +49,6 @@ type UserService interface {
 // ServiceContext holds message storage and downstream services.
 type ServiceContext struct {
 	Config              config.Config
-	Conn                sqlx.SqlConn
 	ConversationModel   ConversationModel
 	MessageModel        MessageModel
 	MessageCommandModel MessageCommandModel
@@ -77,7 +76,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	return &ServiceContext{
 		Config:              c,
-		Conn:                conn,
 		ConversationModel:   model2.NewConversationModel(conn),
 		MessageModel:        model2.NewMessageModel(conn),
 		MessageCommandModel: model2.NewMessageCommandModel(conn),
