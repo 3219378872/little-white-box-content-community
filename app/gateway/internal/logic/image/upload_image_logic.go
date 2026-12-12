@@ -15,11 +15,6 @@ import (
 
 const chunkSize = 1 << 20 // 1 MB per chunk
 
-// UploadImage 保留原签名以保证 types 匹配（实际入口走 UploadImageMultipart）。
-func (l *Logic) UploadImage(_ *types.UploadImageReq) (*types.UploadImageResp, error) {
-	return nil, errx.NewWithCode(errx.ParamError)
-}
-
 // UploadImageMultipart 从 handler 接收 multipart 文件，分块 streaming 到 Media RPC。
 // idempotencyKey 为可选的客户端幂等键（CORE-050）。
 func (l *Logic) UploadImageMultipart(file multipart.File, header *multipart.FileHeader, idempotencyKey string) (*types.UploadImageResp, error) {

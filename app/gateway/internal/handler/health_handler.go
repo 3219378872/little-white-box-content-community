@@ -1,31 +1,17 @@
 package handler
 
 import (
-	"context"
-
 	"github.com/cloudwego/hertz/pkg/app"
 
 	"esx/app/gateway/internal/logic"
 	"esx/app/gateway/internal/svc"
-	"esx/app/gateway/internal/types"
-	"esx/pkg/httpx"
 )
 
-// 健康检查
-func HealthHandler(svcCtx *svc.ServiceContext) app.HandlerFunc {
-	return func(ctx context.Context, c *app.RequestContext) {
-		var req types.HealthReq
-		if err := httpx.Parse(c, &req); err != nil {
-			httpx.ErrorCtx(ctx, c, err)
-			return
-		}
+func HealthHandler(s *svc.ServiceContext) app.HandlerFunc {
+	return bindJSON(s, logic.New, (*logic.Logic).Health)
+}
 
-		l := logic.New(ctx, svcCtx)
-		resp, err := l.Health(&req)
-		if err != nil {
-			httpx.ErrorCtx(ctx, c, err)
-		} else {
-			httpx.OkJsonCtx(ctx, c, resp)
-		}
-	}
+// Readiness deliberately skips request binding and always checks dependencies.
+func HealthReadyHandler(s *svc.ServiceContext) app.HandlerFunc {
+	return noParams(s, logic.New, (*logic.Logic).HealthReady)
 }

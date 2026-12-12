@@ -7,7 +7,8 @@ API/RPC/数据/安全/运维/测试的按需入口。
 
 - Gateway 负责 HTTP 参数绑定、鉴权中间件与 RPC 编排；Logic 负责业务流程。
 - 修改 `app/gateway/openapi.yaml` 后运行 `make generate`；DTO 与路由为生成文件，
-  普通 Handler 手写维护。生成器不会覆盖业务 Handler。
+  普通请求通过共享 Handler 绑定参数、调用对应领域的 Logic 方法并返回结果。上传、SSE 和健康检查
+  保留专用入口。Logic 在每次请求时创建，同领域的方法共用该类型，不跨请求复用实例。
 - 用户输入经 `pkg/validator` 或 API 声明校验；响应不暴露内部堆栈、secret 或数据库细节。
 
 ## RPC 开发

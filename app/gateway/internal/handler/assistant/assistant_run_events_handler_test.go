@@ -17,7 +17,6 @@ import (
 	"github.com/cloudwego/kitex/pkg/streaming"
 
 	"esx/app/assistant/rpc/assistantservice"
-	"esx/app/gateway/internal/httpxconfig"
 	"esx/app/gateway/internal/svc"
 	assistantpb "esx/kitex_gen/assistant"
 	"esx/pkg/errx"
@@ -155,7 +154,6 @@ func invokeFailedRunService(service *failedRunService) *httptest.ResponseRecorde
 	return rec
 }
 func TestAssistantRunEventsHandlerPreservesInitialErrors(t *testing.T) {
-	httpxconfig.ConfigureErrors()
 	for _, tc := range []struct {
 		name     string
 		failure  error

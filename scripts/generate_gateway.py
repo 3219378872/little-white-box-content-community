@@ -69,29 +69,57 @@ def generate():
             ids.add(name)
             group = operation['x-handler-group']
             operations.append((path, method, operation, group))
-    groups = sorted({g for _, _, _, g in operations if g})
-    lines = [HEADER, 'package handler\n\nimport (\n', '\t"esx/app/gateway/internal/svc"\n', '\t"esx/pkg/httpx"\n', '\t"github.com/cloudwego/hertz/pkg/app/server"\n']
-    lines += [f'\t{g.replace("_", "")} "esx/app/gateway/internal/handler/{g}"\n' for g in groups]
-    lines += [')\n\nfunc RegisterHandlers(server *server.Hertz, serverCtx *svc.ServiceContext) {\n']
+    imports = {}
+    lines = [
+        'func RegisterHandlers(server *server.Hertz, serverCtx *svc.ServiceContext) {\n',
+        '\tconf := serverCtx.Config.RestConf\n',
+        '\tstandard := httpx.RoutePolicy(conf.Timeout, conf.MaxBytes, false)\n',
+    ]
     for path, method, operation, group in operations:
+        name = operation['operationId']
         content = operation.get('requestBody', {}).get('content', {})
-        special = operation.get('x-sse') or 'multipart/form-data' in content
-        timeout = str(operation['x-timeout-ms']) if special else 'serverCtx.Config.RestConf.Timeout'
-        limit = str(operation['x-max-body-bytes']) if special else 'serverCtx.Config.RestConf.MaxBytes'
-        chain = [f'httpx.RoutePolicy({timeout}, {limit}, {str(operation.get("x-sse", False)).lower()})']
+        sse = operation.get('x-sse', False)
+        special = sse or 'multipart/form-data' in content
+        if special:
+            timeout = operation['x-timeout-ms']
+            limit = operation['x-max-body-bytes']
+            policy = f'httpx.RoutePolicy({timeout}, {limit}, {str(sse).lower()})'
+        else:
+            policy = 'standard'
+        chain = [policy]
         if operation.get('x-optional-auth'):
             chain.append('serverCtx.OptionalAuth')
         elif operation.get('security'):
             chain.append('serverCtx.RequiredAuth')
         if operation.get('x-accepted'):
             chain.append('serverCtx.BehaviorAccepted')
-        prefix = group.replace('_', '') + '.' if group else ''
-        chain.append(f'{prefix}{operation["operationId"]}Handler(serverCtx)')
+        alias = group.replace('_', '')
+        if sse:
+            imports[f'{alias}handler'] = f'handler/{group}'
+            handler = f'{alias}handler.{name}Handler(serverCtx)'
+        elif special or not group:
+            # Multipart and health checks have their own request binding policies.
+            handler = f'{name}Handler(serverCtx)'
+        else:
+            imports[alias] = f'logic/{group}'
+            req, resp = operation['x-request-type'], operation['x-response-type']
+            adapter = f'bindJSON[types.{req}, types.{resp}]' if req else f'noParams[types.{resp}]'
+            handler = f'{adapter}(serverCtx, {alias}.New, (*{alias}.Logic).{name})'
+        chain.append(handler)
         hertzpath = re.sub(r'\{(\w+)\}', r':\1', path)
         lines.append(f'\tserver.{method.upper()}("{hertzpath}", {", ".join(chain)})\n')
     lines.append('}\n')
     routes = ROOT / 'app/gateway/internal/handler/routes.go'
-    routes.write_text(''.join(lines))
+    header = [
+        HEADER, 'package handler\n\nimport (\n',
+        '\t"github.com/cloudwego/hertz/pkg/app/server"\n\n',
+        '\t"esx/app/gateway/internal/svc"\n',
+        '\t"esx/app/gateway/internal/types"\n',
+        '\t"esx/pkg/httpx"\n',
+    ]
+    for alias, package in sorted(imports.items()):
+        header.append(f'\t{alias} "esx/app/gateway/internal/{package}"\n')
+    routes.write_text(''.join(header + [')\n\n'] + lines))
     subprocess.run(['gofmt', '-w', str(output), str(routes)], check=True)
     print(f'Generated {len(ids)} Hertz routes and {len(schemas)-1} DTOs')
 

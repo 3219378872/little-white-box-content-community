@@ -3,107 +3,110 @@
 package handler
 
 import (
-	ads "esx/app/gateway/internal/handler/ads"
-	assistant "esx/app/gateway/internal/handler/assistant"
-	behavior "esx/app/gateway/internal/handler/behavior"
-	comment "esx/app/gateway/internal/handler/comment"
-	feed "esx/app/gateway/internal/handler/feed"
-	image "esx/app/gateway/internal/handler/image"
-	likefavorite "esx/app/gateway/internal/handler/like_favorite"
-	login "esx/app/gateway/internal/handler/login"
-	media "esx/app/gateway/internal/handler/media"
-	message "esx/app/gateway/internal/handler/message"
-	posts "esx/app/gateway/internal/handler/posts"
-	review "esx/app/gateway/internal/handler/review"
-	search "esx/app/gateway/internal/handler/search"
-	user "esx/app/gateway/internal/handler/user"
-	"esx/app/gateway/internal/svc"
-	"esx/pkg/httpx"
 	"github.com/cloudwego/hertz/pkg/app/server"
+
+	assistanthandler "esx/app/gateway/internal/handler/assistant"
+	ads "esx/app/gateway/internal/logic/ads"
+	assistant "esx/app/gateway/internal/logic/assistant"
+	behavior "esx/app/gateway/internal/logic/behavior"
+	comment "esx/app/gateway/internal/logic/comment"
+	feed "esx/app/gateway/internal/logic/feed"
+	likefavorite "esx/app/gateway/internal/logic/like_favorite"
+	login "esx/app/gateway/internal/logic/login"
+	message "esx/app/gateway/internal/logic/message"
+	posts "esx/app/gateway/internal/logic/posts"
+	review "esx/app/gateway/internal/logic/review"
+	search "esx/app/gateway/internal/logic/search"
+	user "esx/app/gateway/internal/logic/user"
+	"esx/app/gateway/internal/svc"
+	"esx/app/gateway/internal/types"
+	"esx/pkg/httpx"
 )
 
 func RegisterHandlers(server *server.Hertz, serverCtx *svc.ServiceContext) {
-	server.GET("/api/v1/health", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), HealthHandler(serverCtx))
-	server.GET("/api/v1/health/ready", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), HealthReadyHandler(serverCtx))
-	server.GET("/api/v1/posts", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, posts.GetPostListHandler(serverCtx))
-	server.GET("/api/v1/post/:postId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, posts.GetPostHandler(serverCtx))
-	server.POST("/api/v1/auth/register", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), login.RegisterHandler(serverCtx))
-	server.POST("/api/v1/auth/login", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), login.LoginHandler(serverCtx))
-	server.POST("/api/v1/auth/verify-code", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), login.SendVerifyCodeHandler(serverCtx))
-	server.POST("/api/v1/auth/refresh", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), login.RefreshTokenHandler(serverCtx))
-	server.GET("/api/v1/user/:userId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, user.GetUserHandler(serverCtx))
-	server.GET("/api/v1/users/:userId/posts", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, user.GetUserPostsHandler(serverCtx))
-	server.GET("/api/v1/users/:userId/favorites", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, user.GetUserFavoritesHandler(serverCtx))
-	server.PUT("/api/v1/user/profile", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, user.UpdateProfileHandler(serverCtx))
-	server.POST("/api/v1/user/follow", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, user.FollowHandler(serverCtx))
-	server.DELETE("/api/v1/user/follow", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, user.UnfollowHandler(serverCtx))
-	server.POST("/api/v2/post", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, posts.CreatePostV2Handler(serverCtx))
-	server.PUT("/api/v2/post/:postId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, posts.UpdatePostV2Handler(serverCtx))
-	server.DELETE("/api/v2/post/:postId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, posts.DeletePostV2Handler(serverCtx))
-	server.GET("/api/v1/comments/:postId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, comment.GetCommentListHandler(serverCtx))
-	server.GET("/api/v1/comments/:commentId/replies", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, comment.GetCommentRepliesHandler(serverCtx))
-	server.POST("/api/v1/comment", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, comment.CreateCommentHandler(serverCtx))
-	server.DELETE("/api/v1/comment/:commentId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, comment.DeleteCommentHandler(serverCtx))
-	server.POST("/api/v1/like", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, likefavorite.LikeHandler(serverCtx))
-	server.DELETE("/api/v1/like", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, likefavorite.UnlikeHandler(serverCtx))
-	server.POST("/api/v1/favorite", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, likefavorite.FavoriteHandler(serverCtx))
-	server.DELETE("/api/v1/favorite", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, likefavorite.UnfavoriteHandler(serverCtx))
-	server.POST("/api/v1/media/image", httpx.RoutePolicy(120000, 11534336, false), serverCtx.RequiredAuth, image.UploadImageHandler(serverCtx))
-	server.POST("/api/v1/media/video", httpx.RoutePolicy(300000, 105906176, false), serverCtx.RequiredAuth, media.UploadVideoHandler(serverCtx))
-	server.POST("/api/v1/media/audio", httpx.RoutePolicy(300000, 11534336, false), serverCtx.RequiredAuth, media.UploadAudioHandler(serverCtx))
-	server.POST("/api/v2/behavior/events", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, serverCtx.BehaviorAccepted, behavior.RecordBehaviorEventsHandler(serverCtx))
-	server.GET("/api/v2/feed/follow", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, feed.GetFollowFeedHandler(serverCtx))
-	server.GET("/api/v2/feed/recommend", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, feed.GetRecommendFeedHandler(serverCtx))
-	server.GET("/api/v2/search", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), search.SearchHandler(serverCtx))
-	server.GET("/api/v2/search/users", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), search.SearchUsersHandler(serverCtx))
-	server.GET("/api/v2/search/tags", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), search.SearchTagsHandler(serverCtx))
-	server.GET("/api/v2/messages/conversations", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, message.GetConversationsHandler(serverCtx))
-	server.GET("/api/v2/messages/conversations/:id", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, message.GetMessagesHandler(serverCtx))
-	server.POST("/api/v2/messages", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, message.SendMessageHandler(serverCtx))
-	server.POST("/api/v2/messages/conversations/:id/read", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, message.MarkConversationReadHandler(serverCtx))
-	server.GET("/api/v2/messages/unread", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, message.GetUnreadSummaryHandler(serverCtx))
-	server.GET("/api/v2/assistant/runs/:id/events", httpx.RoutePolicy(0, 10485760, true), serverCtx.RequiredAuth, assistant.AssistantRunEventsHandler(serverCtx))
-	server.GET("/api/v2/assistant/consent", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.GetAgentConsentHandler(serverCtx))
-	server.POST("/api/v2/assistant/consent", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.SetAgentConsentHandler(serverCtx))
-	server.GET("/api/v2/assistant/thread", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.GetAssistantThreadHandler(serverCtx))
-	server.GET("/api/v2/assistant/messages", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.ListAssistantMessagesHandler(serverCtx))
-	server.POST("/api/v2/assistant/messages", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.PostAssistantMessageHandler(serverCtx))
-	server.POST("/api/v2/assistant/thread/read", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.MarkAssistantThreadReadHandler(serverCtx))
-	server.DELETE("/api/v2/assistant/history", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.DeleteAssistantHistoryHandler(serverCtx))
-	server.POST("/api/v2/assistant/runs/:id/cancel", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.CancelAssistantRunHandler(serverCtx))
-	server.POST("/api/v2/assistant/runs/:id/confirm", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.ConfirmAssistantRunHandler(serverCtx))
-	server.POST("/api/v2/assistant/runs/:id/answers", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.AnswerAssistantQuestionsHandler(serverCtx))
-	server.GET("/api/v2/assistant/memory", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.ListAssistantMemoryHandler(serverCtx))
-	server.POST("/api/v2/assistant/memory", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.AddAssistantMemoryHandler(serverCtx))
-	server.PATCH("/api/v2/assistant/memory/:id", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.ReplaceAssistantMemoryHandler(serverCtx))
-	server.DELETE("/api/v2/assistant/memory/:id", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.RemoveAssistantMemoryHandler(serverCtx))
-	server.POST("/api/v2/assistant/memory/batch", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.BatchAssistantMemoryHandler(serverCtx))
-	server.POST("/api/v2/assistant/memory/changes/:id/undo", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.UndoAssistantMemoryChangeHandler(serverCtx))
-	server.POST("/api/v2/assistant/recommend/feedback", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, assistant.SubmitAssistantRecommendFeedbackHandler(serverCtx))
-	server.GET("/api/v2/me/personalization", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, user.GetPersonalizationPreferenceHandler(serverCtx))
-	server.PUT("/api/v2/me/personalization", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, user.SetPersonalizationPreferenceHandler(serverCtx))
-	server.GET("/api/v2/ads/advertiser", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.GetMyAdvertiserHandler(serverCtx))
-	server.PUT("/api/v2/ads/advertiser", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.ApplyAdvertiserHandler(serverCtx))
-	server.POST("/api/v2/ads/advertiser/qualifications", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.AddAdQualificationHandler(serverCtx))
-	server.POST("/api/v2/ads/assets/:kind", httpx.RoutePolicy(60000, 3145728, false), serverCtx.RequiredAuth, ads.UploadAdAssetHandler(serverCtx))
-	server.GET("/api/v2/ads/assets/:assetId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.GetAdAssetHandler(serverCtx))
-	server.GET("/api/v2/ads/policies", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.ListAdPoliciesHandler(serverCtx))
-	server.GET("/api/v2/ads", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.ListAdsHandler(serverCtx))
-	server.POST("/api/v2/ads", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.CreateAdHandler(serverCtx))
-	server.GET("/api/v2/ads/:adId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.GetAdHandler(serverCtx))
-	server.PUT("/api/v2/ads/:adId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.UpdateAdHandler(serverCtx))
-	server.POST("/api/v2/ads/:adId/hide", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, ads.HideAdHandler(serverCtx))
-	server.POST("/api/v2/ads/:adId/report", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.OptionalAuth, ads.ReportAdHandler(serverCtx))
-	server.POST("/api/v2/ads/:adId/appeal", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, ads.AppealAdHandler(serverCtx))
-	server.GET("/api/v2/review/me", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.GetReviewerProfileHandler(serverCtx))
-	server.GET("/api/v2/review/queue", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.GetReviewQueueHandler(serverCtx))
-	server.POST("/api/v2/review/tasks/claim", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.ClaimReviewTaskHandler(serverCtx))
-	server.GET("/api/v2/review/tasks/:taskId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.GetReviewTaskHandler(serverCtx))
-	server.POST("/api/v2/review/tasks/:taskId/renew", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.RenewReviewTaskHandler(serverCtx))
-	server.POST("/api/v2/review/tasks/:taskId/release", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.ReleaseReviewTaskHandler(serverCtx))
-	server.POST("/api/v2/review/tasks/:taskId/decision", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.SubmitReviewDecisionHandler(serverCtx))
-	server.GET("/api/v2/review/tasks/:taskId/media/:mediaId", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.GetReviewEvidenceMediaHandler(serverCtx))
-	server.GET("/api/v2/review/seeds", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.ListReviewSeedsHandler(serverCtx))
-	server.POST("/api/v2/review/seeds/:seedId/confirm", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.ConfirmReviewSeedHandler(serverCtx))
-	server.POST("/api/v2/review/seeds/:seedId/retire", httpx.RoutePolicy(serverCtx.Config.RestConf.Timeout, serverCtx.Config.RestConf.MaxBytes, false), serverCtx.RequiredAuth, review.RetireReviewSeedHandler(serverCtx))
+	conf := serverCtx.Config.RestConf
+	standard := httpx.RoutePolicy(conf.Timeout, conf.MaxBytes, false)
+	server.GET("/api/v1/health", standard, HealthHandler(serverCtx))
+	server.GET("/api/v1/health/ready", standard, HealthReadyHandler(serverCtx))
+	server.GET("/api/v1/posts", standard, serverCtx.OptionalAuth, bindJSON[types.GetPostListReq, types.GetPostListResp](serverCtx, posts.New, (*posts.Logic).GetPostList))
+	server.GET("/api/v1/post/:postId", standard, serverCtx.OptionalAuth, bindJSON[types.GetPostReq, types.GetPostResp](serverCtx, posts.New, (*posts.Logic).GetPost))
+	server.POST("/api/v1/auth/register", standard, bindJSON[types.RegisterReq, types.RegisterResp](serverCtx, login.New, (*login.Logic).Register))
+	server.POST("/api/v1/auth/login", standard, bindJSON[types.LoginReq, types.LoginResp](serverCtx, login.New, (*login.Logic).Login))
+	server.POST("/api/v1/auth/verify-code", standard, bindJSON[types.SendVerifyCodeReq, types.SendVerifyCodeResp](serverCtx, login.New, (*login.Logic).SendVerifyCode))
+	server.POST("/api/v1/auth/refresh", standard, bindJSON[types.RefreshTokenReq, types.RefreshTokenResp](serverCtx, login.New, (*login.Logic).RefreshToken))
+	server.GET("/api/v1/user/:userId", standard, serverCtx.OptionalAuth, bindJSON[types.GetUserReq, types.GetUserResp](serverCtx, user.New, (*user.Logic).GetUser))
+	server.GET("/api/v1/users/:userId/posts", standard, serverCtx.OptionalAuth, bindJSON[types.GetUserPostsReq, types.GetPostListResp](serverCtx, user.New, (*user.Logic).GetUserPosts))
+	server.GET("/api/v1/users/:userId/favorites", standard, serverCtx.OptionalAuth, bindJSON[types.GetUserFavoritesReq, types.GetPostListResp](serverCtx, user.New, (*user.Logic).GetUserFavorites))
+	server.PUT("/api/v1/user/profile", standard, serverCtx.RequiredAuth, bindJSON[types.UpdateProfileReq, types.UpdateProfileResp](serverCtx, user.New, (*user.Logic).UpdateProfile))
+	server.POST("/api/v1/user/follow", standard, serverCtx.RequiredAuth, bindJSON[types.FollowReq, types.FollowResp](serverCtx, user.New, (*user.Logic).Follow))
+	server.DELETE("/api/v1/user/follow", standard, serverCtx.RequiredAuth, bindJSON[types.UnfollowReq, types.UnfollowResp](serverCtx, user.New, (*user.Logic).Unfollow))
+	server.POST("/api/v2/post", standard, serverCtx.RequiredAuth, bindJSON[types.CreatePostReq, types.CreatePostResp](serverCtx, posts.New, (*posts.Logic).CreatePostV2))
+	server.PUT("/api/v2/post/:postId", standard, serverCtx.RequiredAuth, bindJSON[types.UpdatePostV2Req, types.UpdatePostResp](serverCtx, posts.New, (*posts.Logic).UpdatePostV2))
+	server.DELETE("/api/v2/post/:postId", standard, serverCtx.RequiredAuth, bindJSON[types.DeletePostV2Req, types.DeletePostResp](serverCtx, posts.New, (*posts.Logic).DeletePostV2))
+	server.GET("/api/v1/comments/:postId", standard, serverCtx.OptionalAuth, bindJSON[types.GetCommentListReq, types.GetCommentListResp](serverCtx, comment.New, (*comment.Logic).GetCommentList))
+	server.GET("/api/v1/comments/:commentId/replies", standard, serverCtx.OptionalAuth, bindJSON[types.GetCommentRepliesReq, types.GetCommentRepliesResp](serverCtx, comment.New, (*comment.Logic).GetCommentReplies))
+	server.POST("/api/v1/comment", standard, serverCtx.RequiredAuth, bindJSON[types.CreateCommentReq, types.CreateCommentResp](serverCtx, comment.New, (*comment.Logic).CreateComment))
+	server.DELETE("/api/v1/comment/:commentId", standard, serverCtx.RequiredAuth, bindJSON[types.DeleteCommentReq, types.DeleteCommentResp](serverCtx, comment.New, (*comment.Logic).DeleteComment))
+	server.POST("/api/v1/like", standard, serverCtx.RequiredAuth, bindJSON[types.LikeReq, types.LikeResp](serverCtx, likefavorite.New, (*likefavorite.Logic).Like))
+	server.DELETE("/api/v1/like", standard, serverCtx.RequiredAuth, bindJSON[types.UnlikeReq, types.UnlikeResp](serverCtx, likefavorite.New, (*likefavorite.Logic).Unlike))
+	server.POST("/api/v1/favorite", standard, serverCtx.RequiredAuth, bindJSON[types.FavoriteReq, types.FavoriteResp](serverCtx, likefavorite.New, (*likefavorite.Logic).Favorite))
+	server.DELETE("/api/v1/favorite", standard, serverCtx.RequiredAuth, bindJSON[types.UnfavoriteReq, types.UnfavoriteResp](serverCtx, likefavorite.New, (*likefavorite.Logic).Unfavorite))
+	server.POST("/api/v1/media/image", httpx.RoutePolicy(120000, 11534336, false), serverCtx.RequiredAuth, UploadImageHandler(serverCtx))
+	server.POST("/api/v1/media/video", httpx.RoutePolicy(300000, 105906176, false), serverCtx.RequiredAuth, UploadVideoHandler(serverCtx))
+	server.POST("/api/v1/media/audio", httpx.RoutePolicy(300000, 11534336, false), serverCtx.RequiredAuth, UploadAudioHandler(serverCtx))
+	server.POST("/api/v2/behavior/events", standard, serverCtx.OptionalAuth, serverCtx.BehaviorAccepted, bindJSON[types.RecordBehaviorEventsReq, types.RecordBehaviorEventsResp](serverCtx, behavior.New, (*behavior.Logic).RecordBehaviorEvents))
+	server.GET("/api/v2/feed/follow", standard, serverCtx.RequiredAuth, bindJSON[types.GetFollowFeedReq, types.GetFollowFeedResp](serverCtx, feed.New, (*feed.Logic).GetFollowFeed))
+	server.GET("/api/v2/feed/recommend", standard, serverCtx.OptionalAuth, bindJSON[types.GetRecommendFeedReq, types.GetRecommendFeedResp](serverCtx, feed.New, (*feed.Logic).GetRecommendFeed))
+	server.GET("/api/v2/search", standard, bindJSON[types.SearchReq, types.SearchResp](serverCtx, search.New, (*search.Logic).Search))
+	server.GET("/api/v2/search/users", standard, bindJSON[types.SearchUsersReq, types.SearchUsersResp](serverCtx, search.New, (*search.Logic).SearchUsers))
+	server.GET("/api/v2/search/tags", standard, bindJSON[types.SearchTagsReq, types.SearchTagsResp](serverCtx, search.New, (*search.Logic).SearchTags))
+	server.GET("/api/v2/messages/conversations", standard, serverCtx.RequiredAuth, bindJSON[types.GetConversationsReq, types.GetConversationsResp](serverCtx, message.New, (*message.Logic).GetConversations))
+	server.GET("/api/v2/messages/conversations/:id", standard, serverCtx.RequiredAuth, bindJSON[types.GetMessagesReq, types.GetMessagesResp](serverCtx, message.New, (*message.Logic).GetMessages))
+	server.POST("/api/v2/messages", standard, serverCtx.RequiredAuth, bindJSON[types.SendMessageReq, types.SendMessageResp](serverCtx, message.New, (*message.Logic).SendMessage))
+	server.POST("/api/v2/messages/conversations/:id/read", standard, serverCtx.RequiredAuth, bindJSON[types.MarkConversationReadReq, types.MarkConversationReadResp](serverCtx, message.New, (*message.Logic).MarkConversationRead))
+	server.GET("/api/v2/messages/unread", standard, serverCtx.RequiredAuth, noParams[types.GetUnreadSummaryResp](serverCtx, message.New, (*message.Logic).GetUnreadSummary))
+	server.GET("/api/v2/assistant/runs/:id/events", httpx.RoutePolicy(0, 10485760, true), serverCtx.RequiredAuth, assistanthandler.AssistantRunEventsHandler(serverCtx))
+	server.GET("/api/v2/assistant/consent", standard, serverCtx.RequiredAuth, noParams[types.GetAgentConsentResp](serverCtx, assistant.New, (*assistant.Logic).GetAgentConsent))
+	server.POST("/api/v2/assistant/consent", standard, serverCtx.RequiredAuth, bindJSON[types.SetAgentConsentReq, types.SetAgentConsentResp](serverCtx, assistant.New, (*assistant.Logic).SetAgentConsent))
+	server.GET("/api/v2/assistant/thread", standard, serverCtx.RequiredAuth, noParams[types.GetAssistantThreadResp](serverCtx, assistant.New, (*assistant.Logic).GetAssistantThread))
+	server.GET("/api/v2/assistant/messages", standard, serverCtx.RequiredAuth, bindJSON[types.ListAssistantMessagesReq, types.ListAssistantMessagesResp](serverCtx, assistant.New, (*assistant.Logic).ListAssistantMessages))
+	server.POST("/api/v2/assistant/messages", standard, serverCtx.RequiredAuth, bindJSON[types.PostAssistantMessageReq, types.PostAssistantMessageResp](serverCtx, assistant.New, (*assistant.Logic).PostAssistantMessage))
+	server.POST("/api/v2/assistant/thread/read", standard, serverCtx.RequiredAuth, noParams[types.MarkAssistantThreadReadResp](serverCtx, assistant.New, (*assistant.Logic).MarkAssistantThreadRead))
+	server.DELETE("/api/v2/assistant/history", standard, serverCtx.RequiredAuth, noParams[types.DeleteAssistantHistoryResp](serverCtx, assistant.New, (*assistant.Logic).DeleteAssistantHistory))
+	server.POST("/api/v2/assistant/runs/:id/cancel", standard, serverCtx.RequiredAuth, bindJSON[types.CancelAssistantRunReq, types.CancelAssistantRunResp](serverCtx, assistant.New, (*assistant.Logic).CancelAssistantRun))
+	server.POST("/api/v2/assistant/runs/:id/confirm", standard, serverCtx.RequiredAuth, bindJSON[types.ConfirmAssistantRunReq, types.ConfirmAssistantRunResp](serverCtx, assistant.New, (*assistant.Logic).ConfirmAssistantRun))
+	server.POST("/api/v2/assistant/runs/:id/answers", standard, serverCtx.RequiredAuth, bindJSON[types.AnswerAssistantQuestionsReq, types.AnswerAssistantQuestionsResp](serverCtx, assistant.New, (*assistant.Logic).AnswerAssistantQuestions))
+	server.GET("/api/v2/assistant/memory", standard, serverCtx.RequiredAuth, bindJSON[types.ListAssistantMemoryReq, types.ListAssistantMemoryResp](serverCtx, assistant.New, (*assistant.Logic).ListAssistantMemory))
+	server.POST("/api/v2/assistant/memory", standard, serverCtx.RequiredAuth, bindJSON[types.AddAssistantMemoryReq, types.AddAssistantMemoryResp](serverCtx, assistant.New, (*assistant.Logic).AddAssistantMemory))
+	server.PATCH("/api/v2/assistant/memory/:id", standard, serverCtx.RequiredAuth, bindJSON[types.ReplaceAssistantMemoryReq, types.ReplaceAssistantMemoryResp](serverCtx, assistant.New, (*assistant.Logic).ReplaceAssistantMemory))
+	server.DELETE("/api/v2/assistant/memory/:id", standard, serverCtx.RequiredAuth, bindJSON[types.RemoveAssistantMemoryReq, types.RemoveAssistantMemoryResp](serverCtx, assistant.New, (*assistant.Logic).RemoveAssistantMemory))
+	server.POST("/api/v2/assistant/memory/batch", standard, serverCtx.RequiredAuth, bindJSON[types.BatchAssistantMemoryReq, types.BatchAssistantMemoryResp](serverCtx, assistant.New, (*assistant.Logic).BatchAssistantMemory))
+	server.POST("/api/v2/assistant/memory/changes/:id/undo", standard, serverCtx.RequiredAuth, bindJSON[types.UndoAssistantMemoryChangeReq, types.UndoAssistantMemoryChangeResp](serverCtx, assistant.New, (*assistant.Logic).UndoAssistantMemoryChange))
+	server.POST("/api/v2/assistant/recommend/feedback", standard, serverCtx.RequiredAuth, bindJSON[types.AssistantRecommendFeedbackReq, types.AssistantRecommendFeedbackResp](serverCtx, assistant.New, (*assistant.Logic).SubmitAssistantRecommendFeedback))
+	server.GET("/api/v2/me/personalization", standard, serverCtx.RequiredAuth, noParams[types.GetPersonalizationPreferenceResp](serverCtx, user.New, (*user.Logic).GetPersonalizationPreference))
+	server.PUT("/api/v2/me/personalization", standard, serverCtx.RequiredAuth, bindJSON[types.SetPersonalizationPreferenceReq, types.SetPersonalizationPreferenceResp](serverCtx, user.New, (*user.Logic).SetPersonalizationPreference))
+	server.GET("/api/v2/ads/advertiser", standard, serverCtx.RequiredAuth, bindJSON[types.GetMyAdvertiserReq, types.AdvertiserResp](serverCtx, ads.New, (*ads.Logic).GetMyAdvertiser))
+	server.PUT("/api/v2/ads/advertiser", standard, serverCtx.RequiredAuth, bindJSON[types.ApplyAdvertiserReq, types.AdvertiserResp](serverCtx, ads.New, (*ads.Logic).ApplyAdvertiser))
+	server.POST("/api/v2/ads/advertiser/qualifications", standard, serverCtx.RequiredAuth, bindJSON[types.AddQualificationReq, types.AdvertiserResp](serverCtx, ads.New, (*ads.Logic).AddAdQualification))
+	server.POST("/api/v2/ads/assets/:kind", httpx.RoutePolicy(60000, 3145728, false), serverCtx.RequiredAuth, UploadAdAssetHandler(serverCtx))
+	server.GET("/api/v2/ads/assets/:assetId", standard, serverCtx.RequiredAuth, bindJSON[types.GetAdAssetReq, types.AdAssetContentResp](serverCtx, ads.New, (*ads.Logic).GetAdAsset))
+	server.GET("/api/v2/ads/policies", standard, serverCtx.RequiredAuth, bindJSON[types.ListAdPoliciesReq, types.ListAdPoliciesResp](serverCtx, ads.New, (*ads.Logic).ListAdPolicies))
+	server.GET("/api/v2/ads", standard, serverCtx.RequiredAuth, bindJSON[types.ListAdsReq, types.ListAdsResp](serverCtx, ads.New, (*ads.Logic).ListAds))
+	server.POST("/api/v2/ads", standard, serverCtx.RequiredAuth, bindJSON[types.CreateAdReq, types.AdResp](serverCtx, ads.New, (*ads.Logic).CreateAd))
+	server.GET("/api/v2/ads/:adId", standard, serverCtx.RequiredAuth, bindJSON[types.GetAdReq, types.AdResp](serverCtx, ads.New, (*ads.Logic).GetAd))
+	server.PUT("/api/v2/ads/:adId", standard, serverCtx.RequiredAuth, bindJSON[types.UpdateAdReq, types.AdResp](serverCtx, ads.New, (*ads.Logic).UpdateAd))
+	server.POST("/api/v2/ads/:adId/hide", standard, serverCtx.OptionalAuth, bindJSON[types.HideAdReq, types.AdActionResp](serverCtx, ads.New, (*ads.Logic).HideAd))
+	server.POST("/api/v2/ads/:adId/report", standard, serverCtx.OptionalAuth, bindJSON[types.ReportAdReq, types.ReportAdResp](serverCtx, ads.New, (*ads.Logic).ReportAd))
+	server.POST("/api/v2/ads/:adId/appeal", standard, serverCtx.RequiredAuth, bindJSON[types.AppealAdReq, types.AdResp](serverCtx, ads.New, (*ads.Logic).AppealAd))
+	server.GET("/api/v2/review/me", standard, serverCtx.RequiredAuth, bindJSON[types.GetReviewerProfileReq, types.ReviewerProfileResp](serverCtx, review.New, (*review.Logic).GetReviewerProfile))
+	server.GET("/api/v2/review/queue", standard, serverCtx.RequiredAuth, bindJSON[types.GetReviewQueueReq, types.ReviewQueueResp](serverCtx, review.New, (*review.Logic).GetReviewQueue))
+	server.POST("/api/v2/review/tasks/claim", standard, serverCtx.RequiredAuth, bindJSON[types.ClaimReviewTaskReq, types.ReviewTaskResp](serverCtx, review.New, (*review.Logic).ClaimReviewTask))
+	server.GET("/api/v2/review/tasks/:taskId", standard, serverCtx.RequiredAuth, bindJSON[types.GetReviewTaskReq, types.ReviewTaskResp](serverCtx, review.New, (*review.Logic).GetReviewTask))
+	server.POST("/api/v2/review/tasks/:taskId/renew", standard, serverCtx.RequiredAuth, bindJSON[types.ReviewLeaseReq, types.ReviewTaskResp](serverCtx, review.New, (*review.Logic).RenewReviewTask))
+	server.POST("/api/v2/review/tasks/:taskId/release", standard, serverCtx.RequiredAuth, bindJSON[types.ReviewLeaseReq, types.ReviewActionResp](serverCtx, review.New, (*review.Logic).ReleaseReviewTask))
+	server.POST("/api/v2/review/tasks/:taskId/decision", standard, serverCtx.RequiredAuth, bindJSON[types.SubmitReviewDecisionReq, types.ReviewDecisionResp](serverCtx, review.New, (*review.Logic).SubmitReviewDecision))
+	server.GET("/api/v2/review/tasks/:taskId/media/:mediaId", standard, serverCtx.RequiredAuth, bindJSON[types.GetReviewEvidenceMediaReq, types.AdAssetContentResp](serverCtx, review.New, (*review.Logic).GetReviewEvidenceMedia))
+	server.GET("/api/v2/review/seeds", standard, serverCtx.RequiredAuth, bindJSON[types.ListReviewSeedsReq, types.ListReviewSeedsResp](serverCtx, review.New, (*review.Logic).ListReviewSeeds))
+	server.POST("/api/v2/review/seeds/:seedId/confirm", standard, serverCtx.RequiredAuth, bindJSON[types.ReviewSeedActionReq, types.ReviewSeedResp](serverCtx, review.New, (*review.Logic).ConfirmReviewSeed))
+	server.POST("/api/v2/review/seeds/:seedId/retire", standard, serverCtx.RequiredAuth, bindJSON[types.ReviewSeedActionReq, types.ReviewSeedResp](serverCtx, review.New, (*review.Logic).RetireReviewSeed))
 }

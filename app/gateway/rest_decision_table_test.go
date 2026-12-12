@@ -23,7 +23,6 @@ import (
 	"esx/app/content/rpc/contentservice"
 	"esx/app/feed/rpc/feedservice"
 	"esx/app/gateway/internal/config"
-	"esx/app/gateway/internal/httpxconfig"
 	gatewaymiddleware "esx/app/gateway/internal/middleware"
 	"esx/app/gateway/internal/svc"
 	"esx/app/interaction/rpc/interactionservice"
@@ -524,7 +523,6 @@ func startConfiguredContractServer(t *testing.T, assistant assistantservice.Assi
 		BehaviorAccepted:   behaviorAccepted.Hertz,
 	}
 
-	httpxconfig.ConfigureErrors()
 	server := newGateway(cfg, ctx)
 	routes := server.Routes()
 	go func() { _ = server.Run() }()
@@ -730,6 +728,13 @@ func TestRESTDecisionTable(t *testing.T) {
 		restDecision{id: "MESSAGE-LIST-BAD-QUERY", method: http.MethodGet, path: "/api/v2/messages/conversations/41?pageSize=bad", routePath: "/api/v2/messages/conversations/:id", auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
 		restDecision{id: "MESSAGE-SEND-MALFORMED", method: http.MethodPost, path: "/api/v2/messages", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
 		restDecision{id: "MESSAGE-MARK-READ-BAD-PATH", method: http.MethodPost, path: "/api/v2/messages/conversations/not-a-number/read", auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
+		restDecision{id: "ADS-CREATE-MALFORMED", method: http.MethodPost, path: "/api/v2/ads", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
+		restDecision{id: "REVIEW-CLAIM-MALFORMED", method: http.MethodPost, path: "/api/v2/review/tasks/claim", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
+		restDecision{id: "ASSISTANT-MEMORY-ADD-MALFORMED", method: http.MethodPost, path: "/api/v2/assistant/memory", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
+		restDecision{id: "ASSISTANT-MEMORY-BATCH-MALFORMED", method: http.MethodPost, path: "/api/v2/assistant/memory/batch", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
+		restDecision{id: "ASSISTANT-CANCEL-BAD-PATH", method: http.MethodPost, path: "/api/v2/assistant/runs/bad/cancel", auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
+		restDecision{id: "ASSISTANT-UNDO-BAD-PATH", method: http.MethodPost, path: "/api/v2/assistant/memory/changes/bad/undo", auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
+		restDecision{id: "ASSISTANT-MESSAGES-BAD-CURSOR", method: http.MethodGet, path: "/api/v2/assistant/messages?beforeId=bad", auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
 		restDecision{id: "ASSISTANT-MESSAGE-MALFORMED", method: http.MethodPost, path: "/api/v2/assistant/messages", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
 		restDecision{id: "AGENT-CONSENT-SET-MALFORMED", method: http.MethodPost, path: "/api/v2/assistant/consent", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},
 		restDecision{id: "ASSISTANT-RUN-CONFIRM-MALFORMED", method: http.MethodPost, path: "/api/v2/assistant/runs/9/confirm", routePath: "/api/v2/assistant/runs/:id/confirm", body: jsonBody(`{`), auth: true, wantStatus: http.StatusBadRequest, wantCode: errx.ParamError},

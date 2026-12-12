@@ -4,7 +4,6 @@ package httpx
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"esx/pkg/errx"
 	"io"
 	"net/http"
@@ -19,10 +18,7 @@ import (
 // MapError converts any error into the public status code and {code, message} body;
 // errors that are not BizError are classified by errx.FromHTTPError.
 func MapError(err error) (int, any) {
-	var b *errx.BizError
-	if !errors.As(err, &b) {
-		b = errx.FromHTTPError(err)
-	}
+	b := errx.FromHTTPError(err)
 	return b.HTTPStatus(), map[string]any{"code": b.Code, "message": b.Message}
 }
 

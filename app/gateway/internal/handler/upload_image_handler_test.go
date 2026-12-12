@@ -1,4 +1,4 @@
-package image
+package handler
 
 import (
 	"bytes"

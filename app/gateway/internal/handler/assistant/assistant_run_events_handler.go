@@ -3,7 +3,6 @@ package assistant
 import (
 	"context"
 	"encoding/json"
-	"esx/app/gateway/internal/httpxconfig"
 	"esx/app/gateway/internal/logic/assistant"
 	"esx/app/gateway/internal/svc"
 	"esx/app/gateway/internal/types"
@@ -120,7 +119,7 @@ func resumeAfterSeq(query int64, lastEventID string) int64 {
 // writeAssistantSSETransportError ends a started stream with a typed error frame;
 // 5xx and 429 are marked retryable so the client reconnects instead of failing the run.
 func writeAssistantSSETransportError(writer *sse.Writer, err error) error {
-	code, body := httpxconfig.MapError(err)
+	code, body := httpx.MapError(err)
 	data, e := json.Marshal(struct {
 		Type      string `json:"type"`
 		Error     any    `json:"error"`
