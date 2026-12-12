@@ -27,12 +27,7 @@ func (m *replayPostCommand) CreatePost(context.Context, *model.Post, []string, [
 	panic("unexpected create")
 }
 
-func (m *replayPostCommand) UpdatePost(context.Context, int64, map[string]any, []string, []int64, outboxx.Event, int64, bool) error {
-	m.mutations++
-	return nil
-}
-
-func (m *replayPostCommand) DeletePost(context.Context, int64, outboxx.Event, int64) error {
+func (m *replayPostCommand) ApplyPostChange(context.Context, model.PostChange) error {
 	m.mutations++
 	return nil
 }
@@ -43,16 +38,6 @@ func (m *replayPostCommand) ReplayPostCommand(_ context.Context, record idempote
 		return 0, false, idempotencyx.ErrIdempotencyConflict
 	}
 	return m.replayResult, true, nil
-}
-
-func (m *replayPostCommand) UpdatePostIdempotent(context.Context, int64, map[string]any, []string, []int64, outboxx.Event, int64, bool, int64, idempotencyx.IdempotencyRecord) (bool, error) {
-	m.mutations++
-	return true, nil
-}
-
-func (m *replayPostCommand) DeletePostIdempotent(context.Context, int64, outboxx.Event, int64, int64, idempotencyx.IdempotencyRecord) (bool, error) {
-	m.mutations++
-	return true, nil
 }
 
 func TestUpdatePostIdempotencyReplayPrecedesRevisionRead(t *testing.T) {

@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"errors"
 	"esx/pkg/idempotencyx"
 	"esx/pkg/util"
 	"fmt"
@@ -22,19 +21,22 @@ type OutboxEnqueuer interface {
 // PostCommandModel 是帖子的事务写入：帖子、标签、幂等记录与 outbox 事件一起提交。
 type PostCommandModel interface {
 	CreatePost(ctx context.Context, post *Post, tags []string, tagIDs []int64, event outboxx.Event, idem idempotencyx.IdempotencyRecord) (postID int64, created bool, err error)
-	// replaceTags=false 时保留现有 post_tag 关联（局部更新未显式提供 tags），
-	// 仅更新字段与 outbox 事件。
-	UpdatePost(ctx context.Context, postID int64, fields map[string]any, tags []string, tagIDs []int64, event outboxx.Event, expectedRevision int64, replaceTags bool) error
-	DeletePost(ctx context.Context, postID int64, event outboxx.Event, expectedRevision int64) error
+	ReplayPostCommand(ctx context.Context, idem idempotencyx.IdempotencyRecord) (result int64, found bool, err error)
+	ApplyPostChange(ctx context.Context, change PostChange) error
 }
 
-// IdempotentPostCommandModel 是带幂等键的更新与删除；重放时返回首次执行的结果而不再次修改。
-type IdempotentPostCommandModel interface {
-	ReplayPostCommand(ctx context.Context, idem idempotencyx.IdempotencyRecord) (result int64, found bool, err error)
-	UpdatePostIdempotent(ctx context.Context, postID int64, fields map[string]any, tags []string, tagIDs []int64,
-		event outboxx.Event, expectedRevision int64, replaceTags bool, result int64, idem idempotencyx.IdempotencyRecord) (applied bool, err error)
-	DeletePostIdempotent(ctx context.Context, postID int64, event outboxx.Event, expectedRevision, result int64,
-		idem idempotencyx.IdempotencyRecord) (applied bool, err error)
+// PostChange 是已有帖子的条件更新。软删除只修改状态，不替换标签。
+// ReplaceTags 区分省略标签和显式清空；Result 是幂等重放返回的业务结果。
+type PostChange struct {
+	PostID           int64
+	ExpectedRevision int64
+	Fields           map[string]any
+	ReplaceTags      bool
+	Tags             []string
+	TagIDs           []int64
+	Event            outboxx.Event
+	Idempotency      idempotencyx.IdempotencyRecord
+	Result           int64
 }
 
 // postCommandModel 是基于 MySQL 事务的实现。
@@ -86,182 +88,45 @@ func (m *postCommandModel) CreatePost(
 	return postID, created, err
 }
 
-// UpdatePost 按期望 revision 条件更新帖子字段，可选整体替换标签，并在同一事务内写入事件；revision 不符视为冲突。
-func (m *postCommandModel) UpdatePost(
-	ctx context.Context,
-	postID int64,
-	fields map[string]any,
-	tags []string,
-	tagIDs []int64,
-	event outboxx.Event,
-	expectedRevision int64,
-	replaceTags bool,
-) error {
-	if postID <= 0 || m.conn == nil || m.outbox == nil {
+// ReplayPostCommand 在检查修订号前读取首次执行的结果。
+func (m *postCommandModel) ReplayPostCommand(ctx context.Context, idem idempotencyx.IdempotencyRecord) (int64, bool, error) {
+	return idempotencyx.Lookup(ctx, m.conn, idem)
+}
+
+// ApplyPostChange 在同一事务中登记可选幂等键、按预期修订号更新、写标签和事件。
+func (m *postCommandModel) ApplyPostChange(ctx context.Context, change PostChange) error {
+	if change.PostID <= 0 || m.conn == nil || m.outbox == nil || !change.Idempotency.Valid() {
 		return fmt.Errorf("content command model is not configured")
 	}
-	if len(tags) != len(tagIDs) {
+	if len(change.Tags) != len(change.TagIDs) {
 		return fmt.Errorf("tags and tag ids length mismatch")
 	}
-	return m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		if err := updatePostFieldsSession(ctx, session, postID, fields, expectedRevision); err != nil {
-			return err
-		}
-		if replaceTags {
-			if _, err := session.ExecCtx(ctx, "DELETE FROM `post_tag` WHERE `post_id` = ?", postID); err != nil {
-				return err
-			}
-			if err := insertPostTagsSession(ctx, session, postID, tags, tagIDs); err != nil {
-				return err
-			}
-		}
-		return m.outbox.Enqueue(ctx, session, event)
-	})
-}
-
-// ReplayPostCommand 查询幂等键是否已执行；找到时返回首次结果，命令内容不同则返回冲突。
-func (m *postCommandModel) ReplayPostCommand(ctx context.Context, idem idempotencyx.IdempotencyRecord) (int64, bool, error) {
-	if idem.Key == "" {
-		return 0, false, nil
-	}
-	if !idem.Valid() || m.conn == nil {
-		return 0, false, fmt.Errorf("content command model is not configured")
-	}
-	var row struct {
-		ResourceID  int64  `db:"resource_id"`
-		CommandHash string `db:"command_hash"`
-	}
-	err := m.conn.QueryRowCtx(ctx, &row, "SELECT resource_id, command_hash FROM idempotency "+
-		"WHERE scope=? AND user_id=? AND `key`=? LIMIT 1", idem.Scope, idem.UserID, idem.Key)
-	if errors.Is(err, sqlx.ErrNotFound) {
-		return 0, false, nil
-	}
-	if err != nil {
-		return 0, false, err
-	}
-	if row.CommandHash != idem.CommandHash {
-		return 0, false, idempotencyx.ErrIdempotencyConflict
-	}
-	return row.ResourceID, true, nil
-}
-
-// UpdatePostIdempotent 与 UpdatePost 相同，但先在事务内登记幂等键；键已存在时 applied=false，不再修改。
-func (m *postCommandModel) UpdatePostIdempotent(
-	ctx context.Context,
-	postID int64,
-	fields map[string]any,
-	tags []string,
-	tagIDs []int64,
-	event outboxx.Event,
-	expectedRevision int64,
-	replaceTags bool,
-	result int64,
-	idem idempotencyx.IdempotencyRecord,
-) (applied bool, err error) {
-	if postID <= 0 || m.conn == nil || m.outbox == nil || !idem.Valid() || idem.Key == "" {
-		return false, fmt.Errorf("content command model is not configured")
-	}
-	if len(tags) != len(tagIDs) {
-		return false, fmt.Errorf("tags and tag ids length mismatch")
-	}
-	recordID, err := util.NextID()
-	if err != nil {
-		return false, err
-	}
-	err = m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		_, shouldApply, resolveErr := idempotencyx.ResolveIdempotencySession(ctx, session, idem, recordID, result)
-		if resolveErr != nil {
-			return resolveErr
-		}
-		if !shouldApply {
-			return nil
-		}
-		if err := updatePostFieldsSession(ctx, session, postID, fields, expectedRevision); err != nil {
-			return err
-		}
-		if replaceTags {
-			if _, err := session.ExecCtx(ctx, "DELETE FROM `post_tag` WHERE `post_id` = ?", postID); err != nil {
-				return err
-			}
-			if err := insertPostTagsSession(ctx, session, postID, tags, tagIDs); err != nil {
-				return err
-			}
-		}
-		applied = true
-		return m.outbox.Enqueue(ctx, session, event)
-	})
-	return applied, err
-}
-
-// DeletePost 按期望 revision 软删帖子（status=2）并推进 revision，同事务写入删除事件。
-func (m *postCommandModel) DeletePost(ctx context.Context, postID int64, event outboxx.Event, expectedRevision int64) error {
-	if postID <= 0 || m.conn == nil || m.outbox == nil {
-		return fmt.Errorf("content command model is not configured")
-	}
-	return m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		if expectedRevision <= 0 {
-			return fmt.Errorf("expected revision is required")
-		}
-		result, err := session.ExecCtx(ctx,
-			"UPDATE `post` SET `status` = 2, `revision` = `revision` + 1 WHERE `id` = ? AND `status` <> 2 AND `revision` = ?",
-			postID, expectedRevision)
+	var recordID int64
+	if change.Idempotency.Key != "" {
+		var err error
+		recordID, err = util.NextID()
 		if err != nil {
 			return err
 		}
-		changed, err := result.RowsAffected()
-		if err != nil {
+	}
+	return m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
+		_, apply, err := idempotencyx.ResolveIdempotencySession(ctx, session, change.Idempotency, recordID, change.Result)
+		if err != nil || !apply {
 			return err
 		}
-		if changed != 1 {
-			return ErrVersionConflict
+		if err := updatePostFieldsSession(ctx, session, change.PostID, change.Fields, change.ExpectedRevision); err != nil {
+			return err
 		}
-		return m.outbox.Enqueue(ctx, session, event)
+		if change.ReplaceTags {
+			if _, err := session.ExecCtx(ctx, "DELETE FROM `post_tag` WHERE `post_id` = ?", change.PostID); err != nil {
+				return err
+			}
+			if err := insertPostTagsSession(ctx, session, change.PostID, change.Tags, change.TagIDs); err != nil {
+				return err
+			}
+		}
+		return m.outbox.Enqueue(ctx, session, change.Event)
 	})
-}
-
-// DeletePostIdempotent 与 DeletePost 相同，但先在事务内登记幂等键；键已存在时 applied=false。
-func (m *postCommandModel) DeletePostIdempotent(
-	ctx context.Context,
-	postID int64,
-	event outboxx.Event,
-	expectedRevision, result int64,
-	idem idempotencyx.IdempotencyRecord,
-) (applied bool, err error) {
-	if postID <= 0 || m.conn == nil || m.outbox == nil || !idem.Valid() || idem.Key == "" {
-		return false, fmt.Errorf("content command model is not configured")
-	}
-	recordID, err := util.NextID()
-	if err != nil {
-		return false, err
-	}
-	err = m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		_, shouldApply, resolveErr := idempotencyx.ResolveIdempotencySession(ctx, session, idem, recordID, result)
-		if resolveErr != nil {
-			return resolveErr
-		}
-		if !shouldApply {
-			return nil
-		}
-		if expectedRevision <= 0 {
-			return fmt.Errorf("expected revision is required")
-		}
-		changedResult, updateErr := session.ExecCtx(ctx,
-			"UPDATE `post` SET `status` = 2, `revision` = `revision` + 1 WHERE `id` = ? AND `status` <> 2 AND `revision` = ?",
-			postID, expectedRevision)
-		if updateErr != nil {
-			return updateErr
-		}
-		changed, rowsErr := changedResult.RowsAffected()
-		if rowsErr != nil {
-			return rowsErr
-		}
-		if changed != 1 {
-			return ErrVersionConflict
-		}
-		applied = true
-		return m.outbox.Enqueue(ctx, session, event)
-	})
-	return applied, err
 }
 
 // insertPostSession 在事务内插入帖子行。

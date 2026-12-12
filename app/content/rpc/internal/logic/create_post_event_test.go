@@ -42,13 +42,12 @@ func (c *capturingPostCommand) CreatePost(
 	return post.Id, c.result == nil, c.result
 }
 
-func (c *capturingPostCommand) UpdatePost(_ context.Context, _ int64, _ map[string]any, _ []string, _ []int64, event outboxx.Event, _ int64, _ bool) error {
-	c.event = event
-	return c.result
+func (c *capturingPostCommand) ReplayPostCommand(context.Context, idempotencyx.IdempotencyRecord) (int64, bool, error) {
+	return 0, false, nil
 }
 
-func (c *capturingPostCommand) DeletePost(_ context.Context, _ int64, event outboxx.Event, _ int64) error {
-	c.event = event
+func (c *capturingPostCommand) ApplyPostChange(_ context.Context, change model.PostChange) error {
+	c.event = change.Event
 	return c.result
 }
 

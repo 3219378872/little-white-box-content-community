@@ -9,22 +9,11 @@ import (
 	"esx/app/content/rpc/internal/svc"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
-	"esx/pkg/outboxx"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
-
-// deleteCommandStub 注入 PostCommandModel.DeletePost 的返回值。
-type deleteCommandStub struct {
-	model2.PostCommandModel
-	err error
-}
-
-func (s *deleteCommandStub) DeletePost(context.Context, int64, outboxx.Event, int64) error {
-	return s.err
-}
 
 // failingCachePostModel 在 Mock 基础上注入缓存失效失败。
 type failingCachePostModel struct {
@@ -65,7 +54,7 @@ func TestDeletePostTransactionVersionConflict(t *testing.T) {
 		Return(&model2.Post{Id: 400, AuthorId: 4001, Status: 1, Revision: 1}, nil).Once()
 	svcCtx := &svc.ServiceContext{
 		PostModel:        pm,
-		PostCommandModel: &deleteCommandStub{err: model2.ErrVersionConflict},
+		PostCommandModel: &capturingPostCommand{result: model2.ErrVersionConflict},
 	}
 	_, err := New(context.Background(), svcCtx).
 		DeletePost(&pb.DeletePostReq{PostId: 400, AuthorId: 4001, ExpectedRevision: 1})
@@ -80,7 +69,7 @@ func TestDeletePostTransactionUnexpectedFailure(t *testing.T) {
 		Return(&model2.Post{Id: 400, AuthorId: 4001, Status: 1, Revision: 1}, nil).Once()
 	svcCtx := &svc.ServiceContext{
 		PostModel:        pm,
-		PostCommandModel: &deleteCommandStub{err: errors.New("tx aborted")},
+		PostCommandModel: &capturingPostCommand{result: errors.New("tx aborted")},
 	}
 	_, err := New(context.Background(), svcCtx).
 		DeletePost(&pb.DeletePostReq{PostId: 400, AuthorId: 4001, ExpectedRevision: 1})
@@ -97,7 +86,7 @@ func TestDeletePostToleratesCacheInvalidationFailure(t *testing.T) {
 	pm := &failingCachePostModel{MockPostModel: mockModel}
 	svcCtx := &svc.ServiceContext{
 		PostModel:        pm,
-		PostCommandModel: &deleteCommandStub{},
+		PostCommandModel: &capturingPostCommand{},
 	}
 	resp, err := New(context.Background(), svcCtx).
 		DeletePost(&pb.DeletePostReq{PostId: 400, AuthorId: 4001, ExpectedRevision: 1})

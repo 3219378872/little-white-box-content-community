@@ -59,18 +59,9 @@ func ResolveIdempotencySession(
 	if rec.Key == "" {
 		return newResourceID, true, nil
 	}
-	if !rec.Valid() {
-		return 0, false, fmt.Errorf("idempotencyx: invalid idempotency record")
-	}
-	existing, found, err := findIdempotencySession(ctx, session, rec.Scope, rec.UserID, rec.Key, false)
-	if err != nil {
-		return 0, false, err
-	}
-	if found {
-		if existing.CommandHash != rec.CommandHash {
-			return 0, false, ErrIdempotencyConflict
-		}
-		return existing.ResourceID, false, nil
+	existing, found, err := Lookup(ctx, session, rec)
+	if err != nil || found {
+		return existing, false, err
 	}
 	_, err = session.ExecCtx(ctx,
 		"INSERT INTO `idempotency` (`id`, `scope`, `user_id`, `key`, `command_hash`, `resource_id`, `created_at`) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -85,23 +76,14 @@ func ResolveIdempotencySession(
 	// snapshot. If another transaction commits the winning row while this INSERT
 	// waits on the unique key, a second consistent read still cannot see it.
 	// FOR UPDATE is an InnoDB current read, so it resolves the committed winner.
-	existing, found, lookupErr := findIdempotencySession(ctx, session, rec.Scope, rec.UserID, rec.Key, true)
+	existing, found, lookupErr := lookup(ctx, session, rec, true)
 	if lookupErr != nil {
 		return 0, false, lookupErr
 	}
 	if !found {
 		return 0, false, err
 	}
-	if existing.CommandHash != rec.CommandHash {
-		return 0, false, ErrIdempotencyConflict
-	}
-	return existing.ResourceID, false, nil
-}
-
-// storedIdempotency 是已登记命令的资源 ID 与命令摘要。
-type storedIdempotency struct {
-	ResourceID  int64  `db:"resource_id"`
-	CommandHash string `db:"command_hash"`
+	return existing, false, nil
 }
 
 // rowQuerier 同时被连接与事务满足，查询可在事务内外复用。
@@ -109,27 +91,36 @@ type rowQuerier interface {
 	QueryRowCtx(ctx context.Context, v any, query string, args ...any) error
 }
 
-// findIdempotencySession 查找 (scope, user, key) 已登记的命令；currentRead 时加锁读当前版本，
-// 用于事务内判断是否已有并发请求先行登记。
-func findIdempotencySession(
-	ctx context.Context,
-	querier rowQuerier,
-	scope string,
-	userID int64,
-	key string,
-	currentRead bool,
-) (storedIdempotency, bool, error) {
-	var stored storedIdempotency
+// Lookup 读取已提交的命令结果，空键跳过查询，同键异命令返回冲突。
+func Lookup(ctx context.Context, querier rowQuerier, rec IdempotencyRecord) (int64, bool, error) {
+	if rec.Key == "" {
+		return 0, false, nil
+	}
+	if !rec.Valid() || querier == nil {
+		return 0, false, fmt.Errorf("idempotencyx: invalid idempotency record")
+	}
+	return lookup(ctx, querier, rec, false)
+}
+
+// lookup 仅在插入冲突后使用锁定读，避免重复读事务继续看到旧快照。
+func lookup(ctx context.Context, querier rowQuerier, rec IdempotencyRecord, currentRead bool) (int64, bool, error) {
+	var stored struct {
+		ResourceID  int64  `db:"resource_id"`
+		CommandHash string `db:"command_hash"`
+	}
 	query := "SELECT `resource_id`, `command_hash` FROM `idempotency` WHERE `scope` = ? AND `user_id` = ? AND `key` = ? LIMIT 1"
 	if currentRead {
 		query += " FOR UPDATE"
 	}
-	err := querier.QueryRowCtx(ctx, &stored, query, scope, userID, key)
+	err := querier.QueryRowCtx(ctx, &stored, query, rec.Scope, rec.UserID, rec.Key)
 	if errors.Is(err, sqlx.ErrNotFound) {
-		return storedIdempotency{}, false, nil
+		return 0, false, nil
 	}
 	if err != nil {
-		return storedIdempotency{}, false, err
+		return 0, false, err
 	}
-	return stored, true, nil
+	if stored.CommandHash != rec.CommandHash {
+		return 0, false, ErrIdempotencyConflict
+	}
+	return stored.ResourceID, true, nil
 }

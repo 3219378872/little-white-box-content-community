@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"strings"
 
+	"esx/app/content/rpc/internal/model"
 	pb "esx/kitex_gen/content"
 	"esx/pkg/errx"
 	"esx/pkg/event"
 	"esx/pkg/idempotencyx"
 	"esx/pkg/mqx"
+	"esx/pkg/visibilityx"
 
 	"esx/pkg/logging"
 )
@@ -22,7 +24,7 @@ func (l *Logic) DeletePost(in *pb.DeletePostReq) (*pb.DeletePostResp, error) {
 	if err != nil {
 		return nil, err
 	}
-	idemModel, _, found, err := replayIdempotentPostCommand(l.ctx, l.svcCtx, idem)
+	_, found, err := l.replayPostCommand(idem)
 	if err != nil {
 		return nil, err
 	}
@@ -45,19 +47,14 @@ func (l *Logic) DeletePost(in *pb.DeletePostReq) (*pb.DeletePostResp, error) {
 		l.Errorw("build post-deleted event failed", logging.Field("err", err.Error()))
 		return nil, errx.NewWithCode(errx.SystemError)
 	}
-	if l.svcCtx.PostCommandModel == nil {
-		l.Errorw("PostCommandModel is nil")
-		return nil, errx.NewWithCode(errx.SystemError)
-	}
-	if idem.Key != "" {
-		_, err = idemModel.DeletePostIdempotent(l.ctx, post.Id, outboxEvent, in.ExpectedRevision, post.Revision+1, idem)
-	} else {
-		err = l.svcCtx.PostCommandModel.DeletePost(l.ctx, post.Id, outboxEvent, in.ExpectedRevision)
-	}
+	err = l.applyPostChange("delete", model.PostChange{
+		PostID: post.Id, ExpectedRevision: in.ExpectedRevision,
+		Fields: map[string]any{"status": visibilityx.DeletedStatus},
+		Event:  outboxEvent, Idempotency: idem, Result: post.Revision + 1,
+	})
 	if err != nil {
-		return nil, postCommandError(l.Logger, "delete", post.Id, err)
+		return nil, err
 	}
-	invalidatePostCacheAfter(l.ctx, l.Logger, l.svcCtx, "delete", post.Id)
 
 	return &pb.DeletePostResp{}, nil
 }

@@ -78,26 +78,45 @@ func allocateTagIDs(logger logging.Logger, tags []string) ([]string, []int64, er
 	return values, ids, nil
 }
 
-// replayIdempotentPostCommand 在带幂等键的更新/删除前查找已提交的同一命令。
-// 返回可执行幂等写入的模型；found=true 时 result 是首次执行编码后的结果。
-// 无幂等键时直接返回，命令按普通写入执行。
-func replayIdempotentPostCommand(ctx context.Context, svcCtx *svc.ServiceContext, idem idempotencyx.IdempotencyRecord) (model.IdempotentPostCommandModel, int64, bool, error) {
-	idemModel, idemEnabled := svcCtx.PostCommandModel.(model.IdempotentPostCommandModel)
+// replayPostCommand 在带幂等键的更新/删除前查找已提交的同一命令。
+// 无幂等键时跳过查询；found=true 时 result 是首次执行编码后的结果。
+func (l *Logic) replayPostCommand(idem idempotencyx.IdempotencyRecord) (int64, bool, error) {
 	if idem.Key == "" {
-		return idemModel, 0, false, nil
+		return 0, false, nil
 	}
-	// 带幂等键的请求必须由支持幂等的模型处理，否则无法保证重试只执行一次。
-	if !idemEnabled {
-		return nil, 0, false, errx.NewWithCode(errx.SystemError)
+	if l.svcCtx.PostCommandModel == nil {
+		return 0, false, errx.NewWithCode(errx.SystemError)
 	}
-	result, found, err := idemModel.ReplayPostCommand(ctx, idem)
+	result, found, err := l.svcCtx.PostCommandModel.ReplayPostCommand(l.ctx, idem)
+	if errors.Is(err, idempotencyx.ErrIdempotencyConflict) {
+		return 0, false, errx.NewWithCode(errx.IdempotencyConflict)
+	}
 	if err != nil {
-		if errors.Is(err, idempotencyx.ErrIdempotencyConflict) {
-			return nil, 0, false, errx.NewWithCode(errx.IdempotencyConflict)
-		}
-		return nil, 0, false, errx.NewWithCode(errx.SystemError)
+		return 0, false, errx.NewWithCode(errx.SystemError)
 	}
-	return idemModel, result, found, nil
+	return result, found, nil
+}
+
+// applyPostChange 在事务提交后清理缓存。幂等冲突和版本冲突分别返回对应的业务错误。
+func (l *Logic) applyPostChange(action string, change model.PostChange) error {
+	if l.svcCtx.PostCommandModel == nil {
+		l.Errorw("PostCommandModel is nil")
+		return errx.NewWithCode(errx.SystemError)
+	}
+	err := l.svcCtx.PostCommandModel.ApplyPostChange(l.ctx, change)
+	switch {
+	case err == nil:
+		invalidatePostCacheAfter(l.ctx, l.Logger, l.svcCtx, action, change.PostID)
+		return nil
+	case errors.Is(err, model.ErrVersionConflict):
+		return errx.NewWithCode(errx.ContentVersionConflict)
+	case errors.Is(err, idempotencyx.ErrIdempotencyConflict):
+		return errx.NewWithCode(errx.IdempotencyConflict)
+	default:
+		l.Errorw(action+" post transaction failed",
+			logging.Field("postId", change.PostID), logging.Field("err", err.Error()))
+		return errx.NewWithCode(errx.SystemError)
+	}
 }
 
 // loadOwnedPost 读取待修改的帖子并确认：未删除、属于作者、且修订号等于客户端期望值。
@@ -127,19 +146,6 @@ func loadOwnedPost(ctx context.Context, logger logging.Logger, svcCtx *svc.Servi
 		return nil, errx.NewWithCode(errx.ContentVersionConflict)
 	}
 	return post, nil
-}
-
-// postCommandError 把更新/删除事务的错误映射为业务错误码；未知错误记录日志后统一为系统错误。
-func postCommandError(logger logging.Logger, action string, postID int64, err error) error {
-	if errors.Is(err, model.ErrVersionConflict) {
-		return errx.NewWithCode(errx.ContentVersionConflict)
-	}
-	if errors.Is(err, idempotencyx.ErrIdempotencyConflict) {
-		return errx.NewWithCode(errx.IdempotencyConflict)
-	}
-	logger.Errorw(action+" post transaction failed",
-		logging.Field("postId", postID), logging.Field("err", err.Error()))
-	return errx.NewWithCode(errx.SystemError)
 }
 
 // invalidatePostCacheAfter 在事务提交后清理帖子缓存。失败只记日志：数据已提交，

@@ -26,7 +26,7 @@ func (l *Logic) UpdatePost(in *pb.UpdatePostReq) (*pb.UpdatePostResp, error) {
 	if err != nil {
 		return nil, err
 	}
-	idemModel, result, found, err := replayIdempotentPostCommand(l.ctx, l.svcCtx, idem)
+	result, found, err := l.replayPostCommand(idem)
 	if err != nil {
 		return nil, err
 	}
@@ -57,22 +57,15 @@ func (l *Logic) UpdatePost(in *pb.UpdatePostReq) (*pb.UpdatePostResp, error) {
 		l.Errorw("build post-updated event failed", logging.Field("err", err.Error()))
 		return nil, errx.NewWithCode(errx.SystemError)
 	}
-	if l.svcCtx.PostCommandModel == nil {
-		l.Errorw("PostCommandModel is nil")
-		return nil, errx.NewWithCode(errx.SystemError)
-	}
-	// 带幂等键时把结果（状态与新修订号）一并记下，供重试直接返回。
 	nextRevision := post.Revision + 1
-	if idem.Key != "" {
-		_, err = idemModel.UpdatePostIdempotent(l.ctx, post.Id, patch.fields, tags.values, tags.ids, outboxEvent,
-			in.ExpectedRevision, tags.replace, encodePostCommandResult(int32(patch.status), nextRevision), idem)
-	} else {
-		err = l.svcCtx.PostCommandModel.UpdatePost(l.ctx, post.Id, patch.fields, tags.values, tags.ids, outboxEvent, in.ExpectedRevision, tags.replace)
-	}
+	err = l.applyPostChange("update", model.PostChange{
+		PostID: post.Id, ExpectedRevision: in.ExpectedRevision,
+		Fields: patch.fields, ReplaceTags: tags.replace, Tags: tags.values, TagIDs: tags.ids,
+		Event: outboxEvent, Idempotency: idem, Result: encodePostCommandResult(int32(patch.status), nextRevision),
+	})
 	if err != nil {
-		return nil, postCommandError(l.Logger, "update", post.Id, err)
+		return nil, err
 	}
-	invalidatePostCacheAfter(l.ctx, l.Logger, l.svcCtx, "update", post.Id)
 
 	return &pb.UpdatePostResp{
 		Status:   int32(patch.status),

@@ -149,11 +149,15 @@ func TestPostCommandPreservesMediaAndCountersOnPublish(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, "[11,12]", got.MediaIds.String)
 
-	require.NoError(t, commands.UpdatePost(ctx, post.Id, map[string]any{"status": 1},
-		nil, nil, outboxEvent(t, "content-post-v1"), 1, false))
+	require.NoError(t, commands.ApplyPostChange(ctx, PostChange{
+		PostID: post.Id, ExpectedRevision: 1, Event: outboxEvent(t, "content-post-v1"),
+		Fields: map[string]any{"status": 1},
+	}))
 	require.NoError(t, posts.IncrViewCount(ctx, post.Id))
-	require.NoError(t, commands.UpdatePost(ctx, post.Id, map[string]any{"media_ids": "[13]"},
-		nil, nil, outboxEvent(t, "content-post-v1"), 2, false))
+	require.NoError(t, commands.ApplyPostChange(ctx, PostChange{
+		PostID: post.Id, ExpectedRevision: 2, Event: outboxEvent(t, "content-post-v1"),
+		Fields: map[string]any{"media_ids": "[13]"},
+	}))
 	got, err = posts.FindPostById(ctx, post.Id)
 	require.NoError(t, err)
 	assert.JSONEq(t, "[13]", got.MediaIds.String)
@@ -259,16 +263,17 @@ func TestPostCommandModelUpdatePostRevisionGuard(t *testing.T) {
 	seedPost(t, post.Id, post.AuthorId, 1, 5, "before")
 
 	// 版本不匹配拒绝。
-	err := commandModel.UpdatePost(ctx, post.Id,
-		map[string]any{"title": "after"}, nil, nil,
-		outboxEvent(t, "content-post-v1"), 4, true)
+	err := commandModel.ApplyPostChange(ctx, PostChange{
+		PostID: post.Id, ExpectedRevision: 4, Event: outboxEvent(t, "content-post-v1"),
+		Fields: map[string]any{"title": "after"}, ReplaceTags: true,
+	})
 	require.ErrorIs(t, err, ErrVersionConflict)
 
 	// 版本匹配：字段更新、revision 自增、标签整体替换。
-	err = commandModel.UpdatePost(ctx, post.Id,
-		map[string]any{"title": "after"},
-		[]string{"rust"}, []int64{nextID(t)},
-		outboxEvent(t, "content-post-v1"), 5, true)
+	err = commandModel.ApplyPostChange(ctx, PostChange{
+		PostID: post.Id, ExpectedRevision: 5, Event: outboxEvent(t, "content-post-v1"),
+		Fields: map[string]any{"title": "after"}, ReplaceTags: true, Tags: []string{"rust"}, TagIDs: []int64{nextID(t)},
+	})
 	require.NoError(t, err)
 
 	var updatedTitle string
@@ -286,9 +291,10 @@ func TestPostCommandModelUpdatePostRevisionGuard(t *testing.T) {
 	assert.Equal(t, []string{"rust"}, names)
 
 	// 非法列名被白名单拦截（revision 保持不变）。
-	err = commandModel.UpdatePost(ctx, post.Id,
-		map[string]any{"author_id": 99}, nil, nil,
-		outboxEvent(t, "content-post-v1"), updatedRevision, true)
+	err = commandModel.ApplyPostChange(ctx, PostChange{
+		PostID: post.Id, ExpectedRevision: updatedRevision, Event: outboxEvent(t, "content-post-v1"),
+		Fields: map[string]any{"author_id": 99}, ReplaceTags: true,
+	})
 	require.ErrorContains(t, err, "disallowed column")
 }
 
@@ -302,11 +308,14 @@ func TestPostCommandModelDeletePostSoftDeletesOnce(t *testing.T) {
 	seedPost(t, postID, 9, 1, 2, "doomed")
 
 	before := countOutboxRows(t)
-	// 版本不匹配拒绝删除。
-	err := commandModel.DeletePost(ctx, postID, outboxEvent(t, "content-post-delete-v1"), 3)
-	require.ErrorIs(t, err, ErrVersionConflict)
-
-	require.NoError(t, commandModel.DeletePost(ctx, postID, outboxEvent(t, "content-post-delete-v1"), 2))
+	remove := func(revision int64) error {
+		return commandModel.ApplyPostChange(ctx, PostChange{
+			PostID: postID, ExpectedRevision: revision,
+			Fields: map[string]any{"status": 2}, Event: outboxEvent(t, "content-post-delete-v1"),
+		})
+	}
+	require.ErrorIs(t, remove(3), ErrVersionConflict)
+	require.NoError(t, remove(2))
 	assert.Greater(t, countOutboxRows(t), before)
 
 	var (
@@ -321,64 +330,54 @@ func TestPostCommandModelDeletePostSoftDeletesOnce(t *testing.T) {
 	assert.Equal(t, int64(3), deletedRevision)
 
 	// 已删除后重复删除：版本条件不再满足。
-	err = commandModel.DeletePost(ctx, postID, outboxEvent(t, "content-post-delete-v1"), 3)
-	require.ErrorIs(t, err, ErrVersionConflict)
+	require.ErrorIs(t, remove(3), ErrVersionConflict)
 }
 
-func TestPostCommandModelUpdatePostIdempotencySurvivesLostResponse(t *testing.T) {
-	testEnv.TruncateAll(t, "post_tag", "post", "idempotency")
-	testEnv.DB.ExecContext(context.Background(), "TRUNCATE TABLE `event_outbox`")
-	ctx := context.Background()
-	conn := newTestConn()
-	command := NewPostCommandModel(conn, outboxx.NewSQLStore(conn)).(IdempotentPostCommandModel)
-	postID := nextID(t)
-	seedPost(t, postID, 7, 1, 5, "before")
-	idem := idempotencyx.IdempotencyRecord{
-		Scope: "post:update", UserID: 7, Key: "agent-update-lost-response",
-		CommandHash: idempotencyx.CommandHash("same-command"),
-	}
-	beforeOutbox := countOutboxRows(t)
-	applied, err := command.UpdatePostIdempotent(ctx, postID, map[string]any{"title": "after"}, nil, nil,
-		outboxEvent(t, "content-post-update-v1"), 5, false, 6, idem)
-	require.NoError(t, err)
-	require.True(t, applied)
-	applied, err = command.UpdatePostIdempotent(ctx, postID, map[string]any{"title": "after"}, nil, nil,
-		outboxEvent(t, "content-post-update-v1"), 5, false, 6, idem)
-	require.NoError(t, err)
-	require.False(t, applied)
-	var revision int64
-	require.NoError(t, conn.QueryRowCtx(ctx, &revision, "SELECT revision FROM post WHERE id=?", postID))
-	assert.Equal(t, int64(6), revision)
-	assert.Equal(t, beforeOutbox+1, countOutboxRows(t))
-}
+func TestPostChangeSurvivesLostResponse(t *testing.T) {
+	for _, op := range []string{"update", "delete"} {
+		t.Run(op, func(t *testing.T) {
+			testEnv.TruncateAll(t, "post_tag", "post", "idempotency")
+			ctx := context.Background()
+			conn := newTestConn()
+			commands := NewPostCommandModel(conn, outboxx.NewSQLStore(conn))
+			id := nextID(t)
+			seedPost(t, id, 7, 1, 5, "before")
+			change := PostChange{
+				PostID: id, ExpectedRevision: 5,
+				Fields: map[string]any{"title": "after"},
+				Event:  outboxEvent(t, "content-post-"+op+"-v1"),
+				Idempotency: idempotencyx.IdempotencyRecord{
+					Scope: "post:" + op, UserID: 7, Key: "lost-response",
+					CommandHash: idempotencyx.CommandHash("same-command"),
+				},
+				Result: 6,
+			}
+			if op == "delete" {
+				change.Fields = map[string]any{"status": 2}
+			}
+			before := countOutboxRows(t)
+			require.NoError(t, commands.ApplyPostChange(ctx, change))
+			require.NoError(t, commands.ApplyPostChange(ctx, change))
+			result, found, err := commands.ReplayPostCommand(ctx, change.Idempotency)
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Equal(t, change.Result, result)
+			change.Idempotency.CommandHash = idempotencyx.CommandHash("different-command")
+			_, _, err = commands.ReplayPostCommand(ctx, change.Idempotency)
+			require.ErrorIs(t, err, idempotencyx.ErrIdempotencyConflict)
+			require.ErrorIs(t, commands.ApplyPostChange(ctx, change), idempotencyx.ErrIdempotencyConflict)
 
-func TestPostCommandModelDeletePostIdempotencySurvivesLostResponse(t *testing.T) {
-	testEnv.TruncateAll(t, "post_tag", "post", "idempotency")
-	testEnv.DB.ExecContext(context.Background(), "TRUNCATE TABLE `event_outbox`")
-	ctx := context.Background()
-	conn := newTestConn()
-	command := NewPostCommandModel(conn, outboxx.NewSQLStore(conn)).(IdempotentPostCommandModel)
-	postID := nextID(t)
-	seedPost(t, postID, 7, 1, 5, "before")
-	idem := idempotencyx.IdempotencyRecord{
-		Scope: "post:delete", UserID: 7, Key: "agent-delete-lost-response",
-		CommandHash: idempotencyx.CommandHash("same-command"),
+			post, err := NewPostModel(conn, testCacheConf()).FindPostById(ctx, id)
+			require.NoError(t, err)
+			assert.Equal(t, int64(6), post.Revision)
+			if op == "delete" {
+				assert.Equal(t, int64(2), post.Status)
+			} else {
+				assert.Equal(t, "after", post.Title)
+			}
+			assert.Equal(t, before+1, countOutboxRows(t))
+		})
 	}
-	beforeOutbox := countOutboxRows(t)
-	applied, err := command.DeletePostIdempotent(ctx, postID, outboxEvent(t, "content-post-delete-v1"), 5, 6, idem)
-	require.NoError(t, err)
-	require.True(t, applied)
-	applied, err = command.DeletePostIdempotent(ctx, postID, outboxEvent(t, "content-post-delete-v1"), 5, 6, idem)
-	require.NoError(t, err)
-	require.False(t, applied)
-	var row struct {
-		Status   int64 `db:"status"`
-		Revision int64 `db:"revision"`
-	}
-	require.NoError(t, conn.QueryRowCtx(ctx, &row, "SELECT status, revision FROM post WHERE id=?", postID))
-	assert.Equal(t, int64(2), row.Status)
-	assert.Equal(t, int64(6), row.Revision)
-	assert.Equal(t, beforeOutbox+1, countOutboxRows(t))
 }
 
 type unavailableOutbox struct{}
@@ -517,13 +516,18 @@ func TestTagAndPostTagModels(t *testing.T) {
 	assert.Equal(t, int64(2), total)
 	assert.Len(t, ids, 2)
 
-	require.NoError(t, commands.UpdatePost(ctx, postA, nil, []string{"python"}, []int64{nextID(t)},
-		outboxEvent(t, "content-post-v1"), 1, true))
+	require.NoError(t, commands.ApplyPostChange(ctx, PostChange{
+		PostID: postA, ExpectedRevision: 1, Event: outboxEvent(t, "content-post-v1"),
+		ReplaceTags: true, Tags: []string{"python"}, TagIDs: []int64{nextID(t)},
+	}))
 	names, err := postTagModel.FindTagNamesByPostId(ctx, postA)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"python"}, names)
 
-	require.NoError(t, commands.UpdatePost(ctx, postA, nil, nil, nil, outboxEvent(t, "content-post-v1"), 2, true))
+	require.NoError(t, commands.ApplyPostChange(ctx, PostChange{
+		PostID: postA, ExpectedRevision: 2, Event: outboxEvent(t, "content-post-v1"),
+		ReplaceTags: true,
+	}))
 	empty, err := postTagModel.FindTagNamesByPostId(ctx, postA)
 	require.NoError(t, err)
 	assert.Empty(t, empty)
