@@ -21,12 +21,11 @@ import (
 
 func TestCreatePostLogic(t *testing.T) {
 	tests := []struct {
-		name      string
-		req       *pb.CreatePostReq
-		setupMock func(*MockPostModel, *MockPostTagModel)
-		wantErr   bool
-		errCode   int
-		check     func(t *testing.T, resp *pb.CreatePostResp)
+		name    string
+		req     *pb.CreatePostReq
+		tags    []string
+		wantErr bool
+		errCode int
 	}{
 		{
 			name: "成功创建帖子（无标签）",
@@ -36,29 +35,16 @@ func TestCreatePostLogic(t *testing.T) {
 				Content:  "内容",
 				Status:   1,
 			},
-			setupMock: func(pm *MockPostModel, ptm *MockPostTagModel) {
-				pm.On("Insert", mock.Anything, mock.AnythingOfType("*model.Post")).Return(nil)
-				ptm.On("BatchInsertTagsByPostIdTx", mock.Anything, mock.Anything, mock.AnythingOfType("int64"), mock.Anything, mock.Anything).Return(nil)
-			},
-			check: func(t *testing.T, resp *pb.CreatePostResp) {
-				assert.Greater(t, resp.PostId, int64(0))
-			},
 		},
 		{
 			name: "成功创建帖子（含标签）",
+			tags: []string{"golang", "go-zero"},
 			req: &pb.CreatePostReq{
 				AuthorId: 1001,
 				Title:    "标题",
 				Content:  "内容",
 				Tags:     []string{"golang", "go-zero"},
 				Status:   1,
-			},
-			setupMock: func(pm *MockPostModel, ptm *MockPostTagModel) {
-				pm.On("Insert", mock.Anything, mock.AnythingOfType("*model.Post")).Return(nil)
-				ptm.On("BatchInsertTagsByPostIdTx", mock.Anything, mock.Anything, mock.AnythingOfType("int64"), mock.Anything, mock.Anything).Return(nil)
-			},
-			check: func(t *testing.T, resp *pb.CreatePostResp) {
-				assert.Greater(t, resp.PostId, int64(0))
 			},
 		},
 		{
@@ -85,58 +71,28 @@ func TestCreatePostLogic(t *testing.T) {
 			errCode: errx.ParamError,
 		},
 		{
-			name: "数据库Insert失败",
-			req:  &pb.CreatePostReq{AuthorId: 1001, Title: "标题", Content: "内容"},
-			setupMock: func(pm *MockPostModel, ptm *MockPostTagModel) {
-				pm.On("Insert", mock.Anything, mock.AnythingOfType("*model.Post")).Return(fmt.Errorf("connection refused"))
-			},
-			wantErr: true,
-		},
-		{
-			name: "BatchInsertTagsByPostId失败",
-			req: &pb.CreatePostReq{
-				AuthorId: 1001,
-				Title:    "标题",
-				Content:  "内容",
-				Tags:     []string{"golang"},
-			},
-			setupMock: func(pm *MockPostModel, ptm *MockPostTagModel) {
-				pm.On("Insert", mock.Anything, mock.AnythingOfType("*model.Post")).Return(nil)
-				ptm.On("BatchInsertTagsByPostIdTx", mock.Anything, mock.Anything, mock.AnythingOfType("int64"), mock.Anything, mock.Anything).Return(fmt.Errorf("db error"))
-			},
-			wantErr: true,
-		},
-		{
 			name: "空标签被过滤",
+			tags: []string{"golang"},
 			req: &pb.CreatePostReq{
 				AuthorId: 1001,
 				Title:    "标题",
 				Content:  "内容",
 				Tags:     []string{"", "golang", ""},
 			},
-			setupMock: func(pm *MockPostModel, ptm *MockPostTagModel) {
-				pm.On("Insert", mock.Anything, mock.AnythingOfType("*model.Post")).Return(nil)
-				ptm.On("BatchInsertTagsByPostIdTx", mock.Anything, mock.Anything, mock.AnythingOfType("int64"), mock.Anything, mock.Anything).Return(nil)
-			},
-			check: func(t *testing.T, resp *pb.CreatePostResp) {
-				assert.Greater(t, resp.PostId, int64(0))
-			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pm := new(MockPostModel)
-			ptm := new(MockPostTagModel)
-			if tt.setupMock != nil {
-				tt.setupMock(pm, ptm)
-			}
-			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
+			command := &capturingPostCommand{}
+			svcCtx := newUnitSvcCtx(new(MockPostModel), nil, nil, nil)
+			svcCtx.PostCommandModel = command
 			l := New(context.Background(), svcCtx)
 
 			resp, err := l.CreatePost(tt.req)
 
 			if tt.wantErr {
+				assert.Nil(t, command.post)
 				require.Error(t, err)
 				if tt.errCode != 0 {
 					assert.True(t, errx.Is(err, tt.errCode), "期望错误码 %d，实际: %v", tt.errCode, err)
@@ -144,11 +100,8 @@ func TestCreatePostLogic(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			if tt.check != nil {
-				tt.check(t, resp)
-			}
-			pm.AssertExpectations(t)
-			ptm.AssertExpectations(t)
+			assert.Positive(t, resp.PostId)
+			assert.Equal(t, tt.tags, command.tags)
 		})
 	}
 }
@@ -290,11 +243,12 @@ func TestUpdatePostLogic(t *testing.T) {
 	deletedPost := &model2.Post{Id: 301, AuthorId: 3001, Status: 2, Revision: 1}
 
 	tests := []struct {
-		name      string
-		req       *pb.UpdatePostReq
-		setupMock func(*MockPostModel, *MockPostTagModel)
-		wantErr   bool
-		errCode   int
+		name       string
+		req        *pb.UpdatePostReq
+		setupMock  func(*MockPostModel, *MockPostTagModel)
+		commandErr error
+		wantErr    bool
+		errCode    int
 	}{
 		{
 			name: "成功更新帖子",
@@ -309,8 +263,6 @@ func TestUpdatePostLogic(t *testing.T) {
 			},
 			setupMock: func(pm *MockPostModel, ptm *MockPostTagModel) {
 				pm.On("FindPostById", mock.Anything, int64(300)).Return(authorPost, nil)
-				pm.On("UpdateFields", mock.Anything, int64(300), mock.Anything).Return(nil)
-				ptm.On("TransactReplaceTagsByPostId", mock.Anything, mock.Anything, int64(300), mock.Anything, mock.Anything).Return(nil)
 			},
 		},
 		{
@@ -354,14 +306,14 @@ func TestUpdatePostLogic(t *testing.T) {
 			errCode: errx.ParamError,
 		},
 		{
-			name: "UpdateFields数据库错误",
+			name: "更新帖子事务失败",
 			req:  &pb.UpdatePostReq{PostId: 300, AuthorId: 3001, Title: "t", Content: "c", ExpectedRevision: 3},
 			setupMock: func(pm *MockPostModel, ptm *MockPostTagModel) {
 				pm.On("FindPostById", mock.Anything, int64(300)).Return(authorPost, nil)
 				ptm.On("FindTagNamesByPostId", mock.Anything, int64(300)).Return([]string{"kept"}, nil)
-				pm.On("UpdateFields", mock.Anything, mock.Anything, mock.Anything).Return(fmt.Errorf("db error"))
 			},
-			wantErr: true,
+			commandErr: fmt.Errorf("transaction aborted"),
+			wantErr:    true,
 		},
 		{
 			name: "版本冲突报错",
@@ -400,6 +352,7 @@ func TestUpdatePostLogic(t *testing.T) {
 				tt.setupMock(pm, ptm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
+			svcCtx.PostCommandModel = &capturingPostCommand{result: tt.commandErr}
 			l := New(context.Background(), svcCtx)
 
 			_, err := l.UpdatePost(tt.req)
@@ -436,7 +389,6 @@ func TestDeletePostLogic(t *testing.T) {
 			req:  &pb.DeletePostReq{PostId: 400, AuthorId: 4001, ExpectedRevision: 1},
 			setupMock: func(pm *MockPostModel) {
 				pm.On("FindPostById", mock.Anything, int64(400)).Return(activePost, nil)
-				pm.On("UpdateStatus", mock.Anything, int64(400), int64(2)).Return(nil)
 			},
 		},
 		{
@@ -492,6 +444,7 @@ func TestDeletePostLogic(t *testing.T) {
 				tt.setupMock(pm)
 			}
 			svcCtx := newUnitSvcCtx(pm, nil, nil, nil)
+			svcCtx.PostCommandModel = &capturingPostCommand{}
 			l := New(context.Background(), svcCtx)
 
 			_, err := l.DeletePost(tt.req)

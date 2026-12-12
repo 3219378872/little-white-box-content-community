@@ -93,12 +93,11 @@ func TestDeletePostToleratesCacheInvalidationFailure(t *testing.T) {
 	mockModel := new(MockPostModel)
 	mockModel.On("FindPostById", mock.Anything, int64(400)).
 		Return(&model2.Post{Id: 400, AuthorId: 4001, Status: 1, Revision: 1}, nil).Once()
-	mockModel.On("UpdateStatus", mock.Anything, int64(400), int64(2)).Return(nil).Once()
 
 	pm := &failingCachePostModel{MockPostModel: mockModel}
 	svcCtx := &svc.ServiceContext{
 		PostModel:        pm,
-		PostCommandModel: legacyPostCommandModel{post: mockModel},
+		PostCommandModel: &deleteCommandStub{},
 	}
 	resp, err := New(context.Background(), svcCtx).
 		DeletePost(&pb.DeletePostReq{PostId: 400, AuthorId: 4001, ExpectedRevision: 1})

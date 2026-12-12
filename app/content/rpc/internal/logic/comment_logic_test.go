@@ -18,17 +18,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type conflictCommentCommandModel struct {
-	model2.CommentCommandModel
+type commentCommandStub struct {
+	err error
 }
 
-func (conflictCommentCommandModel) CreateComment(
-	context.Context,
-	*model2.Comment,
-	outboxx.Event,
-	idempotencyx.IdempotencyRecord,
-) (int64, bool, error) {
-	return 0, false, idempotencyx.ErrIdempotencyConflict
+func (s commentCommandStub) CreateComment(_ context.Context, comment *model2.Comment, _ outboxx.Event, _ idempotencyx.IdempotencyRecord) (int64, bool, error) {
+	return comment.Id, s.err == nil, s.err
+}
+
+func (s commentCommandStub) DeleteComment(context.Context, *model2.Comment) error {
+	return s.err
 }
 
 // ─── CreateComment ────────────────────────────────────────────────────────────
@@ -38,12 +37,13 @@ func TestCreateCommentLogic(t *testing.T) {
 	deletedPost := &model2.Post{Id: 1001, AuthorId: 100, Status: 2}
 
 	tests := []struct {
-		name      string
-		req       *pb.CreateCommentReq
-		setupMock func(*MockPostModel, *MockCommentModel)
-		wantErr   bool
-		errCode   int
-		check     func(t *testing.T, resp *pb.CreateCommentResp)
+		name       string
+		req        *pb.CreateCommentReq
+		setupMock  func(*MockPostModel, *MockCommentModel)
+		commandErr error
+		wantErr    bool
+		errCode    int
+		check      func(t *testing.T, resp *pb.CreateCommentResp)
 	}{
 		{
 			name: "成功创建顶级评论",
@@ -54,8 +54,6 @@ func TestCreateCommentLogic(t *testing.T) {
 			},
 			setupMock: func(pm *MockPostModel, cm *MockCommentModel) {
 				pm.On("FindPostById", mock.Anything, int64(1000)).Return(publishedPost, nil)
-				cm.On("InsertComment", mock.Anything, mock.AnythingOfType("*model.Comment")).Return(nil)
-				pm.On("IncrCommentCount", mock.Anything, int64(1000)).Return(nil)
 			},
 			check: func(t *testing.T, resp *pb.CreateCommentResp) {
 				assert.Greater(t, resp.CommentId, int64(0))
@@ -74,8 +72,6 @@ func TestCreateCommentLogic(t *testing.T) {
 				pm.On("FindPostById", mock.Anything, int64(1000)).Return(publishedPost, nil)
 				cm.On("FindCommentById", mock.Anything, int64(5001)).
 					Return(&model2.Comment{Id: 5001, PostId: 1000, UserId: 200, Status: 1}, nil)
-				cm.On("InsertComment", mock.Anything, mock.AnythingOfType("*model.Comment")).Return(nil)
-				pm.On("IncrCommentCount", mock.Anything, int64(1000)).Return(nil)
 			},
 			check: func(t *testing.T, resp *pb.CreateCommentResp) {
 				assert.Greater(t, resp.CommentId, int64(0))
@@ -178,21 +174,11 @@ func TestCreateCommentLogic(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "插入评论数据库错误",
-			req:  &pb.CreateCommentReq{PostId: 1000, UserId: 200, Content: "评论"},
+			name:       "插入评论数据库错误",
+			commandErr: fmt.Errorf("transaction aborted"),
+			req:        &pb.CreateCommentReq{PostId: 1000, UserId: 200, Content: "评论"},
 			setupMock: func(pm *MockPostModel, cm *MockCommentModel) {
 				pm.On("FindPostById", mock.Anything, int64(1000)).Return(publishedPost, nil)
-				cm.On("InsertComment", mock.Anything, mock.AnythingOfType("*model.Comment")).Return(fmt.Errorf("insert error"))
-			},
-			wantErr: true,
-		},
-		{
-			name: "评论计数失败时事务整体失败",
-			req:  &pb.CreateCommentReq{PostId: 1000, UserId: 200, Content: "评论"},
-			setupMock: func(pm *MockPostModel, cm *MockCommentModel) {
-				pm.On("FindPostById", mock.Anything, int64(1000)).Return(publishedPost, nil)
-				cm.On("InsertComment", mock.Anything, mock.AnythingOfType("*model.Comment")).Return(nil)
-				pm.On("IncrCommentCount", mock.Anything, int64(1000)).Return(fmt.Errorf("redis error"))
 			},
 			wantErr: true,
 		},
@@ -206,6 +192,7 @@ func TestCreateCommentLogic(t *testing.T) {
 				tt.setupMock(pm, cm)
 			}
 			svcCtx := newUnitSvcCtx(pm, cm, nil, nil)
+			svcCtx.CommentCommandModel = commentCommandStub{err: tt.commandErr}
 			l := New(context.Background(), svcCtx)
 
 			resp, err := l.CreateComment(tt.req)
@@ -242,9 +229,8 @@ func TestCreateCommentLogicRejectsOversizedContent(t *testing.T) {
 
 	// 边界值 2,000 应通过（进入命令模型路径前已完成校验）。
 	cm := new(MockCommentModel)
-	cm.On("InsertComment", mock.Anything, mock.AnythingOfType("*model.Comment")).Return(nil)
-	pm.On("IncrCommentCount", mock.Anything, int64(1000)).Return(nil)
 	okSvcCtx := newUnitSvcCtx(pm, cm, nil, nil)
+	okSvcCtx.CommentCommandModel = commentCommandStub{}
 	okResp, err := New(context.Background(), okSvcCtx).CreateComment(&pb.CreateCommentReq{
 		PostId: 1000, UserId: 200, Content: strings.Repeat("长", 2000),
 	})
@@ -256,7 +242,7 @@ func TestCreateCommentLogicMapsIdempotencyConflict(t *testing.T) {
 	pm := new(MockPostModel)
 	pm.On("FindPostById", mock.Anything, int64(1000)).Return(&model2.Post{Id: 1000, AuthorId: 100, Status: 1}, nil)
 	svcCtx := newUnitSvcCtx(pm, new(MockCommentModel), nil, nil)
-	svcCtx.CommentCommandModel = conflictCommentCommandModel{}
+	svcCtx.CommentCommandModel = commentCommandStub{err: idempotencyx.ErrIdempotencyConflict}
 
 	resp, err := New(context.Background(), svcCtx).CreateComment(&pb.CreateCommentReq{
 		PostId: 1000, UserId: 200, Content: "评论", IdempotencyKey: "key-1",
@@ -274,19 +260,18 @@ func TestDeleteCommentLogic(t *testing.T) {
 	deletedComment := &model2.Comment{Id: 2001, PostId: 1000, UserId: 300, Status: 0}
 
 	tests := []struct {
-		name      string
-		req       *pb.DeleteCommentReq
-		setupMock func(*MockPostModel, *MockCommentModel)
-		wantErr   bool
-		errCode   int
+		name       string
+		req        *pb.DeleteCommentReq
+		setupMock  func(*MockPostModel, *MockCommentModel)
+		commandErr error
+		wantErr    bool
+		errCode    int
 	}{
 		{
 			name: "成功删除评论",
 			req:  &pb.DeleteCommentReq{CommentId: 2000, UserId: 300},
 			setupMock: func(pm *MockPostModel, cm *MockCommentModel) {
 				cm.On("FindCommentById", mock.Anything, int64(2000)).Return(activeComment, nil)
-				cm.On("UpdateStatus", mock.Anything, int64(2000), int64(0)).Return(nil)
-				pm.On("DecrCommentCount", mock.Anything, int64(1000)).Return(nil)
 			},
 		},
 		{
@@ -324,21 +309,11 @@ func TestDeleteCommentLogic(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "UpdateStatus失败报错",
-			req:  &pb.DeleteCommentReq{CommentId: 2000, UserId: 300},
+			name:       "删除评论事务失败报错",
+			commandErr: fmt.Errorf("transaction aborted"),
+			req:        &pb.DeleteCommentReq{CommentId: 2000, UserId: 300},
 			setupMock: func(pm *MockPostModel, cm *MockCommentModel) {
 				cm.On("FindCommentById", mock.Anything, int64(2000)).Return(activeComment, nil)
-				cm.On("UpdateStatus", mock.Anything, int64(2000), int64(0)).Return(fmt.Errorf("db error"))
-			},
-			wantErr: true,
-		},
-		{
-			name: "删除评论计数失败时事务整体失败",
-			req:  &pb.DeleteCommentReq{CommentId: 2000, UserId: 300},
-			setupMock: func(pm *MockPostModel, cm *MockCommentModel) {
-				cm.On("FindCommentById", mock.Anything, int64(2000)).Return(activeComment, nil)
-				cm.On("UpdateStatus", mock.Anything, int64(2000), int64(0)).Return(nil)
-				pm.On("DecrCommentCount", mock.Anything, int64(1000)).Return(fmt.Errorf("redis error"))
 			},
 			wantErr: true,
 		},
@@ -352,6 +327,7 @@ func TestDeleteCommentLogic(t *testing.T) {
 				tt.setupMock(pm, cm)
 			}
 			svcCtx := newUnitSvcCtx(pm, cm, nil, nil)
+			svcCtx.CommentCommandModel = commentCommandStub{err: tt.commandErr}
 			l := New(context.Background(), svcCtx)
 
 			_, err := l.DeleteComment(tt.req)

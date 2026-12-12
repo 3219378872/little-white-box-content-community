@@ -44,12 +44,12 @@ func (c *capturingPostCommand) CreatePost(
 
 func (c *capturingPostCommand) UpdatePost(_ context.Context, _ int64, _ map[string]any, _ []string, _ []int64, event outboxx.Event, _ int64, _ bool) error {
 	c.event = event
-	return nil
+	return c.result
 }
 
 func (c *capturingPostCommand) DeletePost(_ context.Context, _ int64, event outboxx.Event, _ int64) error {
 	c.event = event
-	return nil
+	return c.result
 }
 
 func TestCreatePostLogicWritesLifecycleEventInCommandTransaction(t *testing.T) {
@@ -227,12 +227,8 @@ func TestCreatePostLogicRejectsOversizedContentAndTag(t *testing.T) {
 	assert.True(t, errx.Is(err, errx.ParamError), "期望参数错误码，实际: %v", err)
 
 	// 边界值 20,000 与 32 应通过。
-	pm := new(MockPostModel)
-	ptm := new(MockPostTagModel)
-	pm.On("Insert", mock.Anything, mock.AnythingOfType("*model.Post")).Return(nil)
-	ptm.On("BatchInsertTagsByPostIdTx", mock.Anything, mock.Anything, mock.AnythingOfType("int64"), mock.Anything, mock.Anything).Return(nil)
-	boundarySvcCtx := newUnitSvcCtx(pm, nil, nil, ptm)
-	resp, err = New(context.Background(), boundarySvcCtx).CreatePost(&pb.CreatePostReq{
+	svcCtx.PostCommandModel = &capturingPostCommand{}
+	resp, err = New(context.Background(), svcCtx).CreatePost(&pb.CreatePostReq{
 		AuthorId: 9, Title: "title", Content: strings.Repeat("长", 20000), Tags: []string{strings.Repeat("长", 32)},
 	})
 	require.NoError(t, err)

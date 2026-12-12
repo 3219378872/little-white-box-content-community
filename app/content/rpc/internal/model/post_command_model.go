@@ -292,6 +292,15 @@ func insertPostTagsSession(
 	return nil
 }
 
+// allowedUpdateCols 更新帖子时允许的列白名单，防止 SQL 注入
+var allowedUpdateCols = map[string]struct{}{
+	"title":     {},
+	"content":   {},
+	"images":    {},
+	"media_ids": {},
+	"status":    {},
+}
+
 // updatePostFieldsSession 只允许白名单列，按期望 revision 条件更新并推进 revision。
 func updatePostFieldsSession(
 	ctx context.Context,

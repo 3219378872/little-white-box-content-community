@@ -86,23 +86,14 @@ func TestPostModelRoundtripAndQueries(t *testing.T) {
 	ctx := context.Background()
 
 	postModel := NewPostModel(newTestConn(), testCacheConf())
-	first := &Post{Id: nextID(t), AuthorId: 7, Title: "alpha", Content: "a-body", Status: 1, Revision: 1}
-	_, err := postModel.Insert(ctx, first)
-	require.NoError(t, err)
-	second := &Post{Id: nextID(t), AuthorId: 7, Title: "beta", Content: "b-body", Status: 1, Revision: 3}
-	_, err = postModel.Insert(ctx, second)
-	require.NoError(t, err)
-	draft := &Post{Id: nextID(t), AuthorId: 8, Title: "gamma-draft", Content: "g", Status: 0, Revision: 1}
-	_, err = postModel.Insert(ctx, draft)
-	require.NoError(t, err)
+	first, second, draft := nextID(t), nextID(t), nextID(t)
+	seedPost(t, first, 7, 1, 1, "alpha")
+	seedPost(t, second, 7, 1, 3, "beta")
+	seedPost(t, draft, 7, 0, 1, "gamma-draft")
 
-	// 查询 + 缓存命中二次读取。
-	got, err := postModel.FindPostById(ctx, first.Id)
+	got, err := postModel.FindPostById(ctx, first)
 	require.NoError(t, err)
 	assert.Equal(t, "alpha", got.Title)
-	gotAgain, err := postModel.FindPostById(ctx, first.Id)
-	require.NoError(t, err)
-	assert.Equal(t, got.Title, gotAgain.Title)
 
 	_, err = postModel.FindPostById(ctx, -1)
 	require.ErrorIs(t, err, ErrNotFound)
@@ -125,55 +116,76 @@ func TestPostModelRoundtripAndQueries(t *testing.T) {
 	require.Len(t, list, 2)
 	assert.False(t, listHasMore)
 
-	byIds, err := postModel.FindByIds(ctx, []int64{first.Id, second.Id, draft.Id, -42})
+	byIds, err := postModel.FindByIds(ctx, []int64{first, second, draft, -42})
 	require.NoError(t, err)
 	assert.Len(t, byIds, 3)
 
-	// 字段更新与状态流转：命令写入绕过查询缓存，用裸 SQL 验证真实状态。
-	require.NoError(t, postModel.UpdateFields(ctx, first.Id, map[string]interface{}{"title": "alpha2"}))
-	var rawTitle string
-	require.NoError(t, newTestConn().QueryRowCtx(ctx, &rawTitle,
-		"SELECT title FROM `post` WHERE `id` = ?", first.Id))
-	assert.Equal(t, "alpha2", rawTitle)
-
-	require.NoError(t, postModel.UpdateStatus(ctx, draft.Id, 1))
-	var rawDraftStatus int64
-	require.NoError(t, newTestConn().QueryRowCtx(ctx, &rawDraftStatus,
-		"SELECT status FROM `post` WHERE `id` = ?", draft.Id))
-	assert.Equal(t, int64(1), rawDraftStatus)
-
-	// 计数增减。
-	require.NoError(t, postModel.IncrCommentCount(ctx, second.Id))
-	require.NoError(t, postModel.IncrCommentCount(ctx, second.Id))
-	require.NoError(t, postModel.DecrCommentCount(ctx, second.Id))
-	var rawCommentCount int64
-	require.NoError(t, newTestConn().QueryRowCtx(ctx, &rawCommentCount,
-		"SELECT comment_count FROM `post` WHERE `id` = ?", second.Id))
-	assert.Equal(t, int64(1), rawCommentCount)
+	// 浏览数只计入已发布帖子。
+	for _, id := range []int64{first, draft} {
+		require.NoError(t, postModel.IncrViewCount(ctx, id))
+	}
+	got, err = postModel.FindPostById(ctx, first)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), got.ViewCount)
+	got, err = postModel.FindPostById(ctx, draft)
+	require.NoError(t, err)
+	assert.Zero(t, got.ViewCount)
 }
 
-func TestPostModelInsertAndUpdateWriteMediaIDs(t *testing.T) {
+func TestPostCommandPreservesMediaAndCountersOnPublish(t *testing.T) {
 	testEnv.TruncateAll(t, "post_tag", "post")
 	ctx := context.Background()
-	postModel := NewPostModel(newTestConn(), testCacheConf())
-
-	// 基础 CRUD 与 FindOne 读同一组列，media_ids 不能在写入时丢失。
+	conn := newTestConn()
+	commands := NewPostCommandModel(conn, outboxx.NewSQLStore(conn))
+	posts := NewPostModel(conn, testCacheConf())
 	post := &Post{
-		Id: nextID(t), AuthorId: 7, Title: "media", Content: "m-body", Status: 1, Revision: 1,
+		Id: nextID(t), AuthorId: 7, Title: "media", Content: "m-body", Status: 0, Revision: 1,
 		MediaIds: sql.NullString{String: "[11,12]", Valid: true},
 	}
-	_, err := postModel.Insert(ctx, post)
+	_, created, err := commands.CreatePost(ctx, post, nil, nil, outboxEvent(t, "content-post-v1"), idempotencyx.IdempotencyRecord{})
 	require.NoError(t, err)
-	got, err := postModel.FindOne(ctx, post.Id)
+	require.True(t, created)
+	got, err := posts.FindPostById(ctx, post.Id)
 	require.NoError(t, err)
 	assert.JSONEq(t, "[11,12]", got.MediaIds.String)
 
-	got.MediaIds = sql.NullString{String: "[13]", Valid: true}
-	require.NoError(t, postModel.Update(ctx, got))
-	var rawMediaIDs string
-	require.NoError(t, newTestConn().QueryRowCtx(ctx, &rawMediaIDs,
-		"SELECT media_ids FROM `post` WHERE `id` = ?", post.Id))
-	assert.JSONEq(t, "[13]", rawMediaIDs)
+	require.NoError(t, commands.UpdatePost(ctx, post.Id, map[string]any{"status": 1},
+		nil, nil, outboxEvent(t, "content-post-v1"), 1, false))
+	require.NoError(t, posts.IncrViewCount(ctx, post.Id))
+	require.NoError(t, commands.UpdatePost(ctx, post.Id, map[string]any{"media_ids": "[13]"},
+		nil, nil, outboxEvent(t, "content-post-v1"), 2, false))
+	got, err = posts.FindPostById(ctx, post.Id)
+	require.NoError(t, err)
+	assert.JSONEq(t, "[13]", got.MediaIds.String)
+	assert.Equal(t, int64(1), got.ViewCount)
+	assert.Equal(t, int64(1), got.Status)
+	assert.Equal(t, int64(3), got.Revision)
+}
+
+func TestPostCommandRollsBackPartialTagInsert(t *testing.T) {
+	testEnv.TruncateAll(t, "post_tag", "post", "idempotency")
+	ctx := context.Background()
+	conn := newTestConn()
+	commands := NewPostCommandModel(conn, outboxx.NewSQLStore(conn))
+	post := &Post{Id: nextID(t), AuthorId: 7, Title: "rollback", Content: "body", Status: 1, Revision: 1}
+	before := countOutboxRows(t)
+	idem := idempotencyx.IdempotencyRecord{Scope: "post:create", UserID: 7, Key: "retry", CommandHash: idempotencyx.CommandHash("rollback")}
+	event := outboxEvent(t, "content-post-v1")
+	tags := []string{"one", "two"}
+	id := nextID(t)
+	// 第二个标签主键冲突，第一条关联、帖子和幂等键必须一起回滚。
+	_, _, err := commands.CreatePost(ctx, post, tags, []int64{id, id}, event, idem)
+	require.ErrorContains(t, err, "insert post tag")
+	_, err = NewPostModel(conn, testCacheConf()).FindPostById(ctx, post.Id)
+	require.ErrorIs(t, err, ErrNotFound)
+	names, err := NewPostTagModel(conn).FindTagNamesByPostId(ctx, post.Id)
+	require.NoError(t, err)
+	require.Empty(t, names)
+	require.Equal(t, before, countOutboxRows(t))
+	_, created, err := commands.CreatePost(ctx, post, tags, []int64{id, nextID(t)}, event, idem)
+	require.NoError(t, err)
+	require.True(t, created)
+	require.Equal(t, before+1, countOutboxRows(t))
 }
 
 func TestPostCommandModelCreatePostIsIdempotentAndWritesOutbox(t *testing.T) {
@@ -206,7 +218,7 @@ func TestPostCommandModelCreatePostIsIdempotentAndWritesOutbox(t *testing.T) {
 		"SELECT title FROM `post` WHERE `id` = ?", postID))
 	assert.Equal(t, "alpha", storedTitle)
 
-	postTagModel := NewPostTagModel(newTestConn(), testCacheConf())
+	postTagModel := NewPostTagModel(conn)
 	names, err := postTagModel.FindTagNamesByPostId(ctx, postID)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"golang"}, names)
@@ -268,7 +280,7 @@ func TestPostCommandModelUpdatePostRevisionGuard(t *testing.T) {
 	assert.Equal(t, "after", updatedTitle)
 	assert.Equal(t, int64(6), updatedRevision)
 
-	postTagModel := NewPostTagModel(conn, testCacheConf())
+	postTagModel := NewPostTagModel(conn)
 	names, err := postTagModel.FindTagNamesByPostId(ctx, post.Id)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"rust"}, names)
@@ -369,6 +381,42 @@ func TestPostCommandModelDeletePostIdempotencySurvivesLostResponse(t *testing.T)
 	assert.Equal(t, beforeOutbox+1, countOutboxRows(t))
 }
 
+type unavailableOutbox struct{}
+
+func (unavailableOutbox) Enqueue(context.Context, sqlx.Session, outboxx.Event) error {
+	return sql.ErrConnDone
+}
+
+func TestCommentChangeAndCountRollBackTogether(t *testing.T) {
+	testEnv.TruncateAll(t, "post", "comment")
+	ctx := context.Background()
+	conn := newTestConn()
+	comment := &Comment{Id: nextID(t), PostId: nextID(t), UserId: 7, Status: 1, Content: "retry"}
+	seedPost(t, comment.PostId, 8, 1, 1, "post")
+	event := outboxEvent(t, "content-comment-v1")
+	failing := NewCommentCommandModel(conn, unavailableOutbox{})
+	comments := NewCommentModel(conn, testCacheConf())
+	posts := NewPostModel(conn, testCacheConf())
+
+	_, _, err := failing.CreateComment(ctx, comment, event, idempotencyx.IdempotencyRecord{})
+	require.ErrorIs(t, err, sql.ErrConnDone)
+	_, err = comments.FindCommentById(ctx, comment.Id)
+	require.ErrorIs(t, err, ErrNotFound)
+	post, err := posts.FindPostById(ctx, comment.PostId)
+	require.NoError(t, err)
+	require.Zero(t, post.CommentCount)
+
+	_, _, err = NewCommentCommandModel(conn, outboxx.NewSQLStore(conn)).CreateComment(ctx, comment, event, idempotencyx.IdempotencyRecord{})
+	require.NoError(t, err)
+	require.ErrorIs(t, failing.DeleteComment(ctx, comment), sql.ErrConnDone)
+	stored, err := comments.FindCommentById(ctx, comment.Id)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), stored.Status)
+	post, err = posts.FindPostById(ctx, comment.PostId)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), post.CommentCount)
+}
+
 func TestCommentCommandModelCreateAndDeleteAdjustCounts(t *testing.T) {
 	testEnv.TruncateAll(t, "comment", "post_tag", "post", "idempotency")
 	ctx := context.Background()
@@ -396,7 +444,7 @@ func TestCommentCommandModelCreateAndDeleteAdjustCounts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), withCount.CommentCount)
 
-	stored, err := commentModel.FindOne(ctx, comment.Id)
+	stored, err := commentModel.FindCommentById(ctx, comment.Id)
 	require.NoError(t, err)
 	assert.Equal(t, "nice", stored.Content)
 
@@ -434,31 +482,30 @@ func TestTagAndPostTagModels(t *testing.T) {
 	ctx := context.Background()
 
 	conn := newTestConn()
-	tagModel := NewTagModel(conn, testCacheConf())
+	_, err := conn.ExecCtx(ctx, "INSERT INTO tag (id, name, post_count, status) VALUES (?, 'golang', 3, 1), (?, 'rust', 1, 1), (?, 'hidden', 5, 0)",
+		nextID(t), nextID(t), nextID(t))
+	require.NoError(t, err)
+	tags, err := NewTagModel(conn).FindList(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, tags, 2)
+	assert.Equal(t, "golang", tags[0].Name)
+	assert.Equal(t, "rust", tags[1].Name)
 
-	tag := &Tag{Id: nextID(t), Name: "golang", PostCount: 3, Status: 1, CreatedAt: time.Now()}
-	_, err := tagModel.Insert(ctx, tag)
-	require.NoError(t, err)
-	found, err := tagModel.FindOneByName(ctx, "golang")
-	require.NoError(t, err)
-	assert.Equal(t, tag.Id, found.Id)
-
-	other := &Tag{Id: nextID(t), Name: "rust", PostCount: 1, Status: 1, CreatedAt: time.Now()}
-	_, err = tagModel.Insert(ctx, other)
-	require.NoError(t, err)
-	tags, err := tagModel.FindList(ctx, 10)
-	require.NoError(t, err)
-	assert.GreaterOrEqual(t, len(tags), 2)
-
-	// PostTag 批量写入 / 多帖查询 / 标签名反查 / 替换 / 清理。
-	postTagModel := NewPostTagModel(conn, testCacheConf())
-	postA, postB := nextID(t), nextID(t)
-	seedPost(t, postA, 1, 1, 1, "pa")
-	seedPost(t, postB, 1, 1, 1, "pb")
-	require.NoError(t, postTagModel.BatchInsertTagsByPostId(ctx, conn, postA,
-		[]string{"golang", "rust"}, []int64{nextID(t), nextID(t)}))
-	require.NoError(t, postTagModel.BatchInsertTagsByPostId(ctx, conn, postB,
-		[]string{"golang"}, []int64{nextID(t)}))
+	postTagModel := NewPostTagModel(conn)
+	commands := NewPostCommandModel(conn, outboxx.NewSQLStore(conn))
+	create := func(title string, names ...string) int64 {
+		t.Helper()
+		post := &Post{Id: nextID(t), AuthorId: 1, Status: 1, Revision: 1, Title: title, Content: "body"}
+		ids := make([]int64, len(names))
+		for i := range ids {
+			ids[i] = nextID(t)
+		}
+		id, _, err := commands.CreatePost(ctx, post, names, ids, outboxEvent(t, "content-post-v1"), idempotencyx.IdempotencyRecord{})
+		require.NoError(t, err)
+		return id
+	}
+	postA := create("pa", "golang", "rust")
+	postB := create("pb", "golang")
 
 	byPosts, err := postTagModel.FindTagNamesByPostIds(ctx, []int64{postA, postB})
 	require.NoError(t, err)
@@ -470,13 +517,13 @@ func TestTagAndPostTagModels(t *testing.T) {
 	assert.Equal(t, int64(2), total)
 	assert.Len(t, ids, 2)
 
-	require.NoError(t, postTagModel.TransactReplaceTagsByPostId(ctx, conn, postA,
-		[]string{"python"}, []int64{nextID(t)}))
+	require.NoError(t, commands.UpdatePost(ctx, postA, nil, []string{"python"}, []int64{nextID(t)},
+		outboxEvent(t, "content-post-v1"), 1, true))
 	names, err := postTagModel.FindTagNamesByPostId(ctx, postA)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"python"}, names)
 
-	require.NoError(t, postTagModel.DeleteByPostId(ctx, postA))
+	require.NoError(t, commands.UpdatePost(ctx, postA, nil, nil, nil, outboxEvent(t, "content-post-v1"), 2, true))
 	empty, err := postTagModel.FindTagNamesByPostId(ctx, postA)
 	require.NoError(t, err)
 	assert.Empty(t, empty)

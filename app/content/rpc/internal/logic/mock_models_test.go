@@ -2,13 +2,8 @@ package logic
 
 import (
 	"context"
-	"database/sql"
 	model2 "esx/app/content/rpc/internal/model"
 	"esx/app/content/rpc/internal/svc"
-	"esx/pkg/idempotencyx"
-	"esx/pkg/outboxx"
-
-	sqlx "esx/pkg/sqlstore"
 
 	"github.com/stretchr/testify/mock"
 
@@ -20,29 +15,8 @@ func init() {
 	_ = util.InitSnowflake(1, 1)
 }
 
-// mockSQLResult 实现 sql.Result 接口
-type mockSQLResult struct{}
-
-func (mockSQLResult) LastInsertId() (int64, error) { return 1, nil }
-func (mockSQLResult) RowsAffected() (int64, error) { return 1, nil }
-
-// ─── MockPostModel ────────────────────────────────────────────────────────────
-
 type MockPostModel struct {
 	mock.Mock
-}
-
-func (m *MockPostModel) Insert(ctx context.Context, data *model2.Post) (sql.Result, error) {
-	args := m.Called(ctx, data)
-	return mockSQLResult{}, args.Error(0)
-}
-
-func (m *MockPostModel) FindOne(ctx context.Context, id int64) (*model2.Post, error) {
-	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*model2.Post), args.Error(1)
 }
 
 func (m *MockPostModel) FindPostById(ctx context.Context, id int64) (*model2.Post, error) {
@@ -51,10 +25,6 @@ func (m *MockPostModel) FindPostById(ctx context.Context, id int64) (*model2.Pos
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*model2.Post), args.Error(1)
-}
-
-func (m *MockPostModel) Update(ctx context.Context, data *model2.Post) error {
-	return m.Called(ctx, data).Error(0)
 }
 
 func (m *MockPostModel) FindUserPostsByCursor(ctx context.Context, authorId int64, cur *model2.PostListCursor, pageSize int) ([]*model2.Post, bool, error) {
@@ -72,24 +42,8 @@ func (m *MockPostModel) FindByIds(ctx context.Context, ids []int64) ([]*model2.P
 	return args.Get(0).([]*model2.Post), args.Error(1)
 }
 
-func (m *MockPostModel) UpdateStatus(ctx context.Context, id, status int64) error {
-	return m.Called(ctx, id, status).Error(0)
-}
-
-func (m *MockPostModel) UpdateFields(ctx context.Context, id int64, fields map[string]any) error {
-	return m.Called(ctx, id, fields).Error(0)
-}
-
 func (m *MockPostModel) InvalidatePostCache(context.Context, int64) error {
 	return nil
-}
-
-func (m *MockPostModel) IncrCommentCount(ctx context.Context, postId int64) error {
-	return m.Called(ctx, postId).Error(0)
-}
-
-func (m *MockPostModel) DecrCommentCount(ctx context.Context, postId int64) error {
-	return m.Called(ctx, postId).Error(0)
 }
 
 func (m *MockPostModel) IncrViewCount(ctx context.Context, postId int64) error {
@@ -102,24 +56,12 @@ type MockCommentModel struct {
 	mock.Mock
 }
 
-func (m *MockCommentModel) FindOne(ctx context.Context, id int64) (*model2.Comment, error) {
-	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*model2.Comment), args.Error(1)
-}
-
 func (m *MockCommentModel) FindCommentById(ctx context.Context, id int64) (*model2.Comment, error) {
 	args := m.Called(ctx, id)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*model2.Comment), args.Error(1)
-}
-
-func (m *MockCommentModel) InsertComment(ctx context.Context, data *model2.Comment) error {
-	return m.Called(ctx, data).Error(0)
 }
 
 func (m *MockCommentModel) FindByPostId(ctx context.Context, postId int64, page, pageSize, sortBy int) ([]*model2.Comment, int64, error) {
@@ -148,10 +90,6 @@ func (m *MockCommentModel) FindActiveByIds(ctx context.Context, postID int64, id
 	return args.Get(0).([]*model2.Comment), args.Error(1)
 }
 
-func (m *MockCommentModel) UpdateStatus(ctx context.Context, id, status int64) error {
-	return m.Called(ctx, id, status).Error(0)
-}
-
 func (m *MockCommentModel) InvalidateCommentCache(context.Context, int64) error {
 	return nil
 }
@@ -160,19 +98,6 @@ func (m *MockCommentModel) InvalidateCommentCache(context.Context, int64) error 
 
 type MockTagModel struct {
 	mock.Mock
-}
-
-func (m *MockTagModel) Insert(ctx context.Context, data *model2.Tag) (sql.Result, error) {
-	args := m.Called(ctx, data)
-	return mockSQLResult{}, args.Error(0)
-}
-
-func (m *MockTagModel) FindOneByName(ctx context.Context, name string) (*model2.Tag, error) {
-	args := m.Called(ctx, name)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*model2.Tag), args.Error(1)
 }
 
 func (m *MockTagModel) FindList(ctx context.Context, limit int) ([]*model2.Tag, error) {
@@ -204,103 +129,13 @@ func (m *MockPostTagModel) FindPostIdsByTagName(ctx context.Context, tagName str
 	return args.Get(0).([]int64), args.Get(1).(int64), args.Error(2)
 }
 
-func (m *MockPostTagModel) DeleteByPostId(ctx context.Context, postId int64) error {
-	return m.Called(ctx, postId).Error(0)
-}
-
-func (m *MockPostTagModel) TransactReplaceTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error {
-	return m.Called(ctx, conn, postId, tags, ids).Error(0)
-}
-
-func (m *MockPostTagModel) BatchInsertTagsByPostId(ctx context.Context, conn sqlx.SqlConn, postId int64, tags []string, ids []int64) error {
-	return m.Called(ctx, conn, postId, tags, ids).Error(0)
-}
-
-func (m *MockPostTagModel) BatchInsertTagsByPostIdTx(ctx context.Context, tx *sql.Tx, postId int64, tags []string, ids []int64) error {
-	return m.Called(ctx, tx, postId, tags, ids).Error(0)
-}
-
 // ─── 辅助构造 ─────────────────────────────────────────────────────────────────
 
 func newUnitSvcCtx(pm model2.PostModel, cm model2.CommentModel, tm model2.TagModel, ptm model2.PostTagModel) *svc.ServiceContext {
 	return &svc.ServiceContext{
-		PostModel:           pm,
-		CommentModel:        cm,
-		TagModel:            tm,
-		PostTagModel:        ptm,
-		PostCommandModel:    legacyPostCommandModel{post: pm, tags: ptm},
-		CommentCommandModel: legacyCommentCommandModel{post: pm, comments: cm},
+		PostModel:    pm,
+		CommentModel: cm,
+		TagModel:     tm,
+		PostTagModel: ptm,
 	}
-}
-
-type legacyCommentCommandModel struct {
-	post     model2.PostModel
-	comments model2.CommentModel
-}
-
-func (m legacyCommentCommandModel) CreateComment(
-	ctx context.Context,
-	comment *model2.Comment,
-	_ outboxx.Event,
-	_ idempotencyx.IdempotencyRecord,
-) (int64, bool, error) {
-	if err := m.comments.InsertComment(ctx, comment); err != nil {
-		return 0, false, err
-	}
-	if err := m.post.IncrCommentCount(ctx, comment.PostId); err != nil {
-		return 0, false, err
-	}
-	return comment.Id, true, nil
-}
-
-func (m legacyCommentCommandModel) DeleteComment(ctx context.Context, comment *model2.Comment) error {
-	if err := m.comments.UpdateStatus(ctx, comment.Id, 0); err != nil {
-		return err
-	}
-	return m.post.DecrCommentCount(ctx, comment.PostId)
-}
-
-type legacyPostCommandModel struct {
-	post model2.PostModel
-	tags model2.PostTagModel
-}
-
-func (m legacyPostCommandModel) CreatePost(
-	ctx context.Context,
-	post *model2.Post,
-	tags []string,
-	tagIDs []int64,
-	_ outboxx.Event,
-	_ idempotencyx.IdempotencyRecord,
-) (int64, bool, error) {
-	if _, err := m.post.Insert(ctx, post); err != nil {
-		return 0, false, err
-	}
-	if err := m.tags.BatchInsertTagsByPostIdTx(ctx, nil, post.Id, tags, tagIDs); err != nil {
-		return 0, false, err
-	}
-	return post.Id, true, nil
-}
-
-func (m legacyPostCommandModel) UpdatePost(
-	ctx context.Context,
-	postID int64,
-	fields map[string]any,
-	tags []string,
-	tagIDs []int64,
-	_ outboxx.Event,
-	_ int64,
-	replaceTags bool,
-) error {
-	if !replaceTags {
-		return m.post.UpdateFields(ctx, postID, fields)
-	}
-	if err := m.post.UpdateFields(ctx, postID, fields); err != nil {
-		return err
-	}
-	return m.tags.TransactReplaceTagsByPostId(ctx, nil, postID, tags, tagIDs)
-}
-
-func (m legacyPostCommandModel) DeletePost(ctx context.Context, postID int64, _ outboxx.Event, _ int64) error {
-	return m.post.UpdateStatus(ctx, postID, 2)
 }
