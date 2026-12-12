@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"esx/pkg/outboxx"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -89,29 +91,36 @@ func TestUserFollowModelCountFollowing(t *testing.T) {
 	assert.Equal(t, int64(2), count)
 }
 
-func TestUserFollowModelFollowAndUnfollowAreIdempotent(t *testing.T) {
-	testEnv.TruncateAll(t, "user_follow", "user_profile")
+func TestUserFollowCommandIsAtomicAndIdempotent(t *testing.T) {
+	testEnv.TruncateAll(t, "user_follow", "user_profile", "event_outbox")
 	seedProfilesAndFollows(t)
 
 	ctx := context.Background()
-	model := NewUserFollowModel(newTestConn())
-	require.NoError(t, model.Follow(ctx, 3, 2))
-	require.NoError(t, model.Follow(ctx, 3, 2))
-
-	var followingCount, followerCount int64
-	require.NoError(t, testEnv.DB.QueryRowContext(ctx,
-		"SELECT following_count FROM user_profile WHERE id = 3").Scan(&followingCount))
-	require.NoError(t, testEnv.DB.QueryRowContext(ctx,
-		"SELECT follower_count FROM user_profile WHERE id = 2").Scan(&followerCount))
-	assert.Equal(t, int64(1), followingCount)
-	assert.Equal(t, int64(1), followerCount)
-
-	require.NoError(t, model.Unfollow(ctx, 3, 2))
-	require.NoError(t, model.Unfollow(ctx, 3, 2))
-	require.NoError(t, testEnv.DB.QueryRowContext(ctx,
-		"SELECT following_count FROM user_profile WHERE id = 3").Scan(&followingCount))
-	require.NoError(t, testEnv.DB.QueryRowContext(ctx,
-		"SELECT follower_count FROM user_profile WHERE id = 2").Scan(&followerCount))
-	assert.Zero(t, followingCount)
-	assert.Zero(t, followerCount)
+	conn := newTestConn()
+	commands := NewUserFollowCommandModel(conn, outboxx.NewSQLStore(conn))
+	check := func(want, events int64) {
+		t.Helper()
+		var viewer, target, relation, enqueued int64
+		require.NoError(t, testEnv.DB.QueryRowContext(ctx, `SELECT
+			(SELECT following_count FROM user_profile WHERE id = 3),
+			(SELECT follower_count FROM user_profile WHERE id = 2),
+			(SELECT COUNT(*) FROM user_follow WHERE user_id = 3 AND target_user_id = 2),
+			(SELECT COUNT(*) FROM event_outbox)`).Scan(&viewer, &target, &relation, &enqueued))
+		assert.Equal(t, want, viewer)
+		assert.Equal(t, want, target)
+		assert.Equal(t, want, relation)
+		assert.Equal(t, events, enqueued)
+	}
+	// An invalid event fails after the relation and both counters were written.
+	require.Error(t, commands.SetFollowing(ctx, 3, 2, true, outboxx.Event{}))
+	check(0, 0)
+	for i, following := range []bool{true, true, false, false} {
+		evt := outboxx.Event{ID: int64(i + 1), Topic: "behavior", Key: "user-3", Payload: []byte("{}")}
+		require.NoError(t, commands.SetFollowing(ctx, 3, 2, following, evt))
+		if following {
+			check(1, 1)
+		} else {
+			check(0, 2)
+		}
+	}
 }

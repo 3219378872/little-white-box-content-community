@@ -84,12 +84,8 @@ func (m *MockUserFollowStore) FindOneByUserIdTargetUserId(ctx context.Context, u
 	return v, args.Error(1)
 }
 
-func (m *MockUserFollowStore) Follow(ctx context.Context, userID, targetUserID int64) error {
-	return m.Called(ctx, userID, targetUserID).Error(0)
-}
-
-func (m *MockUserFollowStore) Unfollow(ctx context.Context, userID, targetUserID int64) error {
-	return m.Called(ctx, userID, targetUserID).Error(0)
+func (m *MockUserFollowStore) SetFollowing(ctx context.Context, userID, targetUserID int64, following bool, evt outboxx.Event) error {
+	return m.Called(ctx, userID, targetUserID, following, evt).Error(0)
 }
 
 func (m *MockUserFollowStore) FindFollowers(ctx context.Context, userID int64, offset, limit int64) ([]*model.UserProfile, error) {
@@ -118,33 +114,14 @@ func (m *MockUserFollowStore) CountFollowing(ctx context.Context, userID int64) 
 
 func newUnitSvcCtx(
 	profileModel svc.UserProfileStore,
-	followStore svc.UserFollowStore,
+	followStore *MockUserFollowStore,
 ) *svc.ServiceContext {
-	return &svc.ServiceContext{
-		UserProfileModel:   profileModel,
-		UserFollowModel:    followStore,
-		UserFollowCommands: legacyUserFollowCommands{store: followStore},
+	ctx := &svc.ServiceContext{UserProfileModel: profileModel}
+	if followStore != nil {
+		ctx.UserFollowModel = followStore
+		ctx.UserFollowCommands = followStore
 	}
-}
-
-type legacyUserFollowCommands struct {
-	store svc.UserFollowStore
-}
-
-func (c legacyUserFollowCommands) Follow(
-	ctx context.Context,
-	userID, targetUserID int64,
-	_ outboxx.Event,
-) error {
-	return c.store.Follow(ctx, userID, targetUserID)
-}
-
-func (c legacyUserFollowCommands) Unfollow(
-	ctx context.Context,
-	userID, targetUserID int64,
-	_ outboxx.Event,
-) error {
-	return c.store.Unfollow(ctx, userID, targetUserID)
+	return ctx
 }
 
 // ── Shared Helpers ────────────────────────────────────────────────────────────

@@ -32,18 +32,10 @@ type UserProfileStore interface {
 // UserFollowStore 是关注关系的查询接口。
 type UserFollowStore interface {
 	FindOneByUserIdTargetUserId(ctx context.Context, userID, targetUserID int64) (*model.UserFollow, error)
-	Follow(ctx context.Context, userID, targetUserID int64) error
-	Unfollow(ctx context.Context, userID, targetUserID int64) error
 	FindFollowers(ctx context.Context, userID int64, offset, limit int64) ([]*model.UserProfile, error)
 	FindFollowing(ctx context.Context, userID int64, offset, limit int64) ([]*model.UserProfile, error)
 	CountFollowers(ctx context.Context, userID int64) (int64, error)
 	CountFollowing(ctx context.Context, userID int64) (int64, error)
-}
-
-// UserFollowCommandStore 是关注/取关的事务写入，关系、计数与行为事件一起提交。
-type UserFollowCommandStore interface {
-	Follow(ctx context.Context, userID, targetUserID int64, event outboxx.Event) error
-	Unfollow(ctx context.Context, userID, targetUserID int64, event outboxx.Event) error
 }
 
 // UserTagStore 是 GetUserTags 逻辑依赖的标签读取能力。
@@ -69,7 +61,7 @@ type ServiceContext struct {
 	RawDB              *sql.DB
 	UserProfileModel   UserProfileStore
 	UserFollowModel    UserFollowStore
-	UserFollowCommands UserFollowCommandStore
+	UserFollowCommands model.UserFollowCommandModel
 	UserTagModel       UserTagStore
 	Personalization    model.PersonalizationPreferenceStore
 	AgentConsent       model.AgentCapabilityConsentStore

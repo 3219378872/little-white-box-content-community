@@ -9,6 +9,7 @@ import (
 	"esx/app/user/rpc/internal/model"
 	"esx/app/user/rpc/internal/svc"
 	"esx/pkg/jwtx"
+	"esx/pkg/outboxx"
 	"esx/pkg/testutil"
 	"esx/pkg/util"
 
@@ -30,12 +31,13 @@ func TestMain(m *testing.M) {
 func buildSvcCtx(env *testutil.TestEnv) *svc.ServiceContext {
 	conn := sqlx.NewSqlConnFromDB(env.DB)
 	svcCtx := &svc.ServiceContext{
-		DB:               conn,
-		UserProfileModel: model.NewUserProfileModel(conn),
-		UserFollowModel:  model.NewUserFollowModel(conn),
-		UserTagModel:     model.NewUserTagModel(conn),
-		Personalization:  model.NewPersonalizationPreferenceModel(conn),
-		RedisClient:      env.Redis,
+		DB:                 conn,
+		UserProfileModel:   model.NewUserProfileModel(conn),
+		UserFollowModel:    model.NewUserFollowModel(conn),
+		UserFollowCommands: model.NewUserFollowCommandModel(conn, outboxx.NewSQLStore(conn)),
+		UserTagModel:       model.NewUserTagModel(conn),
+		Personalization:    model.NewPersonalizationPreferenceModel(conn),
+		RedisClient:        env.Redis,
 	}
 	svcCtx.Config.JwtConfig = jwtx.JwtConfig{
 		AccessSecret:  "integration-access-secret",

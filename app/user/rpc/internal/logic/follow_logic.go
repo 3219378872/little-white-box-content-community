@@ -7,36 +7,50 @@ import (
 	pb "esx/kitex_gen/user"
 	"esx/pkg/errx"
 	"esx/pkg/event"
-
 	"esx/pkg/logging"
 )
 
-// 关注用户
 func (l *Logic) Follow(in *pb.FollowReq) (*pb.FollowResp, error) {
-	if in.UserId <= 0 || in.TargetUserId <= 0 {
-		return nil, errx.NewWithCode(errx.ParamError)
+	if err := l.setFollowing(in.UserId, in.TargetUserId, true); err != nil {
+		return nil, err
 	}
-	if in.UserId == in.TargetUserId {
-		return nil, errx.NewWithCode(errx.CannotFollowSelf)
+	return &pb.FollowResp{}, nil
+}
+
+func (l *Logic) Unfollow(in *pb.UnfollowReq) (*pb.UnfollowResp, error) {
+	if err := l.setFollowing(in.UserId, in.TargetUserId, false); err != nil {
+		return nil, err
 	}
-	if _, err := l.svcCtx.UserProfileModel.FindOne(l.ctx, in.TargetUserId); err != nil {
+	return &pb.UnfollowResp{}, nil
+}
+
+// setFollowing 在两个入口应用相同的用户校验，并让事件动作与目标关系保持一致。
+func (l *Logic) setFollowing(userID, targetID int64, following bool) error {
+	if userID <= 0 || targetID <= 0 {
+		return errx.NewWithCode(errx.ParamError)
+	}
+	if userID == targetID {
+		return errx.NewWithCode(errx.CannotFollowSelf)
+	}
+	if _, err := l.svcCtx.UserProfileModel.FindOne(l.ctx, targetID); err != nil {
 		if errors.Is(err, model.ErrNotFound) {
-			return nil, errx.NewWithCode(errx.UserNotFound)
+			return errx.NewWithCode(errx.UserNotFound)
 		}
-		return nil, errx.Wrap(err, errx.SystemError)
+		return errx.Wrap(err, errx.SystemError)
 	}
 	if l.svcCtx.UserFollowCommands == nil {
 		l.Error("UserFollowCommands is not configured")
-		return nil, errx.NewWithCode(errx.SystemError)
+		return errx.NewWithCode(errx.SystemError)
 	}
-	outboxEvent, err := followOutboxEvent(in.UserId, in.TargetUserId, event.BehaviorActionFollow)
+	action := event.BehaviorActionUnfollow
+	if following {
+		action = event.BehaviorActionFollow
+	}
+	outboxEvent, err := followOutboxEvent(userID, targetID, action)
 	if err != nil {
-		l.Errorw("build follow behavior event failed", logging.Field("err", err.Error()))
-		return nil, errx.NewWithCode(errx.SystemError)
+		l.Errorw("build "+action+" behavior event failed", logging.Field("err", err.Error()))
+		return errx.NewWithCode(errx.SystemError)
 	}
-	if err := l.svcCtx.UserFollowCommands.Follow(l.ctx, in.UserId, in.TargetUserId, outboxEvent); err != nil {
-		return nil, errx.Wrap(err, errx.SystemError)
-	}
-
-	return &pb.FollowResp{}, nil
+	err = l.svcCtx.UserFollowCommands.SetFollowing(l.ctx, userID, targetID, following, outboxEvent)
+	return errx.Wrap(err, errx.SystemError)
 }
