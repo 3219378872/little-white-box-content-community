@@ -33,10 +33,8 @@ type EventBuilder func(CountSnapshot) (outboxx.Event, error)
 
 // InteractionCommandModel 是点赞/收藏的事务写入：状态、计数与行为事件一起提交。
 type InteractionCommandModel interface {
-	Like(ctx context.Context, userID, targetID, targetType int64, build EventBuilder) (int64, error)
-	Unlike(ctx context.Context, recordID, targetID, targetType int64, build EventBuilder) error
-	Favorite(ctx context.Context, userID, postID int64, build EventBuilder) (int64, error)
-	Unfavorite(ctx context.Context, recordID, postID int64, build EventBuilder) error
+	SetLike(ctx context.Context, userID, targetID, targetType int64, active bool, build EventBuilder) (int64, error)
+	SetFavorite(ctx context.Context, userID, postID int64, active bool, build EventBuilder) (int64, error)
 }
 
 // interactionCommandModel 是基于 MySQL 事务的实现。
@@ -74,24 +72,41 @@ const (
             WHERE target_id = ? AND target_type = ? LIMIT 1`
 )
 
-// Like 激活点赞记录并增加点赞数，同事务写入带计数快照的行为事件，返回记录 ID。
-// 已处于点赞状态时 upsert 不改变任何行，返回 ErrNoStateChange，计数不会重复增加。
-func (m *interactionCommandModel) Like(
-	ctx context.Context,
-	userID, targetID, targetType int64,
-	build EventBuilder,
+// SetLike 只按用户和目标的唯一键写入。取消时直接做条件更新，不先读可能过期的关系。
+func (m *interactionCommandModel) SetLike(ctx context.Context, userID, targetID, targetType int64, active bool, build EventBuilder) (int64, error) {
+	if active {
+		return m.change(ctx, targetID, targetType, build, incrLikeCountSQL,
+			`INSERT INTO like_record (user_id, target_id, target_type, status) VALUES (?, ?, ?, 1)
+			 ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), status = 1`, userID, targetID, targetType)
+	}
+	return m.change(ctx, targetID, targetType, build, decrLikeCountSQL,
+		`UPDATE like_record SET id = LAST_INSERT_ID(id), status = 0
+		 WHERE user_id = ? AND target_id = ? AND target_type = ? AND status = 1`, userID, targetID, targetType)
+}
+
+// SetFavorite 收藏只支持帖子。取消一个从未收藏的帖子不会创建记录。
+func (m *interactionCommandModel) SetFavorite(ctx context.Context, userID, postID int64, active bool, build EventBuilder) (int64, error) {
+	if active {
+		return m.change(ctx, postID, targetTypePost, build, incrFavoriteCountSQL,
+			`INSERT INTO favorite (user_id, post_id, status) VALUES (?, ?, 1)
+			 ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), status = 1`, userID, postID)
+	}
+	return m.change(ctx, postID, targetTypePost, build, decrFavoriteCountSQL,
+		`UPDATE favorite SET id = LAST_INSERT_ID(id), status = 0
+		 WHERE user_id = ? AND post_id = ? AND status = 1`, userID, postID)
+}
+
+// change 在一个事务内提交关系、计数与事件。只有关系变化时才推进计数序号。
+// 插入返回自增 ID，复活与取消用 LAST_INSERT_ID(id) 返回同一 ID，供提交后清缓存。
+func (m *interactionCommandModel) change(ctx context.Context, targetID, targetType int64,
+	build EventBuilder, countSQL, relationSQL string, args ...any,
 ) (int64, error) {
-	if err := m.validate(build); err != nil {
-		return 0, err
+	if m == nil || m.conn == nil || m.outbox == nil || build == nil {
+		return 0, fmt.Errorf("interaction command model is not configured")
 	}
 	var recordID int64
 	err := m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		// 激活或复活点赞记录；LAST_INSERT_ID(id) 让既有行也能返回记录 ID。
-		result, err := session.ExecCtx(ctx, `INSERT INTO like_record
-            (user_id, target_id, target_type, status) VALUES (?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), status = VALUES(status)`,
-			userID, targetID, targetType, StatusActive,
-		)
+		result, err := session.ExecCtx(ctx, relationSQL, args...)
 		if err != nil {
 			return err
 		}
@@ -99,7 +114,6 @@ func (m *interactionCommandModel) Like(
 		if err != nil {
 			return err
 		}
-		// 影响 0 行说明已是点赞状态，不调整计数也不发事件。
 		if changed == 0 {
 			return ErrNoStateChange
 		}
@@ -107,110 +121,12 @@ func (m *interactionCommandModel) Like(
 		if err != nil {
 			return err
 		}
-		if _, err = session.ExecCtx(ctx, incrLikeCountSQL, targetID, targetType); err != nil {
+		if _, err = session.ExecCtx(ctx, countSQL, targetID, targetType); err != nil {
 			return err
 		}
 		return m.enqueueWithSnapshot(ctx, session, targetID, targetType, build)
 	})
 	return recordID, err
-}
-
-// Unlike 把点赞记录从激活改为取消并减少点赞数，同事务写入带计数快照的行为事件；
-// 已取消时返回 ErrNoStateChange。
-func (m *interactionCommandModel) Unlike(
-	ctx context.Context,
-	recordID, targetID, targetType int64,
-	build EventBuilder,
-) error {
-	if err := m.validate(build); err != nil {
-		return err
-	}
-	return m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		// 条件更新保证并发取消只有一个成功，计数只减一次。
-		result, err := session.ExecCtx(ctx,
-			"UPDATE like_record SET status = ? WHERE id = ? AND status = ?",
-			StatusInactive, recordID, StatusActive,
-		)
-		if err != nil {
-			return err
-		}
-		if err := requireStateChange(result); err != nil {
-			return err
-		}
-		if _, err = session.ExecCtx(ctx, decrLikeCountSQL, targetID, targetType); err != nil {
-			return err
-		}
-		return m.enqueueWithSnapshot(ctx, session, targetID, targetType, build)
-	})
-}
-
-// Favorite 激活收藏记录并增加收藏数，同事务写入带计数快照的行为事件，返回记录 ID；
-// 已收藏时返回 ErrNoStateChange。
-func (m *interactionCommandModel) Favorite(
-	ctx context.Context,
-	userID, postID int64,
-	build EventBuilder,
-) (int64, error) {
-	if err := m.validate(build); err != nil {
-		return 0, err
-	}
-	var recordID int64
-	err := m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		// 激活或复活收藏记录；LAST_INSERT_ID(id) 让既有行也能返回记录 ID。
-		result, err := session.ExecCtx(ctx, `INSERT INTO favorite (user_id, post_id, status)
-            VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), status = VALUES(status)`,
-			userID, postID, StatusActive,
-		)
-		if err != nil {
-			return err
-		}
-		changed, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		// 影响 0 行说明已是收藏状态，不调整计数也不发事件。
-		if changed == 0 {
-			return ErrNoStateChange
-		}
-		recordID, err = result.LastInsertId()
-		if err != nil {
-			return err
-		}
-		if _, err = session.ExecCtx(ctx, incrFavoriteCountSQL, postID, targetTypePost); err != nil {
-			return err
-		}
-		return m.enqueueWithSnapshot(ctx, session, postID, targetTypePost, build)
-	})
-	return recordID, err
-}
-
-// Unfavorite 把收藏记录从激活改为取消并减少收藏数，同事务写入带计数快照的行为事件；
-// 已取消时返回 ErrNoStateChange。
-func (m *interactionCommandModel) Unfavorite(
-	ctx context.Context,
-	recordID, postID int64,
-	build EventBuilder,
-) error {
-	if err := m.validate(build); err != nil {
-		return err
-	}
-	return m.conn.TransactCtx(ctx, func(ctx context.Context, session sqlx.Session) error {
-		// 条件更新保证并发取消只有一个成功，计数只减一次。
-		result, err := session.ExecCtx(ctx,
-			"UPDATE favorite SET status = ? WHERE id = ? AND status = ?",
-			StatusInactive, recordID, StatusActive,
-		)
-		if err != nil {
-			return err
-		}
-		if err := requireStateChange(result); err != nil {
-			return err
-		}
-		if _, err = session.ExecCtx(ctx, decrFavoriteCountSQL, postID, targetTypePost); err != nil {
-			return err
-		}
-		return m.enqueueWithSnapshot(ctx, session, postID, targetTypePost, build)
-	})
 }
 
 // enqueueWithSnapshot 读回本事务刚更新的计数行，据此构造事件并在同一事务入队，
@@ -230,24 +146,4 @@ func (m *interactionCommandModel) enqueueWithSnapshot(
 		return fmt.Errorf("build interaction event: %w", err)
 	}
 	return m.outbox.Enqueue(ctx, session, event)
-}
-
-// validate 确认连接、outbox 与事件构造器已配置，避免写入状态却丢失事件。
-func (m *interactionCommandModel) validate(build EventBuilder) error {
-	if m == nil || m.conn == nil || m.outbox == nil || build == nil {
-		return fmt.Errorf("interaction command model is not configured")
-	}
-	return nil
-}
-
-// requireStateChange 要求条件更新恰好改变一行，否则说明状态已是目标值。
-func requireStateChange(result interface{ RowsAffected() (int64, error) }) error {
-	changed, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if changed != 1 {
-		return ErrNoStateChange
-	}
-	return nil
 }

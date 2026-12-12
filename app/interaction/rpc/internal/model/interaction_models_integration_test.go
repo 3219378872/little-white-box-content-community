@@ -104,7 +104,7 @@ func TestInteractionCommandModelLikeUnlikeFlow(t *testing.T) {
 	var snapshots []CountSnapshot
 
 	// 点赞：记录 + 计数 + outbox 同事务落库。
-	recordID, err := commandModel.Like(ctx, 101, targetID, 2, snapshotBuilder(t, &snapshots))
+	recordID, err := commandModel.SetLike(ctx, 101, targetID, 2, true, snapshotBuilder(t, &snapshots))
 	require.NoError(t, err)
 	require.Greater(t, recordID, int64(0))
 	assert.Equal(t, int64(1), likeCountOf(t, targetID))
@@ -116,19 +116,21 @@ func TestInteractionCommandModelLikeUnlikeFlow(t *testing.T) {
 	assert.Equal(t, int64(StatusActive), recordStatus)
 
 	// 重复点赞：无状态变化，计数不重复累加。
-	_, err = commandModel.Like(ctx, 101, targetID, 2, snapshotBuilder(t, &snapshots))
+	_, err = commandModel.SetLike(ctx, 101, targetID, 2, true, snapshotBuilder(t, &snapshots))
 	require.ErrorIs(t, err, ErrNoStateChange)
 	assert.Equal(t, int64(1), likeCountOf(t, targetID))
 
 	// 取消点赞：状态与计数同步回落。
-	require.NoError(t, commandModel.Unlike(ctx, recordID, targetID, 2, snapshotBuilder(t, &snapshots)))
+	cancelledID, err := commandModel.SetLike(ctx, 101, targetID, 2, false, snapshotBuilder(t, &snapshots))
+	require.NoError(t, err)
+	assert.Equal(t, recordID, cancelledID)
 	assert.Equal(t, int64(0), likeCountOf(t, targetID))
 	require.NoError(t, conn.QueryRowCtx(ctx, &recordStatus,
 		"SELECT status FROM `like_record` WHERE `id` = ?", recordID))
 	assert.Equal(t, int64(StatusInactive), recordStatus)
 
 	// 重复取消：无状态变化。
-	err = commandModel.Unlike(ctx, recordID, targetID, 2, snapshotBuilder(t, &snapshots))
+	_, err = commandModel.SetLike(ctx, 101, targetID, 2, false, snapshotBuilder(t, &snapshots))
 	require.ErrorIs(t, err, ErrNoStateChange)
 
 	// 只有状态变化才构造事件；快照是每次变化后的绝对计数，序号随变化单调递增。
@@ -144,62 +146,54 @@ func TestInteractionCommandModelFavoriteUnfavoriteFlow(t *testing.T) {
 	postID := nextID(t)
 	var snapshots []CountSnapshot
 
-	recordID, err := commandModel.Favorite(ctx, 201, postID, snapshotBuilder(t, &snapshots))
+	recordID, err := commandModel.SetFavorite(ctx, 201, postID, true, snapshotBuilder(t, &snapshots))
 	require.NoError(t, err)
 	require.Greater(t, recordID, int64(0))
 	assert.Equal(t, int64(1), favoriteCountOf(t, postID))
 
-	_, err = commandModel.Favorite(ctx, 201, postID, snapshotBuilder(t, &snapshots))
+	_, err = commandModel.SetFavorite(ctx, 201, postID, true, snapshotBuilder(t, &snapshots))
 	require.ErrorIs(t, err, ErrNoStateChange)
 	assert.Equal(t, int64(1), favoriteCountOf(t, postID))
 
-	require.NoError(t, commandModel.Unfavorite(ctx, recordID, postID, snapshotBuilder(t, &snapshots)))
+	cancelledID, err := commandModel.SetFavorite(ctx, 201, postID, false, snapshotBuilder(t, &snapshots))
+	require.NoError(t, err)
+	assert.Equal(t, recordID, cancelledID)
 	assert.Equal(t, int64(0), favoriteCountOf(t, postID))
 
-	err = commandModel.Unfavorite(ctx, recordID, postID, snapshotBuilder(t, &snapshots))
+	_, err = commandModel.SetFavorite(ctx, 201, postID, false, snapshotBuilder(t, &snapshots))
 	require.ErrorIs(t, err, ErrNoStateChange)
 
 	assert.Equal(t, []CountSnapshot{{FavoriteCount: 1, Seq: 1}, {FavoriteCount: 0, Seq: 2}}, snapshots)
 }
 
-func TestLikeRecordModelUpsertAndConditionalUpdate(t *testing.T) {
+func TestLikeStatusIsScopedToUserAndTargetType(t *testing.T) {
 	testEnv.TruncateAll(t, "like_record", "action_count")
 	ctx := context.Background()
-
 	conn := newTestConn()
-	likeModel := NewLikeRecordModel(conn, testCacheConf())
-
-	// 首次 upsert 激活，二次 upsert 幂等更新状态。
-	result, err := likeModel.UpsertLikeStatus(ctx, 301, nextID(t), 2, StatusActive)
+	likes := NewLikeRecordModel(conn, testCacheConf())
+	commands := NewInteractionCommandModel(conn, outboxx.NewSQLStore(conn))
+	target := nextID(t)
+	var snapshots []CountSnapshot
+	build := snapshotBuilder(t, &snapshots)
+	id, err := commands.SetLike(ctx, 301, target, 2, true, build)
 	require.NoError(t, err)
-	rows, err := result.RowsAffected()
+	for _, wrong := range []struct{ user, kind int64 }{{302, 2}, {301, 1}} {
+		_, err = commands.SetLike(ctx, wrong.user, target, wrong.kind, false, build)
+		require.ErrorIs(t, err, ErrNoStateChange)
+	}
+	statuses, err := likes.FindStatusByUserAndTargets(ctx, 301, []int64{target, 999}, 2)
 	require.NoError(t, err)
-	assert.Equal(t, int64(1), rows)
-
-	targetB := nextID(t)
-	_, err = likeModel.UpsertLikeStatus(ctx, 301, targetB, 2, StatusActive)
+	assert.Equal(t, map[int64]bool{target: true}, statuses)
+	_, err = commands.SetLike(ctx, 301, target, 2, false, build)
 	require.NoError(t, err)
-
-	statuses, err := likeModel.FindStatusByUserAndTargets(ctx, 301, []int64{targetB, 999}, 2)
+	revived, err := commands.SetLike(ctx, 301, target, 2, true, build)
 	require.NoError(t, err)
-	assert.Equal(t, map[int64]bool{targetB: true}, statuses)
-
-	// 条件更新：期望状态不匹配时影响行数为 0。
-	record, err := likeModel.FindOneByUserIdTargetIdTargetType(ctx, 301, targetB, 2)
+	assert.Equal(t, id, revived)
+	record, err := likes.FindOneByUserIdTargetIdTargetType(ctx, 301, target, 2)
 	require.NoError(t, err)
-	stale, err := likeModel.UpdateStatusById(ctx, record.Id, StatusInactive, StatusActive)
-	require.NoError(t, err)
-	staleRows, err := stale.RowsAffected()
-	require.NoError(t, err)
-	assert.Equal(t, int64(0), staleRows)
-
-	fresh, err := likeModel.UpdateStatusById(ctx, record.Id, StatusActive, StatusInactive)
-	require.NoError(t, err)
-	freshRows, err := fresh.RowsAffected()
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), freshRows)
-
-	require.NoError(t, likeModel.InvalidateLikeRecordCache(ctx, record.Id, 301, targetB, 2))
+	assert.Equal(t, id, record.Id)
+	require.NoError(t, likes.InvalidateLikeRecordCache(ctx, record.Id, 301, target, 2))
+	assert.Equal(t, []CountSnapshot{{LikeCount: 1, Seq: 1}, {Seq: 2}, {LikeCount: 1, Seq: 3}}, snapshots)
 }
 
 func TestFavoriteModelQueriesAndConditionalUpdate(t *testing.T) {
@@ -210,13 +204,17 @@ func TestFavoriteModelQueriesAndConditionalUpdate(t *testing.T) {
 	favoriteModel := NewFavoriteModel(conn, testCacheConf())
 
 	postA, postB, postC := nextID(t), nextID(t), nextID(t)
-	_, err := favoriteModel.UpsertFavoriteStatus(ctx, 401, postA, StatusActive)
+	commands := NewInteractionCommandModel(conn, outboxx.NewSQLStore(conn))
+	var snapshots []CountSnapshot
+	build := snapshotBuilder(t, &snapshots)
+	id, err := commands.SetFavorite(ctx, 401, postA, true, build)
 	require.NoError(t, err)
-	_, err = favoriteModel.UpsertFavoriteStatus(ctx, 401, postB, StatusActive)
+	_, err = commands.SetFavorite(ctx, 401, postB, true, build)
 	require.NoError(t, err)
-	// 另一用户的收藏不得串到 401 的结果里。
-	_, err = favoriteModel.UpsertFavoriteStatus(ctx, 402, postC, StatusActive)
+	_, err = commands.SetFavorite(ctx, 402, postC, true, build)
 	require.NoError(t, err)
+	_, err = commands.SetFavorite(ctx, 402, postA, false, build)
+	require.ErrorIs(t, err, ErrNoStateChange)
 
 	ids, total, err := favoriteModel.FindActivePostIds(ctx, 401, 1, 10)
 	require.NoError(t, err)
@@ -228,27 +226,20 @@ func TestFavoriteModelQueriesAndConditionalUpdate(t *testing.T) {
 	// 无记录的目标不出现在结果里（缺失即未收藏），且不得串入其他用户的数据。
 	assert.Equal(t, map[int64]bool{postA: true}, statuses)
 
-	// 二次收藏同一帖子：upsert 更新而非新增行。
-	if _, err = favoriteModel.UpsertFavoriteStatus(ctx, 401, postA, StatusActive); err != nil {
-		t.Fatal(err)
-	}
+	_, err = commands.SetFavorite(ctx, 401, postA, true, build)
+	require.ErrorIs(t, err, ErrNoStateChange)
+	record, err := favoriteModel.FindOneByUserIdPostId(ctx, 401, postA)
+	require.NoError(t, err)
+	assert.Equal(t, id, record.Id)
+	_, err = commands.SetFavorite(ctx, 401, postA, false, build)
+	require.NoError(t, err)
+	revived, err := commands.SetFavorite(ctx, 401, postA, true, build)
+	require.NoError(t, err)
+	assert.Equal(t, id, revived)
 	_, total, err = favoriteModel.FindActivePostIds(ctx, 401, 1, 10)
 	require.NoError(t, err)
 	assert.Equal(t, int64(2), total)
-
-	record, err := favoriteModel.FindOneByUserIdPostId(ctx, 401, postA)
-	require.NoError(t, err)
-	stale, err := favoriteModel.UpdateStatusById(ctx, record.Id, StatusInactive, StatusActive)
-	require.NoError(t, err)
-	staleRows, err := stale.RowsAffected()
-	require.NoError(t, err)
-	assert.Equal(t, int64(0), staleRows)
-
-	fresh, err := favoriteModel.UpdateStatusById(ctx, record.Id, StatusActive, StatusInactive)
-	require.NoError(t, err)
-	freshRows, err := fresh.RowsAffected()
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), freshRows)
+	assert.Equal(t, CountSnapshot{FavoriteCount: 1, Seq: 3}, snapshots[len(snapshots)-1])
 }
 
 // 计数行缺失或已为 0 时取消互动：upsert 补建计数行且不减成负数，序号照常推进，
@@ -267,7 +258,9 @@ func TestInteractionCommandModelUnlikeClampsAndCreatesCountRow(t *testing.T) {
 	require.NoError(t, err)
 
 	var snapshots []CountSnapshot
-	require.NoError(t, commandModel.Unlike(ctx, recordID, targetID, 2, snapshotBuilder(t, &snapshots)))
+	cancelledID, err := commandModel.SetLike(ctx, 401, targetID, 2, false, snapshotBuilder(t, &snapshots))
+	require.NoError(t, err)
+	assert.Equal(t, recordID, cancelledID)
 	assert.Equal(t, []CountSnapshot{{LikeCount: 0, Seq: 1}}, snapshots)
 	assert.Equal(t, int64(0), likeCountOf(t, targetID))
 }
@@ -282,7 +275,7 @@ func TestInteractionCommandModelBuilderFailureRollsBack(t *testing.T) {
 	targetID := nextID(t)
 	before := countOutboxRows(t)
 
-	_, err := commandModel.Like(ctx, 501, targetID, 1, func(CountSnapshot) (outboxx.Event, error) {
+	_, err := commandModel.SetLike(ctx, 501, targetID, 1, true, func(CountSnapshot) (outboxx.Event, error) {
 		return outboxx.Event{}, assert.AnError
 	})
 	require.ErrorIs(t, err, assert.AnError)

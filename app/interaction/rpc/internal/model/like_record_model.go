@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -33,11 +32,8 @@ type LikeRecord struct {
 type LikeRecordModel interface {
 	FindOneByUserIdTargetIdTargetType(ctx context.Context, userId int64, targetId int64, targetType int64) (*LikeRecord, error)
 	FindActiveTargetIds(ctx context.Context, userID, targetType int64, page, pageSize int32) ([]int64, int64, error)
-	UpsertLikeStatus(ctx context.Context, userId, targetId, targetType, status int64) (sql.Result, error)
-	UpsertLikeStatusTx(ctx context.Context, conn sqlx.SqlConn, userId, targetId, targetType, status int64) (sql.Result, int64, error)
 	InvalidateLikeRecordCache(ctx context.Context, id, userId, targetId, targetType int64) error
 	FindStatusByUserAndTargets(ctx context.Context, userId int64, targetIds []int64, targetType int64) (map[int64]bool, error)
-	UpdateStatusById(ctx context.Context, id, expectedStatus, newStatus int64) (sql.Result, error)
 }
 
 type likeRecordModel struct {
@@ -49,8 +45,7 @@ func NewLikeRecordModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...cache.Opti
 	return &likeRecordModel{CachedConn: sqlc.NewConn(conn, c, opts...)}
 }
 
-// Cancellation decisions must observe the authoritative relation even while a
-// failed cache deletion is waiting for a retry.
+// FindOneByUserIdTargetIdTargetType 读 MySQL 权威状态，避免缓存清理失败时返回旧状态。
 func (m *likeRecordModel) FindOneByUserIdTargetIdTargetType(ctx context.Context, userID, targetID, targetType int64) (*LikeRecord, error) {
 	var record LikeRecord
 	err := m.QueryRowNoCacheCtx(ctx, &record,
@@ -91,35 +86,6 @@ func (m *likeRecordModel) FindActiveTargetIds(ctx context.Context, userID, targe
 	return targetIDs, total, nil
 }
 
-// UpsertLikeStatus creates the like or overwrites its status.
-func (m *likeRecordModel) UpsertLikeStatus(ctx context.Context, userId, targetId, targetType, status int64) (sql.Result, error) {
-	query := fmt.Sprintf(
-		"insert into %s (`user_id`,`target_id`,`target_type`,`status`) values (?,?,?,?) on duplicate key update `status`=values(`status`)",
-		likeRecordTable,
-	)
-	return m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		return conn.ExecCtx(ctx, query, userId, targetId, targetType, status)
-	})
-}
-
-// UpsertLikeStatusTx upserts on the caller's transaction and returns the row id;
-// LAST_INSERT_ID(id) makes the id available on the update path too.
-func (m *likeRecordModel) UpsertLikeStatusTx(ctx context.Context, conn sqlx.SqlConn, userId, targetId, targetType, status int64) (sql.Result, int64, error) {
-	query := fmt.Sprintf(
-		"insert into %s (`user_id`,`target_id`,`target_type`,`status`) values (?,?,?,?) on duplicate key update `id`=last_insert_id(`id`), `status`=values(`status`)",
-		likeRecordTable,
-	)
-	result, err := conn.ExecCtx(ctx, query, userId, targetId, targetType, status)
-	if err != nil {
-		return nil, 0, err
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		return nil, 0, err
-	}
-	return result, id, nil
-}
-
 // InvalidateLikeRecordCache evicts the (user, target, type) key and, when known, the id key.
 func (m *likeRecordModel) InvalidateLikeRecordCache(ctx context.Context, id, userId, targetId, targetType int64) error {
 	keys := []string{fmt.Sprintf("%s%v:%v:%v", cacheLikeRecordUserIdTargetIdTargetTypePrefix, userId, targetId, targetType)}
@@ -157,13 +123,4 @@ func (m *likeRecordModel) FindStatusByUserAndTargets(ctx context.Context, userId
 		results[r.TargetId] = r.Status == StatusActive
 	}
 	return results, nil
-}
-
-// UpdateStatusById changes status only from expectedStatus, so concurrent
-// toggles cannot both apply.
-func (m *likeRecordModel) UpdateStatusById(ctx context.Context, id, expectedStatus, newStatus int64) (sql.Result, error) {
-	query := fmt.Sprintf("update %s set `status`=? where `id`=? and `status`=?", likeRecordTable)
-	return m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		return conn.ExecCtx(ctx, query, newStatus, id, expectedStatus)
-	})
 }

@@ -10,6 +10,7 @@ import (
 
 	"esx/pkg/event"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -152,4 +153,47 @@ func TestFavoriteListIntegration(t *testing.T) {
 		910103: false,
 		910104: false,
 	}, batchResp.Results)
+}
+
+// 同一用户的并发重试只能提交一次关系变化。点赞和收藏共享目标计数行及序号。
+func TestConcurrentInteractionsAdvanceSequenceOncePerChange(t *testing.T) {
+	resetIntegrationState()
+	const userID, postID = 8002, 910105
+	for step, active := range []bool{false, true, false, true} {
+		const retries = 5
+		results := make(chan error, 2*retries)
+		for range retries {
+			go func() {
+				logic := New(t.Context(), testSvcCtx)
+				var err error
+				if active {
+					_, err = logic.Like(&pb.LikeReq{UserId: userID, TargetId: postID, TargetType: 1})
+				} else {
+					_, err = logic.Unlike(&pb.UnlikeReq{UserId: userID, TargetId: postID, TargetType: 1})
+				}
+				results <- err
+			}()
+			go func() {
+				logic := New(t.Context(), testSvcCtx)
+				var err error
+				if active {
+					_, err = logic.Favorite(&pb.FavoriteReq{UserId: userID, PostId: postID})
+				} else {
+					_, err = logic.Unfavorite(&pb.UnfavoriteReq{UserId: userID, PostId: postID})
+				}
+				results <- err
+			}()
+		}
+		for range 2 * retries {
+			assert.NoError(t, <-results)
+		}
+		var events int64
+		require.NoError(t, testEnv.DB.QueryRow("SELECT COUNT(*) FROM event_outbox").Scan(&events))
+		require.Equal(t, int64(2*step), events)
+		if step == 0 {
+			continue
+		}
+		value := int64(step % 2)
+		require.Equal(t, event.InteractionCountSnapshot{LikeCount: value, FavoriteCount: value, Seq: events}, latestBehaviorSnapshot(t))
+	}
 }

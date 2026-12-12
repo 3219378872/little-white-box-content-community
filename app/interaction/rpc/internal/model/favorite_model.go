@@ -33,9 +33,7 @@ type Favorite struct {
 type FavoriteModel interface {
 	FindOneByUserIdPostId(ctx context.Context, userId int64, postId int64) (*Favorite, error)
 	FindActivePostIds(ctx context.Context, userID int64, page, pageSize int32) ([]int64, int64, error)
-	UpsertFavoriteStatus(ctx context.Context, userId, postId, status int64) (sql.Result, error)
 	FindFavoriteStatusByUserAndPosts(ctx context.Context, userId int64, postIds []int64) (map[int64]bool, error)
-	UpdateStatusById(ctx context.Context, id, expectedStatus, newStatus int64) (sql.Result, error)
 	InvalidateFavoriteCache(ctx context.Context, id, userId, postId int64) error
 }
 
@@ -48,8 +46,7 @@ func NewFavoriteModel(conn sqlx.SqlConn, c cache.CacheConf, opts ...cache.Option
 	return &favoriteModel{CachedConn: sqlc.NewConn(conn, c, opts...)}
 }
 
-// Read authority before deciding whether an unfavorite command is a no-op;
-// asynchronous cache cleanup must not suppress a committed relation's removal.
+// FindOneByUserIdPostId 读 MySQL 权威状态，避免缓存清理失败时返回旧状态。
 func (m *favoriteModel) FindOneByUserIdPostId(ctx context.Context, userID, postID int64) (*Favorite, error) {
 	var record Favorite
 	err := m.QueryRowNoCacheCtx(ctx, &record,
@@ -89,17 +86,6 @@ func (m *favoriteModel) FindActivePostIds(ctx context.Context, userID int64, pag
 	return postIDs, total, nil
 }
 
-// UpsertFavoriteStatus creates the favorite or overwrites its status.
-func (m *favoriteModel) UpsertFavoriteStatus(ctx context.Context, userId, postId, status int64) (sql.Result, error) {
-	query := fmt.Sprintf(
-		"insert into %s (`user_id`,`post_id`,`status`) values (?,?,?) on duplicate key update `status`=values(`status`)",
-		favoriteTable,
-	)
-	return m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		return conn.ExecCtx(ctx, query, userId, postId, status)
-	})
-}
-
 // FindFavoriteStatusByUserAndPosts returns which of the posts the user has an
 // active favorite on; missing posts are false.
 func (m *favoriteModel) FindFavoriteStatusByUserAndPosts(ctx context.Context, userId int64, postIds []int64) (map[int64]bool, error) {
@@ -137,13 +123,4 @@ func (m *favoriteModel) InvalidateFavoriteCache(ctx context.Context, id, userId,
 		keys = append(keys, fmt.Sprintf("%s%v", cacheFavoriteIdPrefix, id))
 	}
 	return m.DelCacheCtx(ctx, keys...)
-}
-
-// UpdateStatusById changes status only from expectedStatus, so concurrent
-// toggles cannot both apply.
-func (m *favoriteModel) UpdateStatusById(ctx context.Context, id, expectedStatus, newStatus int64) (sql.Result, error) {
-	query := fmt.Sprintf("update %s set `status`=? where `id`=? and `status`=?", favoriteTable)
-	return m.ExecCtx(ctx, func(ctx context.Context, conn sqlx.SqlConn) (sql.Result, error) {
-		return conn.ExecCtx(ctx, query, newStatus, id, expectedStatus)
-	})
 }

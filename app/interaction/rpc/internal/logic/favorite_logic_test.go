@@ -2,7 +2,6 @@ package logic
 
 import (
 	"context"
-	"database/sql"
 	"esx/app/content/rpc/contentservice"
 	model2 "esx/app/interaction/rpc/internal/model"
 	"esx/app/interaction/rpc/internal/svc"
@@ -10,7 +9,6 @@ import (
 	"testing"
 
 	"esx/pkg/errx"
-	"esx/pkg/event"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -33,120 +31,14 @@ func (m *mockFavoriteModel) FindActivePostIds(ctx context.Context, userID int64,
 	return postIDs, args.Get(1).(int64), args.Error(2)
 }
 
-func (m *mockFavoriteModel) UpsertFavoriteStatus(ctx context.Context, userId, postId, status int64) (sql.Result, error) {
-	args := m.Called(ctx, userId, postId, status)
-	result, _ := args.Get(0).(sql.Result)
-	return result, args.Error(1)
-}
-
 func (m *mockFavoriteModel) FindFavoriteStatusByUserAndPosts(ctx context.Context, userId int64, postIds []int64) (map[int64]bool, error) {
 	args := m.Called(ctx, userId, postIds)
 	result, _ := args.Get(0).(map[int64]bool)
 	return result, args.Error(1)
 }
 
-func (m *mockFavoriteModel) UpdateStatusById(ctx context.Context, id, expectedStatus, newStatus int64) (sql.Result, error) {
-	args := m.Called(ctx, id, expectedStatus, newStatus)
-	result, _ := args.Get(0).(sql.Result)
-	return result, args.Error(1)
-}
-
 func (m *mockFavoriteModel) InvalidateFavoriteCache(ctx context.Context, id, userId, postId int64) error {
-	return nil
-}
-
-func TestFavoriteLogic_Favorite_FirstTime(t *testing.T) {
-	favoriteModel := new(mockFavoriteModel)
-	svcCtx := &svc.ServiceContext{
-		ContentService: &fakeContentService{},
-		FavoriteModel:  favoriteModel,
-	}
-
-	favoriteModel.
-		On("UpsertFavoriteStatus", mock.Anything, int64(1), int64(100), int64(model2.StatusActive)).
-		Return(stubResult{rowsAffected: 1}, nil).
-		Once()
-
-	commands := fakeInteractionCommandsFor(svcCtx)
-	svcCtx.InteractionCommands = commands
-
-	logic := New(context.Background(), svcCtx)
-	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	favoriteModel.AssertExpectations(t)
-	// 事件携带本次变化后的绝对计数与序号。
-	assert.Equal(t, event.InteractionCountSnapshot{LikeCount: 0, FavoriteCount: 1, Seq: 1}, commands.lastSnapshot(t))
-}
-
-func TestFavoriteLogic_Favorite_AlreadyFavorited(t *testing.T) {
-	favoriteModel := new(mockFavoriteModel)
-	svcCtx := &svc.ServiceContext{
-		ContentService: &fakeContentService{},
-		FavoriteModel:  favoriteModel,
-	}
-
-	favoriteModel.
-		On("UpsertFavoriteStatus", mock.Anything, int64(1), int64(100), int64(model2.StatusActive)).
-		Return(stubResult{rowsAffected: 0}, nil).
-		Once()
-
-	svcCtx.InteractionCommands = fakeInteractionCommandsFor(svcCtx)
-
-	logic := New(context.Background(), svcCtx)
-	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	favoriteModel.AssertExpectations(t)
-}
-
-func TestFavoriteLogic_Favorite_ReviveCanceledRecord(t *testing.T) {
-	favoriteModel := new(mockFavoriteModel)
-	svcCtx := &svc.ServiceContext{
-		ContentService: &fakeContentService{},
-		FavoriteModel:  favoriteModel,
-	}
-
-	favoriteModel.
-		On("UpsertFavoriteStatus", mock.Anything, int64(1), int64(100), int64(model2.StatusActive)).
-		Return(stubResult{rowsAffected: 2}, nil).
-		Once()
-
-	commands := fakeInteractionCommandsFor(svcCtx)
-	svcCtx.InteractionCommands = commands
-
-	logic := New(context.Background(), svcCtx)
-	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	favoriteModel.AssertExpectations(t)
-	// 事件携带本次变化后的绝对计数与序号。
-	assert.Equal(t, event.InteractionCountSnapshot{LikeCount: 0, FavoriteCount: 1, Seq: 1}, commands.lastSnapshot(t))
-}
-
-func TestFavoriteLogic_Favorite_IncrCountError(t *testing.T) {
-	favoriteModel := new(mockFavoriteModel)
-	svcCtx := &svc.ServiceContext{
-		ContentService: &fakeContentService{},
-		FavoriteModel:  favoriteModel,
-	}
-
-	favoriteModel.
-		On("UpsertFavoriteStatus", mock.Anything, int64(1), int64(100), int64(model2.StatusActive)).
-		Return(stubResult{rowsAffected: 1}, nil).
-		Once()
-
-	commands := fakeInteractionCommandsFor(svcCtx)
-	svcCtx.InteractionCommands = commands
-	commands.countErr = assert.AnError
-
-	logic := New(context.Background(), svcCtx)
-	resp, err := logic.Favorite(&pb.FavoriteReq{UserId: 1, PostId: 100})
-	require.Error(t, err)
-	require.Nil(t, resp)
-	assert.True(t, errx.Is(err, errx.SystemError))
-	favoriteModel.AssertExpectations(t)
-	assert.Empty(t, commands.events, "failed count write must not emit an event")
+	return m.Called(ctx, id, userId, postId).Error(0)
 }
 
 func TestFavoriteLogic_Favorite_UnpublishedPost(t *testing.T) {
@@ -173,6 +65,21 @@ func TestFavoriteLogic_Favorite_InvalidParam(t *testing.T) {
 	}
 	for _, req := range cases {
 		_, err := logic.Favorite(req)
+		require.Error(t, err)
+		assert.True(t, errx.Is(err, errx.ParamError))
+	}
+}
+
+func TestUnfavoriteLogic_Unfavorite_InvalidParam(t *testing.T) {
+	logic := New(context.Background(), &svc.ServiceContext{})
+
+	cases := []*pb.UnfavoriteReq{
+		{UserId: 0, PostId: 100},
+		{UserId: 1, PostId: 0},
+		{UserId: -1, PostId: 100},
+	}
+	for _, req := range cases {
+		_, err := logic.Unfavorite(req)
 		require.Error(t, err)
 		assert.True(t, errx.Is(err, errx.ParamError))
 	}

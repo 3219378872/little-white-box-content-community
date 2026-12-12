@@ -23,7 +23,6 @@ import (
 // client used to check that targets are interactable.
 type ServiceContext struct {
 	Config              config.Config
-	Conn                sqlx.SqlConn
 	DB                  *sql.DB
 	FavoriteModel       model2.FavoriteModel
 	LikeRecordModel     model2.LikeRecordModel
@@ -94,7 +93,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 
 	return &ServiceContext{
 		Config:              c,
-		Conn:                conn,
 		DB:                  rawDB,
 		FavoriteModel:       model2.NewFavoriteModel(conn, conf),
 		LikeRecordModel:     model2.NewLikeRecordModel(conn, conf),
