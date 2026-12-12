@@ -80,7 +80,8 @@ internal/model/    → 数据访问层
 - `pkg/middleware` — HTTP Required/Optional 鉴权与 CORS。行为接收与 Trace 在
   `app/gateway/internal/middleware/`。
 - `pkg/rpcx` — Kitex 传输、gRPC 业务错误转换、trace_id 透传与服务间 HMAC 内部鉴权。
-- `pkg/mqx` — RocketMQ 生产者/消费者封装与主题常量。
+- `pkg/mqx` — RocketMQ 生产者、消费者、主题常量与 outbox 投递器。投递器复用业务事务的
+  SQLStore。服务退出时先停止投递，随后由 `pkg/lifecycle` 统一关闭生产者与连接池。
 - `pkg/outboxx` — 事务发件箱与可靠投递 relay（提交后唤醒、`SKIP LOCKED` 认领、已发送行按保留期清理，含延迟/积压/清理指标）。
 - `pkg/event` — 跨服务事件载荷（PostEvent / InteractionEvent / BehaviorEvent）。
 - `pkg/pageutil` / `pkg/cursorx` / `pkg/idempotencyx` / `pkg/cleanupx` /

@@ -2,7 +2,6 @@ package svc
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -26,14 +25,12 @@ import (
 // ServiceContext 持有审核 worker 的存储、生效/影子政策、机审处理器与可选的向量依赖。
 type ServiceContext struct {
 	Config      config.Config
-	DB          *sql.DB
 	Store       *store.Store
 	Active      *policy.Policy
 	Shadow      *policy.Policy
 	Ingester    *intake.Ingester
 	Processor   *machine.Processor
 	OutboxRelay *outboxx.Relay
-	Producer    *mqx.Producer
 	Embedder    *router.GRPCEmbedder
 	SeedIndex   *router.MilvusIndex
 	ranker      *ranker.Client
@@ -44,10 +41,6 @@ func NewServiceContext(ctx context.Context, c config.Config) (*ServiceContext, e
 	conn, err := sqlx.NewConn(sqlx.SqlConf{DataSource: c.DataSource, DriverName: "mysql"})
 	if err != nil {
 		return nil, fmt.Errorf("review worker database: %w", err)
-	}
-	rawDB, err := conn.RawDB()
-	if err != nil {
-		return nil, fmt.Errorf("review worker database access: %w", err)
 	}
 	if err := util.InitSnowflakeFromEnv(11, 1); err != nil {
 		return nil, fmt.Errorf("review worker snowflake: %w", err)
@@ -65,7 +58,7 @@ func NewServiceContext(ctx context.Context, c config.Config) (*ServiceContext, e
 	}
 	reviewStore := store.New(conn)
 	s := &ServiceContext{
-		Config: c, DB: rawDB, Store: reviewStore, Active: active, Shadow: shadow,
+		Config: c, Store: reviewStore, Active: active, Shadow: shadow,
 		Ingester: &intake.Ingester{Store: reviewStore, Policy: active},
 	}
 	pipeline := &cascade.Cascade{Lookup: machine.LookupAdapter{Store: reviewStore}}
@@ -81,20 +74,9 @@ func NewServiceContext(ctx context.Context, c config.Config) (*ServiceContext, e
 		pipeline.Router = r
 	}
 	s.Processor = &machine.Processor{Store: reviewStore, Cascade: pipeline, Active: active, Shadow: shadow}
-	if c.Producer.NameServer != "" {
-		producer, err := mqx.NewProducer(c.Producer)
-		if err != nil {
-			return nil, fmt.Errorf("review worker producer: %w", err)
-		}
-		s.Producer = producer
-		relay, err := outboxx.NewRelay(reviewStore.Outbox(), outboxx.PublisherFunc(func(ctx context.Context, record outboxx.Record) error {
-			_, sendErr := producer.Send(ctx, mqx.Message{Topic: record.Topic, Tag: record.Tag, Key: record.Key, Body: record.Payload})
-			return sendErr
-		}), c.Outbox.RelayConfig("review-worker"))
-		if err != nil {
-			return nil, fmt.Errorf("review worker outbox relay: %w", err)
-		}
-		s.OutboxRelay = relay
+	s.OutboxRelay, err = mqx.NewOutboxRelay(c.Producer, reviewStore.Outbox(), c.Outbox.RelayConfig("review-worker"))
+	if err != nil {
+		return nil, err
 	}
 	return s, nil
 }
@@ -126,12 +108,9 @@ func (s *ServiceContext) connectRouter(ctx context.Context) cascade.RouterWithVe
 	return &router.Router{Embedder: embedder, Index: index, Authority: s.Store, TopK: s.Active.RouterTopK}
 }
 
-// Close 关闭所有外部连接，汇总关闭错误。
+// Close 关闭 worker 独有的排序和向量连接。共享资源由进程统一关闭。
 func (s *ServiceContext) Close() error {
 	var errs []error
-	if s.Producer != nil {
-		errs = append(errs, s.Producer.Shutdown())
-	}
 	if s.ranker != nil {
 		errs = append(errs, s.ranker.Close())
 	}
@@ -140,9 +119,6 @@ func (s *ServiceContext) Close() error {
 	}
 	if s.SeedIndex != nil {
 		errs = append(errs, s.SeedIndex.Close())
-	}
-	if s.DB != nil {
-		errs = append(errs, s.DB.Close())
 	}
 	return errors.Join(errs...)
 }

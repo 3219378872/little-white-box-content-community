@@ -3,7 +3,6 @@ package svc
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"esx/app/user/rpc/internal/config"
 	"esx/app/user/rpc/internal/model"
 	cache "esx/pkg/modelcache"
@@ -57,8 +56,6 @@ type RedisStore interface {
 // ServiceContext 持有用户 RPC 的存储、Redis 与 outbox 投递依赖。
 type ServiceContext struct {
 	Config             config.Config
-	DB                 sqlx.SqlConn
-	RawDB              *sql.DB
 	UserProfileModel   UserProfileStore
 	UserFollowModel    UserFollowStore
 	UserFollowCommands model.UserFollowCommandModel
@@ -66,86 +63,36 @@ type ServiceContext struct {
 	Personalization    model.PersonalizationPreferenceStore
 	AgentConsent       model.AgentCapabilityConsentStore
 	RedisClient        RedisStore
-	OutboxStore        *outboxx.SQLStore
 	OutboxRelay        *outboxx.Relay
-	MQProducer         *mqx.Producer
 }
 
 // NewServiceContext 装配数据库、Redis、ID 生成器与各模型；未配置 MQ 时不创建 relay。
 func NewServiceContext(c config.Config) *ServiceContext {
 	// SQL 参数含手机号与私密资料；pkg/sqlstore 不记录 SQL 语句与参数（REL-022）。
-	// 注入MySQL
-	conn, err := sqlx.NewConn(sqlx.SqlConf{
-		DataSource: c.DataSource,
-		DriverName: "mysql",
-	})
-	if err != nil {
-		panic(fmt.Sprintf("数据库初始化失败: %v", err))
-	}
-	rawDB, err := conn.RawDB()
-	if err != nil {
-		panic(fmt.Sprintf("数据库连接访问失败: %v", err))
-	}
-
-	// 注入Redis
+	conn := sqlx.NewMysql(c.DataSource)
 	newRedis := redis.MustNewRedis(c.Redis.RedisConf)
 
-	// 初始化雪花算法
-	err = util.InitSnowflakeFromEnv(0, 1)
-	if err != nil {
+	if err := util.InitSnowflakeFromEnv(0, 1); err != nil {
 		panic(fmt.Sprintf("雪花算法初始化失败: %v", err))
 	}
 
 	outboxStore := outboxx.NewSQLStore(conn)
-	var producer *mqx.Producer
-	var outboxRelay *outboxx.Relay
-	if c.MQ.NameServer != "" {
-		producer, err = mqx.NewProducer(c.MQ)
-		if err != nil {
-			panic(fmt.Errorf("user RocketMQ producer initialization failed: %w", err))
-		}
-		outboxRelay, err = outboxx.NewRelay(outboxStore, outboxx.PublisherFunc(func(ctx context.Context, record outboxx.Record) error {
-			_, publishErr := producer.Send(ctx, mqx.Message{
-				Topic: record.Topic, Tag: record.Tag, Key: record.Key, Body: record.Payload,
-			})
-			return publishErr
-		}), c.Outbox.RelayConfig("user"))
-		if err != nil {
-			panic(fmt.Errorf("user outbox relay initialization failed: %w", err))
-		}
+	outboxRelay, err := mqx.NewOutboxRelay(c.MQ, outboxStore, c.Outbox.RelayConfig("user"))
+	if err != nil {
+		panic(err)
 	}
-	followModel := model.NewUserFollowModel(conn)
 
 	return &ServiceContext{
 		Config: c,
-		DB:     conn,
-		RawDB:  rawDB,
 		UserProfileModel: model.NewCachedUserProfileModel(conn, cache.CacheConf{
 			cache.NodeConf{RedisConf: c.Redis.RedisConf, Weight: 100},
 		}),
-		UserFollowModel:    followModel,
+		UserFollowModel:    model.NewUserFollowModel(conn),
 		UserFollowCommands: model.NewUserFollowCommandModel(conn, outboxStore),
 		UserTagModel:       model.NewUserTagModel(conn),
 		Personalization:    model.NewPersonalizationPreferenceModel(conn),
 		AgentConsent:       model.NewAgentCapabilityConsentModel(conn),
 		RedisClient:        newRedis,
-		OutboxStore:        outboxStore,
 		OutboxRelay:        outboxRelay,
-		MQProducer:         producer,
 	}
-}
-
-// Close 关闭 MQ 生产者与数据库连接，汇总所有关闭错误。
-func (s *ServiceContext) Close() error {
-	if s == nil {
-		return nil
-	}
-	var closeErrors []error
-	if s.MQProducer != nil {
-		closeErrors = append(closeErrors, s.MQProducer.Shutdown())
-	}
-	if s.RawDB != nil {
-		closeErrors = append(closeErrors, s.RawDB.Close())
-	}
-	return errors.Join(closeErrors...)
 }

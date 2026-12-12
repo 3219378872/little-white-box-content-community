@@ -12,6 +12,7 @@ import (
 	"esx/pkg/outboxx"
 	"esx/pkg/rpcx"
 
+	"esx/pkg/cleanupx"
 	conf "esx/pkg/configx"
 	"esx/pkg/logging"
 )
@@ -27,19 +28,8 @@ func main() {
 	var c config.Config
 	conf.MustLoad(*configFile, &c, conf.UseEnv())
 	ctx := svc.NewServiceContext(c)
-	defer func() {
-		if err := ctx.Close(); err != nil {
-			logging.Errorw("close review service dependencies", logging.Field("err", err.Error()))
-		}
-	}()
-	if ctx.OutboxRelay != nil {
-		relay := outboxx.StartRelay(context.Background(), ctx.OutboxRelay)
-		defer func() {
-			if err := relay.Stop(); err != nil {
-				logging.Errorw("review outbox relay stopped", logging.Field("err", err.Error()))
-			}
-		}()
-	}
+	relay := outboxx.StartRelay(context.Background(), ctx.OutboxRelay)
+	defer cleanupx.Shutdown(logging.WithContext(context.Background()), "review outbox relay", relay.Stop)
 
 	s := native.NewServer(server.NewReviewServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
 

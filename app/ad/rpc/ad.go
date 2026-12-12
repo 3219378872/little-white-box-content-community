@@ -12,6 +12,7 @@ import (
 	"esx/pkg/outboxx"
 	"esx/pkg/rpcx"
 
+	"esx/pkg/cleanupx"
 	conf "esx/pkg/configx"
 	"esx/pkg/logging"
 )
@@ -30,19 +31,8 @@ func main() {
 		panic("ad-rpc: S3_ACCESS_KEY and S3_SECRET_KEY must be set")
 	}
 	ctx := svc.NewServiceContext(c)
-	defer func() {
-		if err := ctx.Close(); err != nil {
-			logging.Errorw("close ad service dependencies", logging.Field("err", err.Error()))
-		}
-	}()
-	if ctx.OutboxRelay != nil {
-		relay := outboxx.StartRelay(context.Background(), ctx.OutboxRelay)
-		defer func() {
-			if err := relay.Stop(); err != nil {
-				logging.Errorw("ad outbox relay stopped", logging.Field("err", err.Error()))
-			}
-		}()
-	}
+	relay := outboxx.StartRelay(context.Background(), ctx.OutboxRelay)
+	defer cleanupx.Shutdown(logging.WithContext(context.Background()), "ad outbox relay", relay.Stop)
 
 	s := native.NewServer(server.NewAdServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
 

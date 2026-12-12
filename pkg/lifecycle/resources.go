@@ -1,6 +1,9 @@
 package lifecycle
 
 import (
+	"context"
+	"esx/pkg/logging"
+	"fmt"
 	"io"
 	"sync"
 )
@@ -27,7 +30,10 @@ func CloseResources() {
 	resources.closers = nil
 	resources.Unlock()
 	for i := len(closers) - 1; i >= 0; i-- {
-		_ = closers[i].Close()
+		if err := closers[i].Close(); err != nil {
+			logging.WithContext(context.Background()).Errorw("close shared resource failed",
+				logging.Field("resource", fmt.Sprintf("%T", closers[i])), logging.Field("error_type", fmt.Sprintf("%T", err)))
+		}
 	}
 }
 

@@ -40,21 +40,12 @@ func main() {
 	if err != nil {
 		logging.Must(err)
 	}
-	defer func() {
-		if err := svcCtx.Close(); err != nil {
-			logging.Errorw("close review worker dependencies", logging.Field("err", err.Error()))
-		}
-	}()
+	logger := logging.WithContext(ctx)
+	defer cleanupx.Close(logger, "review worker dependencies", svcCtx)
 	activatePolicies(ctx, svcCtx)
 
-	if svcCtx.OutboxRelay != nil {
-		relay := outboxx.StartRelay(ctx, svcCtx.OutboxRelay)
-		defer func() {
-			if err := relay.Stop(); err != nil {
-				logging.Errorw("review worker outbox relay stopped", logging.Field("err", err.Error()))
-			}
-		}()
-	}
+	relay := outboxx.StartRelay(ctx, svcCtx.OutboxRelay)
+	defer cleanupx.Shutdown(logger, "review worker outbox relay", relay.Stop)
 	submitted, err := mqs.NewSubmittedConsumer(svcCtx)
 	if err != nil {
 		logging.Must(err)
@@ -62,7 +53,7 @@ func main() {
 	if err := submitted.Start(); err != nil {
 		logging.Must(err)
 	}
-	defer cleanupx.Shutdown(logging.WithContext(context.Background()), "review submitted consumer", submitted.Shutdown)
+	defer cleanupx.Shutdown(logger, "review submitted consumer", submitted.Shutdown)
 
 	fmt.Println("Review worker started")
 	runLoops(ctx, svcCtx)

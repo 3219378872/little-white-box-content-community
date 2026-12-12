@@ -12,6 +12,7 @@ import (
 
 	"esx/pkg/outboxx"
 
+	"esx/pkg/cleanupx"
 	conf "esx/pkg/configx"
 	"esx/pkg/logging"
 
@@ -35,18 +36,8 @@ func main() {
 	}
 
 	ctx := svc.NewServiceContext(c)
-	defer func() {
-		if err := ctx.Close(); err != nil {
-			logging.Errorw("close media service dependencies", logging.Field("err", err.Error()))
-		}
-	}()
-	// 未配置 MQ 时 relay 为空操作，事件留在 outbox 表中待配置后投递。
 	relay := outboxx.StartRelay(context.Background(), ctx.OutboxRelay)
-	defer func() {
-		if err := relay.Stop(); err != nil {
-			logging.Errorw("media outbox relay stopped", logging.Field("err", err.Error()))
-		}
-	}()
+	defer cleanupx.Shutdown(logging.WithContext(context.Background()), "media outbox relay", relay.Stop)
 
 	s := native.NewServer(server.NewMediaServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
 

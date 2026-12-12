@@ -35,7 +35,6 @@ func main() {
 	if err != nil {
 		logging.Must(err)
 	}
-	defer func() { _ = svcCtx.Close() }()
 
 	decided, err := mqs.NewDecidedConsumer(svcCtx)
 	if err != nil {

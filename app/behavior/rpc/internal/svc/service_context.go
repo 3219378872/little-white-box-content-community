@@ -15,7 +15,6 @@ type ServiceContext struct {
 	Config    config.Config
 	Publisher publisher.Publisher
 	Now       func() time.Time
-	producer  *mqx.Producer
 }
 
 // NewServiceContext 校验配置并创建 MQ 生产者，失败时终止启动。
@@ -31,16 +30,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Config:    c,
 		Publisher: publisher.NewMQPublisher(producer),
 		Now:       time.Now,
-		producer:  producer,
 	}
-}
-
-// Close 关闭 MQ 生产者。
-func (s *ServiceContext) Close() error {
-	if s.producer == nil {
-		return nil
-	}
-	return s.producer.Shutdown()
 }
 
 // validateConfig 一次列出所有缺失或越界的配置项，便于部署时一次修正。

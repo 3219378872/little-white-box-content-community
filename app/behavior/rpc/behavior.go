@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	native "esx/kitex_gen/behavior/behaviorservice"
 	"esx/pkg/lifecycle"
 	"flag"
@@ -10,10 +9,7 @@ import (
 	"esx/app/behavior/rpc/internal/server"
 	"esx/app/behavior/rpc/internal/svc"
 
-	"esx/pkg/cleanupx"
-
 	conf "esx/pkg/configx"
-	"esx/pkg/logging"
 
 	"esx/pkg/rpcx"
 )
@@ -29,8 +25,6 @@ func main() {
 	var c config.Config
 	conf.MustLoad(*configFile, &c, conf.UseEnv())
 	ctx := svc.NewServiceContext(c)
-	logger := logging.WithContext(context.Background())
-	defer cleanupx.Shutdown(logger, "behavior producer", ctx.Close)
 
 	s := native.NewServer(server.NewBehaviorServiceServer(ctx), rpcx.ServerOptions(c.RpcServerConf, c.InternalSecret)...)
 

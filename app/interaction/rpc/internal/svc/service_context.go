@@ -2,8 +2,6 @@ package svc
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"esx/app/content/rpc/contentservice"
 	"esx/app/interaction/rpc/internal/config"
 	model2 "esx/app/interaction/rpc/internal/model"
@@ -23,13 +21,10 @@ import (
 // client used to check that targets are interactable.
 type ServiceContext struct {
 	Config              config.Config
-	DB                  *sql.DB
 	FavoriteModel       model2.FavoriteModel
 	LikeRecordModel     model2.LikeRecordModel
 	InteractionCommands model2.InteractionCommandModel
-	OutboxStore         *outboxx.SQLStore
 	OutboxRelay         *outboxx.Relay
-	MQProducer          *mqx.Producer
 	ContentService      ContentService
 }
 
@@ -41,18 +36,7 @@ type ContentService interface {
 // NewServiceContext wires MySQL models, Redis, the outbox relay and the optional
 // content client.
 func NewServiceContext(c config.Config) *ServiceContext {
-	conn, err := sqlx.NewConn(sqlx.SqlConf{
-		DataSource: c.DataSource,
-		DriverName: "mysql",
-	})
-	if err != nil {
-		panic(fmt.Sprintf("数据库连接初始化错误%v", err))
-	}
-	rawDB, err := conn.RawDB()
-	if err != nil {
-		panic(fmt.Sprintf("数据库连接访问错误%v", err))
-	}
-
+	conn := sqlx.NewMysql(c.DataSource)
 	conf := cache.CacheConf{
 		cache.NodeConf{
 			RedisConf: c.Redis.RedisConf,
@@ -65,56 +49,22 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	}
 
 	outboxStore := outboxx.NewSQLStore(conn)
-	var producer *mqx.Producer
-	var outboxRelay *outboxx.Relay
-	if c.MQ.NameServer != "" {
-		producer, err = mqx.NewProducer(c.MQ)
-		if err != nil {
-			panic(fmt.Errorf("interaction RocketMQ producer initialization failed: %w", err))
-		}
-		outboxRelay, err = outboxx.NewRelay(outboxStore, outboxx.PublisherFunc(func(ctx context.Context, record outboxx.Record) error {
-			_, publishErr := producer.Send(ctx, mqx.Message{
-				Topic: record.Topic, Tag: record.Tag, Key: record.Key, Body: record.Payload,
-			})
-			return publishErr
-		}), c.Outbox.RelayConfig("interaction"))
-		if err != nil {
-			panic(fmt.Errorf("interaction outbox relay initialization failed: %w", err))
-		}
+	outboxRelay, err := mqx.NewOutboxRelay(c.MQ, outboxStore, c.Outbox.RelayConfig("interaction"))
+	if err != nil {
+		panic(err)
 	}
-
 	var contentService ContentService
 	if len(c.ContentRpc.Etcd.Hosts) > 0 || len(c.ContentRpc.Endpoints) > 0 || c.ContentRpc.Target != "" {
-		contentClient := rpcx.MustNewClient(c.ContentRpc,
-
-			rpcx.WithInternalAuth(c.InternalSecret))
+		contentClient := rpcx.MustNewClient(c.ContentRpc, rpcx.WithInternalAuth(c.InternalSecret))
 		contentService = contentservice.NewContentService(contentClient)
 	}
 
 	return &ServiceContext{
 		Config:              c,
-		DB:                  rawDB,
 		FavoriteModel:       model2.NewFavoriteModel(conn, conf),
 		LikeRecordModel:     model2.NewLikeRecordModel(conn, conf),
 		InteractionCommands: model2.NewInteractionCommandModel(conn, outboxStore),
-		OutboxStore:         outboxStore,
 		OutboxRelay:         outboxRelay,
-		MQProducer:          producer,
 		ContentService:      contentService,
 	}
-}
-
-// Close shuts down the MQ producer and the database pool, joining their errors.
-func (s *ServiceContext) Close() error {
-	if s == nil {
-		return nil
-	}
-	var closeErrors []error
-	if s.MQProducer != nil {
-		closeErrors = append(closeErrors, s.MQProducer.Shutdown())
-	}
-	if s.DB != nil {
-		closeErrors = append(closeErrors, s.DB.Close())
-	}
-	return errors.Join(closeErrors...)
 }

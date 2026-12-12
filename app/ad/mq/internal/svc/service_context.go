@@ -2,9 +2,7 @@ package svc
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"esx/app/ad/internal/assets"
@@ -23,7 +21,6 @@ import (
 // ServiceContext 持有广告异步处理的结论应用、送审对账与复扫组件。
 type ServiceContext struct {
 	Config     config.Config
-	DB         *sql.DB
 	Applier    *apply.Applier
 	Reconciler *apply.Reconciler
 	Rescanner  *apply.Rescanner
@@ -34,10 +31,6 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 	conn, err := sqlx.NewConn(sqlx.SqlConf{DataSource: c.DataSource, DriverName: "mysql"})
 	if err != nil {
 		return nil, fmt.Errorf("ad-mq database: %w", err)
-	}
-	rawDB, err := conn.RawDB()
-	if err != nil {
-		return nil, fmt.Errorf("ad-mq database access: %w", err)
 	}
 	if err := util.InitSnowflakeFromEnv(13, 1); err != nil {
 		return nil, fmt.Errorf("ad-mq snowflake: %w", err)
@@ -58,19 +51,11 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 	server := &apply.Server{Store: adStore, Publisher: storage, Index: serving.Index{KV: kv}}
 	review := reviewservice.NewReviewService(rpcx.MustNewClient(c.ReviewRpc, rpcx.WithInternalAuth(c.InternalSecret)))
 	return &ServiceContext{
-		Config: c, DB: rawDB,
+		Config:     c,
 		Applier:    &apply.Applier{Store: adStore, Server: server},
 		Reconciler: &apply.Reconciler{Store: adStore, Review: ensurer{review}, Server: server},
 		Rescanner:  &apply.Rescanner{Store: adStore, Source: generations{review}},
 	}, nil
-}
-
-// Close 关闭数据库连接。
-func (s *ServiceContext) Close() error {
-	if s.DB != nil {
-		return errors.Join(s.DB.Close())
-	}
-	return nil
 }
 
 // ensurer 通过审核 RPC 确认送审任务存在。

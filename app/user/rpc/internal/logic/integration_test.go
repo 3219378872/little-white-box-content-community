@@ -31,7 +31,6 @@ func TestMain(m *testing.M) {
 func buildSvcCtx(env *testutil.TestEnv) *svc.ServiceContext {
 	conn := sqlx.NewSqlConnFromDB(env.DB)
 	svcCtx := &svc.ServiceContext{
-		DB:                 conn,
 		UserProfileModel:   model.NewUserProfileModel(conn),
 		UserFollowModel:    model.NewUserFollowModel(conn),
 		UserFollowCommands: model.NewUserFollowCommandModel(conn, outboxx.NewSQLStore(conn)),

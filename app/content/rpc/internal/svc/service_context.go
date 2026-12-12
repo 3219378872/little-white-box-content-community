@@ -1,12 +1,11 @@
 package svc
 
 import (
-	"context"
 	"database/sql"
-	"errors"
 	"esx/app/content/rpc/internal/config"
 	model2 "esx/app/content/rpc/internal/model"
 	"esx/app/media/rpc/mediaservice"
+	"esx/pkg/lifecycle"
 	"esx/pkg/mqx"
 	"esx/pkg/outboxx"
 	"esx/pkg/util"
@@ -23,7 +22,6 @@ import (
 // the outbox relay.
 type ServiceContext struct {
 	Config              config.Config
-	DB                  *sql.DB
 	PostModel           model2.PostModel
 	CommentModel        model2.CommentModel
 	CommentCommandModel model2.CommentCommandModel
@@ -31,9 +29,7 @@ type ServiceContext struct {
 	PostTagModel        model2.PostTagModel
 	PostCommandModel    model2.PostCommandModel
 	MediaService        mediaservice.MediaService
-	OutboxStore         *outboxx.SQLStore
 	OutboxRelay         *outboxx.Relay
-	MQProducer          *mqx.Producer
 }
 
 // NewServiceContext wires MySQL, the ID generator, cached models, the optional media
@@ -45,6 +41,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if err != nil {
 		panic(fmt.Sprintf("数据库连接失败: %v", err))
 	}
+	lifecycle.TrackResource(db)
 	conn := sqlx.NewSqlConnFromDB(db)
 
 	if err = util.InitSnowflakeFromEnv(1, 1); err != nil {
@@ -58,38 +55,20 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		},
 	}
 
-	var producer *mqx.Producer
-	if c.MQ.NameServer != "" {
-		producer, err = mqx.NewProducer(c.MQ)
-		if err != nil {
-			panic(fmt.Errorf("RocketMQ producer 初始化失败: %w", err))
-		}
-	}
 	outboxStore := outboxx.NewSQLStore(conn)
-	var outboxRelay *outboxx.Relay
-	if producer != nil {
-		outboxRelay, err = outboxx.NewRelay(outboxStore, outboxx.PublisherFunc(func(ctx context.Context, record outboxx.Record) error {
-			_, publishErr := producer.Send(ctx, mqx.Message{
-				Topic: record.Topic, Tag: record.Tag, Key: record.Key, Body: record.Payload,
-			})
-			return publishErr
-		}), c.Outbox.RelayConfig("content"))
-		if err != nil {
-			panic(fmt.Errorf("content outbox relay initialization failed: %w", err))
-		}
+	outboxRelay, err := mqx.NewOutboxRelay(c.MQ, outboxStore, c.Outbox.RelayConfig("content"))
+	if err != nil {
+		panic(err)
 	}
 	postModel := model2.NewPostModel(conn, cacheConf)
 	var mediaService mediaservice.MediaService
 	if len(c.MediaRpc.Etcd.Hosts) > 0 || len(c.MediaRpc.Endpoints) > 0 || c.MediaRpc.Target != "" {
-		mediaClient := rpcx.MustNewClient(c.MediaRpc,
-
-			rpcx.WithInternalAuth(c.InternalSecret))
+		mediaClient := rpcx.MustNewClient(c.MediaRpc, rpcx.WithInternalAuth(c.InternalSecret))
 		mediaService = mediaservice.NewMediaService(mediaClient)
 	}
 
 	return &ServiceContext{
 		Config:              c,
-		DB:                  db,
 		PostModel:           postModel,
 		CommentModel:        model2.NewCommentModel(conn, cacheConf),
 		CommentCommandModel: model2.NewCommentCommandModel(conn, outboxStore),
@@ -97,23 +76,6 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		PostTagModel:        model2.NewPostTagModel(conn),
 		PostCommandModel:    model2.NewPostCommandModel(conn, outboxStore),
 		MediaService:        mediaService,
-		OutboxStore:         outboxStore,
 		OutboxRelay:         outboxRelay,
-		MQProducer:          producer,
 	}
-}
-
-// Close shuts down the MQ producer and the database pool, joining their errors.
-func (s *ServiceContext) Close() error {
-	if s == nil {
-		return nil
-	}
-	var closeErrors []error
-	if s.MQProducer != nil {
-		closeErrors = append(closeErrors, s.MQProducer.Shutdown())
-	}
-	if s.DB != nil {
-		closeErrors = append(closeErrors, s.DB.Close())
-	}
-	return errors.Join(closeErrors...)
 }

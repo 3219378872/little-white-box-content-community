@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"esx/pkg/lifecycle"
+	"esx/pkg/outboxx"
+
 	"github.com/apache/rocketmq-client-go/v2"
 	"github.com/apache/rocketmq-client-go/v2/primitive"
 	"github.com/apache/rocketmq-client-go/v2/producer"
@@ -23,7 +26,7 @@ type Producer struct {
 	p rocketmq.Producer
 }
 
-// NewProducer 创建生产者
+// NewProducer 创建进程级生产者，由 lifecycle 在投递停止后统一关闭。
 func NewProducer(config ProducerConfig) (*Producer, error) {
 	opts := []producer.Option{
 		producer.WithNameServer([]string{config.NameServer}),
@@ -42,22 +45,28 @@ func NewProducer(config ProducerConfig) (*Producer, error) {
 		return nil, err
 	}
 
-	return &Producer{p: p}, nil
+	producer := &Producer{p: p}
+	lifecycle.TrackResource(producer)
+	return producer, nil
 }
 
-// SendSync 同步发送消息
-func (p *Producer) SendSync(ctx context.Context, topic string, body []byte) (*primitive.SendResult, error) {
-	return p.Send(ctx, Message{Topic: topic, Body: body})
+// NewOutboxRelay 让已提交的事件经 RocketMQ 同步投递。未配置 MQ 时仍写 outbox，
+// StartRelay 对 nil 为空操作，后续启用投递时能处理积压。
+func NewOutboxRelay(mq ProducerConfig, store outboxx.Store, cfg outboxx.RelayConfig) (*outboxx.Relay, error) {
+	if mq.NameServer == "" {
+		return nil, nil
+	}
+	p, err := NewProducer(mq)
+	if err != nil {
+		return nil, fmt.Errorf("%s RocketMQ producer: %w", cfg.Service, err)
+	}
+	return outboxx.NewRelay(store, p, cfg)
 }
 
-// SendSyncWithKey 同步发送消息带 Key
-func (p *Producer) SendSyncWithKey(ctx context.Context, topic, key string, body []byte) (*primitive.SendResult, error) {
-	return p.Send(ctx, Message{Topic: topic, Key: key, Body: body})
-}
-
-// SendSyncWithTag 同步发送消息带 Tag
-func (p *Producer) SendSyncWithTag(ctx context.Context, topic, tag string, body []byte) (*primitive.SendResult, error) {
-	return p.Send(ctx, Message{Topic: topic, Tag: tag, Body: body})
+// Publish 只有在 broker 确认接收后才向 outbox 报告成功。
+func (p *Producer) Publish(ctx context.Context, record outboxx.Record) error {
+	_, err := p.Send(ctx, Message{Topic: record.Topic, Tag: record.Tag, Key: record.Key, Body: record.Payload})
+	return err
 }
 
 // Message contains the transport metadata needed by event producers.
@@ -107,30 +116,7 @@ func (p *Producer) Send(ctx context.Context, input Message) (*primitive.SendResu
 	return result, nil
 }
 
-// SendAsync 异步发送消息
-func (p *Producer) SendAsync(ctx context.Context, topic string, body []byte, callback func(result *primitive.SendResult, err error)) error {
-	msg, err := BuildMessage(Message{Topic: topic, Body: body})
-	if err != nil {
-		return err
-	}
-	return p.p.SendAsync(ctx, func(_ context.Context, result *primitive.SendResult, sendErr error) {
-		if sendErr == nil && (result == nil || result.Status != primitive.SendOK) {
-			sendErr = fmt.Errorf("mqx: broker did not acknowledge message")
-		}
-		callback(result, sendErr)
-	}, msg)
-}
-
-// SendOneWay 单向发送消息(不关心结果)
-func (p *Producer) SendOneWay(ctx context.Context, topic string, body []byte) error {
-	msg := &primitive.Message{
-		Topic: topic,
-		Body:  body,
-	}
-	return p.p.SendOneWay(ctx, msg)
-}
-
-// Shutdown 关闭生产者
-func (p *Producer) Shutdown() error {
+// Close 在投递停止后关闭生产者，刷出待发送的消息。
+func (p *Producer) Close() error {
 	return p.p.Shutdown()
 }
