@@ -23,6 +23,7 @@
 | [EVD-20260927-media-uploads](EVD-20260927-media-uploads.md) | active / passed | [IMP-agent-memory](../implementation/IMP-agent-memory.md), [IMP-assistant-agent](../implementation/IMP-assistant-agent.md), [IMP-community-core](../implementation/IMP-community-core.md), [IMP-content-discovery](../implementation/IMP-content-discovery.md), [IMP-feedback-reliability](../implementation/IMP-feedback-reliability.md) |
 | [EVD-20260928-cloudwego-migration](EVD-20260928-cloudwego-migration.md) | active / passed | [IMP-community-core](../implementation/IMP-community-core.md), [IMP-feedback-reliability](../implementation/IMP-feedback-reliability.md) |
 | [EVD-20260928-cloudwego-query](EVD-20260928-cloudwego-query.md) | active / passed | [IMP-community-core](../implementation/IMP-community-core.md), [IMP-feedback-reliability](../implementation/IMP-feedback-reliability.md) |
+| [EVD-20261212-relation-transactions](EVD-20261212-relation-transactions.md) | active / passed | [IMP-community-core](../implementation/IMP-community-core.md) |
 
 ### History
 

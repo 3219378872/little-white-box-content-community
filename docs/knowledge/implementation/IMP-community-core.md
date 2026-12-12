@@ -55,8 +55,8 @@ code_paths:
 | CORE-022 | DES-content-community-backend | unknown | gap: 框架与生成契约已迁移，待新提交上的对应验收证据。 |
 | CORE-023 | DES-content-community-backend | unknown | gap: 框架与生成契约已迁移，待新提交上的对应验收证据。 |
 | CORE-024 | DES-content-community-backend | unknown | gap: 框架与生成契约已迁移，待新提交上的对应验收证据。 |
-| CORE-030 | DES-content-community-backend | unknown | gap: 框架与生成契约已迁移，待新提交上的对应验收证据。 |
-| CORE-031 | DES-content-community-backend | unknown | gap: 框架与生成契约已迁移，待新提交上的对应验收证据。 |
+| CORE-030 | DES-content-community-backend | aligned | EVD-20261212-relation-transactions |
+| CORE-031 | DES-content-community-backend | aligned | EVD-20261212-relation-transactions |
 | CORE-032 | DES-content-community-backend | unknown | gap: 访问者互动状态已可立即读取；公开计数 30 秒收敛仍缺生产观测。 |
 | CORE-033 | DES-content-community-backend | unknown | gap: 框架与生成契约已迁移，待新提交上的对应验收证据。 |
 | CORE-034 | DES-content-community-backend | unknown | gap: 框架与生成契约已迁移，待新提交上的对应验收证据。 |
